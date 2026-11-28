@@ -108,19 +108,15 @@ def _build_text_column(alert_groups: list[AlertGroup]) -> list[str]:
     return texts
 
 
-def _load_encoded_ait_ads(
+def load_ait_ads_alert_groups(
     scenario: str,
     grouping_method: str,
-    cache_dir: Path | None,
-) -> tuple[pd.DataFrame, list[AlertGroup]]:
-    """Ingest (if not already cached) + encode `scenario` under the AIT-ADS
-    base schema for `grouping_method`, returning the labeled df (`Label`/
-    `text` columns added, unlabelled/mixed rows dropped) alongside the
-    AlertGroup list filtered and ordered to match it 1:1 by position --
-    the shared core both load_ait_ads_baseline_split and
-    load_ait_ads_baseline_split_with_groups slice identically, so the two
-    functions can never disagree about which rows a given split contains.
-    """
+    cache_dir: Path | None = None,
+) -> list[AlertGroup]:
+    """Every alert_group of `scenario` under `grouping_method` (mixed and
+    unlabelled ones included), ingesting/materializing the grouping first if
+    it isn't cached. The first half of _load_encoded_ait_ads, without the
+    base-schema encoding or the label filter."""
     if grouping_method not in GROUPING_METHODS:
         raise ValueError(
             f"Unknown grouping_method {grouping_method!r}, expected one of {GROUPING_METHODS}"
@@ -141,7 +137,24 @@ def _load_encoded_ait_ads(
             grouping=grouping,
         )
     ensure_feature_manifest(scenario)
-    alert_groups = load_or_build_alert_groups(scenario, cache_dir)
+    return load_or_build_alert_groups(scenario, cache_dir)
+
+
+def _load_encoded_ait_ads(
+    scenario: str,
+    grouping_method: str,
+    cache_dir: Path | None,
+) -> tuple[pd.DataFrame, list[AlertGroup]]:
+    """Ingest (if not already cached) + encode `scenario` under the AIT-ADS
+    base schema for `grouping_method`, returning the labeled df (`Label`/
+    `text` columns added, unlabelled/mixed rows dropped) alongside the
+    AlertGroup list filtered and ordered to match it 1:1 by position --
+    the shared core both load_ait_ads_baseline_split and
+    load_ait_ads_baseline_split_with_groups slice identically, so the two
+    functions can never disagree about which rows a given split contains.
+    """
+    cache_dir = cache_dir or (CACHE_DIR / scenario / "groups" / grouping_method)
+    alert_groups = load_ait_ads_alert_groups(scenario, grouping_method, cache_dir)
 
     df, _schema = encode_and_cache_alert_groups(
         scenario, alert_groups, "base", cache_dir
