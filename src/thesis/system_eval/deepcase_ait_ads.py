@@ -106,11 +106,14 @@ from thesis.system_eval.deepcase_comparison import (
     train_context_builder,
 )
 from thesis.system_eval.mining_comparison import (
+    AIT_ADS_METHODS,
     AIT_ADS_SCENARIOS,
+    TEMPORAL,
     COMPARISON_K,
     ComparisonConfig,
     Step,
     _ait_ads_spec,
+    attach_lookback,
     _window_days,
     run_step,
 )
@@ -127,7 +130,9 @@ from thesis.system_eval.score_bootstrap import average_precision
 DEFAULT_OUT_ROOT = ROOT / "artifacts" / "experiments" / "deepcase_ait_ads"
 EVENT_FIELDS = ("signature", "short")
 BUDGET_VARIANTS = ("stratified_b0", "deepcase_items", "full")
-OUR_ARMS = ("contrast_tree", "none")
+OUR_ARMS = ("contrast_tree", "none")  # default arms
+# Any AIT-ADS mining-comparison method can be an arm (e.g. "mctsextent").
+ALLOWED_ARMS = ("none",) + tuple(AIT_ADS_METHODS)
 SUBSETS = ("all", "seen", "unseen")
 
 
@@ -153,6 +158,11 @@ class AitAdsH2HConfig:
     n_boot: int = 2000
     boot_seed: int = 0
     out_dir: Path | None = None
+    # Reuse DeepCASE's per-seed outputs (seed<k>/deepcase_*.parquet) from an
+    # earlier run of this experiment instead of tuning and training it again
+    # (only ours is rerun, e.g. with another mining arm). Its split, pool
+    # and event field must match; checked row by row.
+    deepcase_from: Path | None = None
 
     def __post_init__(self) -> None:
         if self.event_field not in EVENT_FIELDS:
@@ -160,9 +170,9 @@ class AitAdsH2HConfig:
         unknown = set(self.budget_variants) - set(BUDGET_VARIANTS)
         if unknown:
             raise ValueError(f"unknown budget variants {sorted(unknown)}")
-        bad_arms = set(self.arms) - set(OUR_ARMS)
+        bad_arms = set(self.arms) - set(ALLOWED_ARMS)
         if bad_arms:
-            raise ValueError(f"arms must be in {OUR_ARMS}, got {sorted(bad_arms)}")
+            raise ValueError(f"arms must be in {ALLOWED_ARMS}, got {sorted(bad_arms)}")
         missing = set(self.eval_scenarios or ()) - set(self.scenarios)
         if missing:
             raise ValueError(
@@ -190,6 +200,7 @@ class ScenarioData:
     # group).
     alerts: pd.DataFrame
     cut_ts: int
+    lookback_attached: bool = False
 
     @property
     def has_training_attack(self) -> bool:
@@ -432,6 +443,51 @@ def run_deepcase_seed(
     )
 
 
+def load_deepcase_seed(run_dir: Path, pool: Pool, seed: int) -> DeepCaseSeedRun:
+    """DeepCASE's outputs for one seed from an earlier run (see
+    `AitAdsH2HConfig.deepcase_from`), mapped onto this run's pool."""
+    seed_dir = Path(run_dir) / f"seed{seed}"
+    pred = pd.read_parquet(seed_dir / "deepcase_test_predictions.parquet")
+    te = pool.test_idx
+    same = (
+        len(pred) == len(te)
+        and (pred["scenario"].to_numpy(object) == pool.scenario[te]).all()
+        and (pred["alert_row"].to_numpy() == pool.row[te]).all()
+        and (pred["label"].to_numpy() == pool.label[te]).all()
+        and (pred["event"].to_numpy(object) == pool.event_names[pool.event[te]]).all()
+    )
+    if not same:
+        raise ValueError(
+            f"{seed_dir}: DeepCASE test predictions don't match this run's test "
+            "alerts (different split, scenarios or event field)"
+        )
+    insp = pd.read_parquet(seed_dir / "deepcase_analyst_items.parquet")
+    start = {
+        s: int(np.flatnonzero(pool.scenario == s)[0]) for s in pd.unique(pool.scenario)
+    }
+    if not set(insp["scenario"]) <= set(start):
+        raise ValueError(f"{seed_dir}: analyst items from scenarios not in the pool")
+    idx = np.array(
+        [start[s] + int(r) for s, r in zip(insp["scenario"], insp["alert_row"])],
+        dtype=np.int64,
+    )
+    if pool.is_test[idx].any() or (pool.label[idx] != insp["label"].to_numpy()).any():
+        raise ValueError(f"{seed_dir}: analyst items don't match the training alerts")
+    budget = pd.read_csv(Path(run_dir) / "deepcase_budget.csv")
+    row = budget[(budget["seed"] == seed) & (budget["scenario"] == "all")]
+    stats = (
+        row.iloc[0].drop(["seed", "scenario"]).dropna().to_dict() if len(row) else {}
+    )
+    stats = {k: (int(v) if float(v).is_integer() else v) for k, v in stats.items()}
+    return DeepCaseSeedRun(
+        codes=pred["code"].to_numpy(),
+        seen=pred["seen"].to_numpy(bool),
+        inspected=idx,
+        inspected_kind=insp["kind"].to_numpy(object),
+        stats=stats,
+    )
+
+
 # --- Ours -----------------------------------------------------------------------
 
 
@@ -484,6 +540,11 @@ def run_ours(
     """Fit our arms on the budgeted training groups, score every test group.
     Returns (scores: arm, test_idx, proba, pred; run_step's rows)."""
     ccfg = comparison_config(cfg, seed)
+    if any(m in TEMPORAL for m in ccfg.methods) and not d.lookback_attached:
+        # Temporal miners (mctsextent, prefixspan) need each group's look-back
+        # steps; attached once per scenario (cached on disk).
+        attach_lookback(ccfg, d.scenario, d.train_groups + d.test_groups)
+        d.lookback_attached = True
     train = [g for g, k in zip(d.train_groups, mask) if k]
     step = Step(
         0, train, d.test_groups, _window_days(d.test_groups), scenario=d.scenario
@@ -687,7 +748,20 @@ def run_deepcase_ait_ads(cfg: AitAdsH2HConfig) -> Path:
 
     run_cfg = {**asdict(cfg), "repo_commit": _repo_commit()}
     dc = cfg.deepcase
-    if dc.tune:
+    if cfg.deepcase_from is not None:
+        prev = json.loads((Path(cfg.deepcase_from) / "config.json").read_text())
+        for k in ("scenarios", "grouping", "event_field"):
+            if prev[k] != (
+                list(getattr(cfg, k)) if k == "scenarios" else getattr(cfg, k)
+            ):
+                raise ValueError(f"deepcase_from: {k} differs ({prev[k]!r})")
+        u = prev["used"]
+        L, tau, eps = u["context_length"], u["threshold"], u["eps"]
+        run_cfg["tuned"] = prev.get("tuned")
+        print(
+            f"Reusing DeepCASE from {cfg.deepcase_from} (L={L}, tau={tau}, eps={eps})"
+        )
+    elif dc.tune:
         print("Tuning DeepCASE on the training alerts ...", flush=True)
         best = tune_deepcase(cfg, pool, device, out_dir)
         print(f"Tuned: {best}", flush=True)
@@ -726,7 +800,10 @@ def run_deepcase_ait_ads(cfg: AitAdsH2HConfig) -> Path:
         ts0 = time.time()
         seed_dir = out_dir / f"seed{seed}"
         seed_dir.mkdir(exist_ok=True)
-        run = run_deepcase_seed(cfg, pool, L, tau, eps, seed, device, ctx_cache)
+        if cfg.deepcase_from is not None:
+            run = load_deepcase_seed(cfg.deepcase_from, pool, seed)
+        else:
+            run = run_deepcase_seed(cfg, pool, L, tau, eps, seed, device, ctx_cache)
         pd.DataFrame(
             {
                 "scenario": pool.scenario[te],

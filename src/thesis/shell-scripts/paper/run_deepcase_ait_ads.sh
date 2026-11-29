@@ -26,6 +26,10 @@
 #   NO_TUNE=1 src/thesis/shell-scripts/paper/run_deepcase_ait_ads.sh
 # Smoke test (fox only, 1 seed, 2 epochs):
 #   SMOKE=1 src/thesis/shell-scripts/paper/run_deepcase_ait_ads.sh
+# Rerun ours only with another miner, reusing an earlier run's DeepCASE outputs
+# (no DeepCASE tuning/training, so no GPU and far less memory):
+#   DEEPCASE_FROM=artifacts/experiments/deepcase_ait_ads/<ts> ARMS="mctsextent none" \
+#     SEEDS="0 1" VARIANTS="full deepcase_items" src/thesis/shell-scripts/paper/run_deepcase_ait_ads.sh
 
 set -uo pipefail
 
@@ -53,6 +57,8 @@ TUNE_EPOCHS="${TUNE_EPOCHS:-}"           # empty = EPOCHS
 TUNE_LENGTHS="${TUNE_LENGTHS:-5 10 20}"
 EVENT_FIELD="${EVENT_FIELD:-signature}"  # signature (alert name) | short
 VARIANTS="${VARIANTS:-stratified_b0 deepcase_items full}"
+ARMS="${ARMS:-contrast_tree none}"
+DEEPCASE_FROM="${DEEPCASE_FROM:-}"     # earlier run dir: reuse its DeepCASE outputs
 DEVICE="${DEVICE:-}"
 NO_TUNE="${NO_TUNE:-0}"
 SMOKE="${SMOKE:-0}"
@@ -65,19 +71,20 @@ log_file="$LOG_DIR/$(date -u +%Y%m%d_%H%M%S).log"
 # shellcheck disable=SC2206
 cmd=(python -u "$REPO_ROOT/src/thesis/scripts/system_eval/run_deepcase_ait_ads.py"
   --scenarios $SCENARIOS --seeds $SEEDS --epochs "$EPOCHS" --tune-lengths $TUNE_LENGTHS
-  --event-field "$EVENT_FIELD" --budget-variants $VARIANTS
+  --event-field "$EVENT_FIELD" --budget-variants $VARIANTS --arms $ARMS
   --mining-cache-dir "$MINING_CACHE_DIR")
 # shellcheck disable=SC2206
 [[ -n "$EVAL_SCENARIOS" ]] && cmd+=(--eval-scenarios $EVAL_SCENARIOS)
 [[ -n "$TUNE_EPOCHS" ]] && cmd+=(--tune-epochs "$TUNE_EPOCHS")
 [[ -n "$DEVICE" ]] && cmd+=(--device "$DEVICE")
+[[ -n "$DEEPCASE_FROM" ]] && cmd+=(--deepcase-from "$DEEPCASE_FROM")
 [[ "$NO_TUNE" -eq 1 ]] && cmd+=(--no-tune)
 [[ "$SMOKE" -eq 1 ]] && cmd+=(--smoke)
 
 echo "Running: ${cmd[*]}"
 echo "Log: $log_file"
 if "${cmd[@]}" >"$log_file" 2>&1; then
-  grep -E "Saved →|Tuned:|Maximum resident" "$log_file" | sed 's/^/  /'
+  grep -E "Saved →|Tuned:|Reusing DeepCASE|Maximum resident" "$log_file" | sed 's/^/  /'
 else
   echo "FAILED — see $log_file"
   exit 1

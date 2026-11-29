@@ -19,6 +19,10 @@ Usage:
     python src/thesis/scripts/system_eval/run_deepcase_ait_ads.py --no-tune
     # smoke test (fox only, 1 seed, 2 epochs, 5 query iterations, no tuning):
     python src/thesis/scripts/system_eval/run_deepcase_ait_ads.py --smoke
+    # rerun ours only with another miner, reusing an earlier DeepCASE run:
+    python src/thesis/scripts/system_eval/run_deepcase_ait_ads.py \\
+        --deepcase-from artifacts/experiments/deepcase_ait_ads/<ts> \\
+        --arms mctsextent none --seeds 0 1
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ sys.path.insert(0, str(_REPO / "src"))
 from thesis.system_eval.deepcase_ait_ads import (  # noqa: E402
     BUDGET_VARIANTS,
     EVENT_FIELDS,
+    ALLOWED_ARMS,
     OUR_ARMS,
     AitAdsH2HConfig,
     run_deepcase_ait_ads,
@@ -91,7 +96,7 @@ def main() -> None:
     )
     dc.add_argument("--device", default=None)
     ours = p.add_argument_group("ours")
-    ours.add_argument("--arms", nargs="+", choices=OUR_ARMS, default=list(OUR_ARMS))
+    ours.add_argument("--arms", nargs="+", choices=ALLOWED_ARMS, default=list(OUR_ARMS))
     ours.add_argument(
         "--budget-variants",
         nargs="+",
@@ -106,6 +111,12 @@ def main() -> None:
         help="keep hour_of_day in our base features (shortcut; off by default)",
     )
     ours.add_argument("--mining-cache-dir", type=Path, default=None)
+    p.add_argument(
+        "--deepcase-from",
+        type=Path,
+        default=None,
+        help="earlier run dir: reuse its DeepCASE outputs (no tuning/training), rerun ours only",
+    )
     p.add_argument("--n-boot", type=int, default=2000)
     p.add_argument(
         "--smoke",
@@ -145,6 +156,7 @@ def main() -> None:
         mining_cache_dir=a.mining_cache_dir,
         n_boot=a.n_boot,
         out_dir=a.out_dir,
+        deepcase_from=a.deepcase_from,
     )
     if a.smoke:
         cfg = replace(

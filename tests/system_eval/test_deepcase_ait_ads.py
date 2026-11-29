@@ -14,6 +14,7 @@ from thesis.system_eval.deepcase_ait_ads import (
     cluster_bootstrap,
     group_level,
     group_metric_row,
+    load_deepcase_seed,
     per_group_counts,
     split_groups,
     tune_halves,
@@ -205,3 +206,46 @@ def test_config_validates():
     with pytest.raises(ValueError):
         AitAdsH2HConfig(budget_variants=("everything",))
     assert AitAdsH2HConfig(scenarios=("fox", "shaw")).evaluated == ("fox", "shaw")
+
+
+def test_config_accepts_mining_comparison_arms():
+    assert AitAdsH2HConfig(arms=("mctsextent", "none")).arms == ("mctsextent", "none")
+    with pytest.raises(ValueError):
+        AitAdsH2HConfig(arms=("deepcase",))
+
+
+def test_load_deepcase_seed_round_trip_and_mismatch(tmp_path):
+    a = _scenario("fox", 4, 2, ["x", "y", "x", "z"], [0, 1, 0, 1])
+    b = _scenario("shaw", 4, 3, ["y", "y", "w", "x"], [0, 0, 0, 1])
+    pool = build_pool({"fox": a, "shaw": b})
+    te = pool.test_idx
+    d = tmp_path / "seed0"
+    d.mkdir()
+    pd.DataFrame(
+        {
+            "scenario": pool.scenario[te],
+            "alert_row": pool.row[te],
+            "label": pool.label[te],
+            "event": pool.event_names[pool.event[te]],
+            "seen": [True, False, True],
+            "code": [1.0, -2.0, 0.0],
+        }
+    ).to_parquet(d / "deepcase_test_predictions.parquet", index=False)
+    pd.DataFrame(
+        {
+            "scenario": ["fox", "shaw"],
+            "alert_row": [1, 2],
+            "kind": ["cluster_sample", "outlier"],
+            "label": [1, 0],
+        }
+    ).to_parquet(d / "deepcase_analyst_items.parquet", index=False)
+    pd.DataFrame(
+        [{"seed": 0, "scenario": "all", "budget_b0": 2, "n_clusters": 1}]
+    ).to_csv(tmp_path / "deepcase_budget.csv", index=False)
+    run = load_deepcase_seed(tmp_path, pool, 0)
+    assert run.inspected.tolist() == [1, 6]
+    assert run.codes.tolist() == [1.0, -2.0, 0.0]
+    assert run.stats == {"budget_b0": 2, "n_clusters": 1}
+    other = build_pool({"fox": a})
+    with pytest.raises(ValueError, match="don't match"):
+        load_deepcase_seed(tmp_path, other, 0)
