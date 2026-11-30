@@ -15,12 +15,12 @@ deployed, not the original frozen one.
 
 Design decisions:
 
-* Only feature_set == "symbolic" configs ever get a DynamicSchema from
-  fit_source_window_and_dynamic_schema ("baseline" mines nothing;
-  "cscas_full"/"cscas_full_symbolic" are explicitly rejected there). A
-  monitor with no Vk to evaluate against has nothing to attach to, so any
-  other config is skipped with a print, same as monitor_drift.py's
-  implicit per-config skip pattern (no separate pre-filtering step).
+* Feature sets: "symbolic" and "cscas_full_symbolic" mine a DynamicSchema
+  (Vk) on the reduced base or the CSCAS paper's full columns. "baseline" and
+  "cscas_full" mine nothing (UNMINED_FEATURE_SETS): they run on an empty Vk,
+  so only the label- and score-based signals (feedback precision, output
+  statistics) can act, and a REMINE_AND_RETRAIN decision is carried out as
+  RETRAIN_ONLY.
 
 * What an on-trigger update trains on: this horizon's own labeled rows --
   the same window whose monitor snapshot just triggered the action, never
@@ -143,7 +143,9 @@ from thesis.system_eval.monitor_drift import (
     _window_bounds_ts,
     fit_source_window_and_dynamic_schema,
     mine_symbolic_and_dynamic_schema,
+    mining_base_schema,
 )
+from thesis.schemas.dynamic_schema import DynamicSchema
 from thesis.system_eval.temporal_decay import WindowScheme, _build_window_scheme
 from thesis.metrics.shortlist import ShortlistedConfig, load_shortlist
 from thesis.monitor.monitor import run_monitor_window
@@ -158,6 +160,35 @@ from thesis.schemas.groups import AlertGroup
 
 _ROOT = Path(__file__).resolve().parents[3]
 _EXPERIMENTS_DIR = _ROOT / "artifacts" / "experiments" / "monitor_attached"
+
+
+# Feature sets with nothing mined: the monitor has no patterns to watch or
+# re-mine, so it runs on an empty Vk and a REMINE_AND_RETRAIN decision is
+# carried out as RETRAIN_ONLY.
+UNMINED_FEATURE_SETS = frozenset({"baseline", "cscas_full"})
+
+
+def _empty_dynamic_schema(train_groups: list[AlertGroup]) -> DynamicSchema:
+    """A Vk with no predicates or rules, for the unmined feature sets: every
+    pattern-based signal stays silent, while the label- and score-based ones
+    (feedback precision, the output statistics) still work."""
+    labels = [
+        g.group_label for g in train_groups if g.group_label in ("attack", "benign")
+    ]
+    ts = [g.start_ts for g in train_groups if g.start_ts is not None]
+    start = (
+        datetime.fromtimestamp(min(ts), tz=timezone.utc)
+        if ts
+        else datetime.now(timezone.utc)
+    )
+    end = datetime.fromtimestamp(max(ts), tz=timezone.utc) if ts else start
+    return DynamicSchema(
+        version=1,
+        mined_at=datetime.now(timezone.utc),
+        mining_window_start=start,
+        mining_window_end=end,
+        base_attack_rate=labels.count("attack") / len(labels) if labels else 0.0,
+    )
 
 
 def _diff_cols(diff: SchemaDiff) -> dict:
@@ -269,9 +300,13 @@ def _run_one_config(
         calibrated_recall_target=config.calibrated_recall_target,
         scheme=scheme,
         model_seed=config.model_seed,
+        allow_full=True,
     )
     if fit is None:
         return [], [], []
+    unmined = cfg.feature_set in UNMINED_FEATURE_SETS
+    if fit.dynamic_schema is None and unmined:
+        fit.dynamic_schema = _empty_dynamic_schema(fit.train_groups_raw)
     if fit.dynamic_schema is None:
         print(
             "  [skip] no DynamicSchema -- monitor has nothing to attach to "
@@ -560,6 +595,8 @@ def _run_one_config(
         else:
             action, trigger_remine = snapshot.action, snapshot.trigger_remine
             reason = "thesis" if trigger_remine else None
+        if unmined and action == "REMINE_AND_RETRAIN":
+            action = "RETRAIN_ONLY"  # nothing mined, so nothing to re-mine
         row["action"] = action
         row["trigger_reason"] = reason
         row["feedback_streak"] = feedback_streak
@@ -691,7 +728,7 @@ def _run_one_config(
             mined = mine_symbolic_and_dynamic_schema(
                 train_rows_labeled=train_rows_labeled,
                 spec=spec,
-                base_schema=base_schema,
+                base_schema=mining_base_schema(cfg, base_schema),
                 version=new_version,
                 schema_version_tag=(
                     f"monitor_attached-h{horizon_window_index}-"

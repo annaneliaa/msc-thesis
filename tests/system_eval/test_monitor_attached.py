@@ -134,17 +134,65 @@ def _run(cfg, config, alert_groups, n_total, mining_settings_by_name=None):
     )
 
 
-def test_baseline_config_is_skipped():
-    alert_groups = _build_timeline(n_windows=3, per_window=20)
+def test_unmined_feature_set_runs_and_retrains_instead_of_remining(monkeypatch):
+    """baseline mines nothing: it runs on an empty Vk, and a feedback trigger
+    set to REMINE_AND_RETRAIN only retrains (schema version unchanged)."""
+    alert_groups = _build_timeline(n_windows=6, per_window=40)
     cfg = ShortlistedConfig(
-        feature_set="baseline", mining_setting=None, granularity=0.33, model="logreg"
+        feature_set="baseline", mining_setting=None, granularity=1 / 6, model="logreg"
     )
-    horizon_rows, event_rows, latency_rows = _run(
-        cfg, _config(), alert_groups, len(alert_groups), mining_settings_by_name={}
+    calls = {"n": 0}
+    real_log_window = ma.SignalLog.log_window
+
+    def fake_log_window(self, *args, **kwargs):
+        out = real_log_window(self, *args, **kwargs)
+        out["fb_precision_elevated"] = calls["n"] == 2
+        calls["n"] += 1
+        return out
+
+    monkeypatch.setattr(ma.SignalLog, "log_window", fake_log_window)
+    config = _config(trigger="feedback", feedback_action="REMINE_AND_RETRAIN")
+    rows, events, _ = _run(
+        cfg, config, alert_groups, len(alert_groups), mining_settings_by_name={}
     )
-    assert horizon_rows == []
-    assert event_rows == []
-    assert latency_rows == []
+    by_h = {r["horizon_window_index"]: r for r in rows}
+
+    assert len(rows) == 6
+    assert by_h[2]["action"] == "RETRAIN_ONLY"
+    assert by_h[2]["trigger_reason"] == "feedback"
+    executed = [e for e in events if e["executed"]]
+    assert [e["horizon_window_index"] for e in executed] == [2]
+    assert executed[0]["schema_version_after"] == executed[0]["schema_version_before"]
+    assert {r["schema_version_active"] for r in rows} == {1}
+
+
+def test_full_symbolic_remines_on_the_full_columns(monkeypatch):
+    """cscas_full_symbolic mines (initially and on every remine) on top of the
+    CSCAS paper's full columns, not the reduced base."""
+    alert_groups = _build_timeline(n_windows=4, per_window=40)
+    cfg = ShortlistedConfig(
+        feature_set="cscas_full_symbolic",
+        mining_setting="test_setting",
+        granularity=1 / 4,
+        model="logreg",
+    )
+    kinds = []
+    real_mine = ma.mine_symbolic_and_dynamic_schema
+
+    def spy(**kwargs):
+        kinds.append(kwargs["base_schema"].base.kind)
+        return real_mine(**kwargs)
+
+    monkeypatch.setattr(ma, "mine_symbolic_and_dynamic_schema", spy)
+    monkeypatch.setattr(
+        "thesis.system_eval.monitor_drift.mine_symbolic_and_dynamic_schema", spy
+    )
+    config = _config(trigger="schedule", schedule_action="REMINE_AND_RETRAIN")
+    rows, events, _ = _run(cfg, config, alert_groups, len(alert_groups))
+
+    assert rows and all(r["feature_set"] == "cscas_full_symbolic" for r in rows)
+    assert any(e["executed"] for e in events)
+    assert kinds and set(kinds) == {"cscas_full"}
 
 
 def test_reactive_retrain_updates_model_and_resets_counters():

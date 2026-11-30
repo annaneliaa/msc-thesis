@@ -41,8 +41,8 @@
 # (PATTERN_LABEL_MODE labels, default audit) -> REMINE_AND_RETRAIN, else
 # feedback precision -> RETRAIN_ONLY.
 #
-# Edit SCENARIOS/MINING_SETTINGS/MODELS below, or set GRANULARITIES
-# (space-separated) in the environment, to change what else runs.
+# Edit SCENARIOS/MINING_SETTINGS below, or set GRANULARITIES, MODELS or
+# FEATURE_SETS (space-separated) in the environment, to change what else runs.
 
 set -uo pipefail
 
@@ -77,7 +77,10 @@ AUDIT_RATE="${AUDIT_RATE:-0.05}"
 AUDIT="${AUDIT:-auto}"  # auto = only under TRIGGER=combined; on/off force it
 # TRAIN_FRAC=1.0: train on all of W_src (no held-out window 0) -- DeepCASE comparison.
 TRAIN_FRAC="${TRAIN_FRAC:-0.7}"
-MODELS=(xgboost rf)
+read -r -a MODELS <<< "${MODELS:-xgboost rf}"
+# FEATURE_SETS: any of baseline symbolic cscas_full cscas_full_symbolic.
+# baseline / cscas_full mine nothing, so the monitor can only retrain them.
+read -r -a FEATURE_SETS <<< "${FEATURE_SETS:-symbolic}"
 SOURCE_SPLIT_MODE="baseline_split"  # anchors W_src to the CSCAS baseline's own train/test boundary
 THRESHOLD_MODE="fixed"  # or "calibrated_recall" -- keep in sync with the other experiment scripts
 CALIBRATED_RECALL_TARGET="0.90"  # only used when THRESHOLD_MODE=calibrated_recall
@@ -92,7 +95,7 @@ failed=()
 
 for scenario in "${SCENARIOS[@]}"; do
   total=$((total + 1))
-  log_file="$LOG_DIR/${RUN_TS}_${scenario}.log"
+  log_file="$LOG_DIR/${RUN_TS}_${scenario}_${TRIGGER}.log"
 
   echo "[$total] $scenario"
 
@@ -109,6 +112,7 @@ for scenario in "${SCENARIOS[@]}"; do
     --mining-settings "$MINING_SETTINGS" \
     --granularities "${GRANULARITIES[@]}" \
     --models "${MODELS[@]}" \
+    --feature-sets "${FEATURE_SETS[@]}" \
     --source-split-mode "$SOURCE_SPLIT_MODE" \
     --threshold-mode "$THRESHOLD_MODE" \
     --psi-threshold "$PSI_THRESHOLD" \

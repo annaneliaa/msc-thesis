@@ -75,6 +75,7 @@ from thesis.system_eval.temporal_decay import (
     WindowScheme,
     _build_decay_summary,
     _build_window_scheme,
+    _cscas_full_schema,
 )
 from thesis.features.dynamic_schema_builder import build_dynamic_schema
 from thesis.features.schema_builder import build_symbolic_feature_schema
@@ -216,12 +217,26 @@ def mine_symbolic_and_dynamic_schema(
         ),
     )
     schema = FeatureSchema(
-        schema_name="base+symbolic",
+        schema_name=(
+            "cscas_full+symbolic"
+            if base_schema.base.kind == "cscas_full"
+            else "base+symbolic"
+        ),
         schema_version=symbolic.schema_version,
         base=base_schema.base,
         symbolic=symbolic,
     )
     return MinedSymbolicAndDynamicSchema(schema=schema, dynamic_schema=dynamic_schema)
+
+
+def mining_base_schema(
+    cfg: ShortlistedConfig, base_schema: FeatureSchema
+) -> FeatureSchema:
+    """The base columns a mined schema sits on: the CSCAS paper's full
+    columns for "cscas_full_symbolic", else the scenario's reduced base."""
+    if cfg.feature_set == "cscas_full_symbolic":
+        return _cscas_full_schema(cfg.model)
+    return base_schema
 
 
 @dataclass(slots=True)
@@ -260,6 +275,7 @@ def fit_source_window_and_dynamic_schema(
     calibrated_recall_target: float,
     scheme: WindowScheme,
     model_seed: int | None = None,
+    allow_full: bool = False,
 ) -> MonitorSourceWindowFit | None:
     """Mine (if cfg.feature_set == "symbolic") on W_src's train split via
     the direct two-stage mining building blocks (not the cached wrapper
@@ -271,8 +287,13 @@ def fit_source_window_and_dynamic_schema(
     see temporal_decay.WindowScheme); its source_bounds are independent of
     granularity, so W_src never changes when only the horizon-walk
     granularity does. Returns None (warns, never raises) for the same
-    non-fatal "this config can't run" conditions fit_source_window does."""
-    if cfg.feature_set in ("cscas_full", "cscas_full_symbolic"):
+    non-fatal "this config can't run" conditions fit_source_window does.
+
+    allow_full: also accept "cscas_full" (the CSCAS paper's full columns,
+    nothing mined) and "cscas_full_symbolic" (mined on top of those columns),
+    built as in temporal_decay. Off by default, so monitor_drift's own runs
+    keep skipping them; monitor_attached turns it on."""
+    if cfg.feature_set in ("cscas_full", "cscas_full_symbolic") and not allow_full:
         print(
             f"  [warn] feature_set={cfg.feature_set!r} is only supported by the "
             "temporal-decay experiment -- skipping this config"
@@ -299,6 +320,8 @@ def fit_source_window_and_dynamic_schema(
     dynamic_schema: DynamicSchema | None = None
     if cfg.feature_set == "baseline":
         schema = base_schema
+    elif cfg.feature_set == "cscas_full":
+        schema = _cscas_full_schema(cfg.model)
     else:
         spec = mining_settings_by_name.get(cfg.mining_setting)
         if spec is None:
@@ -327,7 +350,7 @@ def fit_source_window_and_dynamic_schema(
         mined = mine_symbolic_and_dynamic_schema(
             train_rows_labeled=train_rows_labeled,
             spec=spec,
-            base_schema=base_schema,
+            base_schema=mining_base_schema(cfg, base_schema),
             version=1,
             schema_version_tag=f"monitor_drift-{mined_at_tag:%Y%m%dT%H%M%S}",
             exclude_fields=default_leaky_attribute_fields(scenario),

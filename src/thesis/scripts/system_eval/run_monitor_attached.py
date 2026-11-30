@@ -76,9 +76,17 @@ def main() -> None:
         help=(
             "Pre-built shortlist CSV (feature_set,mining_setting,granularity,model). "
             "Optional -- default is every entry in --mining-settings x --granularities "
-            "x --models. Only feature_set='symbolic' rows ever produce a DynamicSchema "
-            "-- every other row is skipped (a monitor needs a Vk to attach to)."
+            "x --models x --feature-sets."
         ),
+    )
+    parser.add_argument(
+        "--feature-sets",
+        nargs="+",
+        choices=["baseline", "symbolic", "cscas_full", "cscas_full_symbolic"],
+        default=["symbolic"],
+        dest="feature_sets",
+        help="Feature sets to run (ignored with --shortlist). baseline / cscas_full "
+        "mine nothing: the monitor can only retrain them. Default: symbolic",
     )
     parser.add_argument(
         "--granularities",
@@ -315,22 +323,29 @@ def main() -> None:
     else:
         if not args.granularities:
             parser.error("--granularities is required unless --shortlist is given")
+        fs = set(args.feature_sets)
         derived = build_shortlist_from_mining_grid(
             args.mining_settings,
             args.granularities,
             args.models,
-            include_baseline=False,  # a baseline row has no DynamicSchema -- always skipped here
+            include_baseline="baseline" in fs,
+            include_cscas_full="cscas_full" in fs,
+            include_cscas_full_symbolic="cscas_full_symbolic" in fs,
         )
-        derived = derived[derived["feature_set"] == "symbolic"].reset_index(drop=True)
+        derived = derived[derived["feature_set"].isin(fs)].reset_index(drop=True)
         derived_dir = (
             _REPO / "artifacts" / "experiments" / "monitor_attached" / args.scenario
         )
         derived_dir.mkdir(parents=True, exist_ok=True)
-        shortlist_path = derived_dir / "_derived_shortlist.csv"
+        # One file per feature-set selection, so runs with different
+        # selections never overwrite each other's shortlist.
+        suffix = "" if fs == {"symbolic"} else "_" + "-".join(sorted(fs))
+        shortlist_path = derived_dir / f"_derived_shortlist{suffix}.csv"
         derived.to_csv(shortlist_path, index=False)
         print(
-            f"  Shortlist ({len(derived)} symbolic configs) = {args.mining_settings.name} "
-            f"× granularities={args.granularities} × models={args.models} → {shortlist_path}"
+            f"  Shortlist ({len(derived)} configs) = {args.mining_settings.name} "
+            f"× feature_sets={sorted(fs)} × granularities={args.granularities} "
+            f"× models={args.models} → {shortlist_path}"
         )
 
     scenario = args.scenario
