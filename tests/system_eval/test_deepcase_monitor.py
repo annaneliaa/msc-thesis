@@ -153,3 +153,26 @@ def test_native_unknown_events_remine_too_far_retrains():
     assert sig.loc[3, "native_too_far_elevated"]
     assert not sig.loc[3, "native_unknown_event_elevated"]
     assert sig.loc[3, "native_action"] == "RETRAIN_ONLY"
+
+
+def test_compare_windows_bonferroni_counts_clusters():
+    import pytest
+
+    from thesis.monitor.pattern_validity import drop_test_z
+    from thesis.system_eval.deepcase_monitor import compare_windows
+
+    ref = {
+        "cov_attack": 0.9,
+        "n_eff_attack": 400.0,
+        "cov_benign": 0.9,
+        "n_eff_benign": 400.0,
+        "cluster_prec": {0: (0.9, 400.0), 1: (0.9, 400.0), 2: (0.9, 400.0)},
+    }
+    # Cluster 0 drops 0.90 -> 0.84 (z ~ 2.83): significant at 2.326, not at
+    # the Bonferroni z for 3 clusters + 2 coverage tests (~2.88).
+    win = {**ref, "cluster_prec": {**ref["cluster_prec"], 0: (0.84, 400.0)}}
+    none = compare_windows(win, ref, 30)
+    bonf = compare_windows(win, ref, 30, "bonferroni")
+    assert none["z"] == pytest.approx(2.326)
+    assert bonf["z"] == pytest.approx(drop_test_z(5, "bonferroni"))
+    assert none["precision_elevated"] and not bonf["precision_elevated"]

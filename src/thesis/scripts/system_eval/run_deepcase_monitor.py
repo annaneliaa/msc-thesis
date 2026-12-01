@@ -36,6 +36,13 @@ def main() -> None:
     )
     p.add_argument("--audit-rate", type=float, default=AUDIT_RATE)
     p.add_argument("--min-samples", type=int, default=MIN_SAMPLES)
+    p.add_argument(
+        "--validity-correction",
+        choices=["none", "bonferroni"],
+        default="none",
+        help="Multiple-testing correction of the monitor's cluster-precision + "
+        "coverage tests (as ours). Default: none",
+    )
     p.add_argument("--output-dir", type=Path, default=None)
     args = p.parse_args()
     out_dir = args.output_dir or (
@@ -45,13 +52,18 @@ def main() -> None:
         / datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
     )
     signals = run_deepcase_monitor(
-        args.deepcase_run, out_dir, args.audit_rate, args.min_samples
+        args.deepcase_run,
+        out_dir,
+        args.audit_rate,
+        args.min_samples,
+        correction=args.validity_correction,
     )
     text = "\n".join(
         [
             "Our monitor on frozen DeepCASE (observe-only)",
             f"DeepCASE run: {args.deepcase_run}",
-            f"audit_rate={args.audit_rate}, min_samples={args.min_samples}",
+            f"audit_rate={args.audit_rate}, min_samples={args.min_samples}, "
+            f"correction={args.validity_correction}",
             "cluster precision: "
             + (
                 "on"

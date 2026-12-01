@@ -97,6 +97,9 @@ class UpdateConfig:
     seeds: tuple[int, ...] | None = None  # None = the base run's seeds
     update_epochs: int | None = None  # ContextBuilder epochs per retrain; None = base
     monitor_min_samples: int = MIN_SAMPLES
+    # Multiple-testing correction of the monitor's cluster-precision +
+    # coverage tests (as ours): "bonferroni" | "none".
+    validity_correction: str = "none"
     # False: every REMINE_AND_RETRAIN becomes RETRAIN_ONLY (keep the
     # ContextBuilder, add clusters). A full retrain on W0 + all windows costs
     # ~2 min/epoch per 265k rows on the DGX, so >100 GPU-h per seed under a
@@ -283,7 +286,9 @@ def run_seed(
         is_ref = ref_stats is None
         if is_ref:
             ref_stats, ref_fb = stats, fb
-        sig = compare_windows(stats, ref_stats, cfg.monitor_min_samples)
+        sig = compare_windows(
+            stats, ref_stats, cfg.monitor_min_samples, cfg.validity_correction
+        )
         sig.update(feedback_signal(fb, ref_fb))
         if is_ref:
             ref_native = native_reference(codes, ev.ts[rows])

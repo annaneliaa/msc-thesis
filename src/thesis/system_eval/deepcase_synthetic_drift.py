@@ -179,6 +179,7 @@ def run_injection(
     min_cluster: int,
     seed: int,
     audit_rate: float,
+    correction: str = "none",
 ) -> pd.DataFrame:
     """Frozen DeepCASE on the injected events; per-window metrics + every
     monitor signal. `provider_factory(ev) -> AttentionProvider`."""
@@ -199,7 +200,7 @@ def run_injection(
         }
     )
     preds = per_row.drop(columns="seed").merge(test, on="group_id", how="left")
-    signals = monitor_seed(preds, audit_rate=audit_rate)
+    signals = monitor_seed(preds, audit_rate=audit_rate, correction=correction)
     metrics = pd.DataFrame(rows)[
         ["horizon", "all_e2e_f1", "all_e2e_recall", "all_e2e_precision", "all_coverage"]
     ]
@@ -250,6 +251,7 @@ class DeepCaseDriftConfig:
     audit_rate: float = 0.05
     kinds: tuple[str, ...] | None = None  # None = every default injection
     out_dir: str | None = None
+    validity_correction: str = "none"  # "bonferroni" | "none", as ours
 
 
 def run_deepcase_synthetic_drift(cfg: DeepCaseDriftConfig) -> Path:
@@ -312,6 +314,7 @@ def run_deepcase_synthetic_drift(cfg: DeepCaseDriftConfig) -> Path:
                     dc.min_samples,
                     seed,
                     cfg.audit_rate,
+                    cfg.validity_correction,
                 )
             )
             per_window = pd.concat(frames, ignore_index=True)

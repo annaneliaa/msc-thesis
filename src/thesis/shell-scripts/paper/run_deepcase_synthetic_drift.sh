@@ -29,13 +29,16 @@ BASE_RUN="${BASE_RUN:-$REPO_ROOT/artifacts/experiments/deepcase_comparison/cscas
 SEEDS="${SEEDS:-0}"
 INJECT_FROM_H="${INJECT_FROM_H:-6}"
 KINDS="${KINDS:-}"
+# Multiple-testing correction of the monitor's tests (none|bonferroni), as ours.
+VALIDITY_CORRECTION="${VALIDITY_CORRECTION:-bonferroni}"
 
 LOG_DIR="$REPO_ROOT/artifacts/logs/deepcase_synthetic_drift"
 mkdir -p "$LOG_DIR"
 log_file="$LOG_DIR/$(date -u +%Y%m%d_%H%M%S).log"
 # shellcheck disable=SC2206
 cmd=(python -u "$REPO_ROOT/src/thesis/scripts/system_eval/run_deepcase_synthetic_drift.py"
-  --base-run "$BASE_RUN" --seeds $SEEDS --inject-from-h "$INJECT_FROM_H")
+  --base-run "$BASE_RUN" --seeds $SEEDS --inject-from-h "$INJECT_FROM_H"
+  --validity-correction "$VALIDITY_CORRECTION")
 [[ -n "$KINDS" ]] && cmd+=(--kinds $KINDS)
 
 echo "Running: ${cmd[*]}"

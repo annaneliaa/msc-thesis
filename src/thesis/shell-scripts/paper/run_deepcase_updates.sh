@@ -38,6 +38,8 @@ SCHEDULE_ACTION="${SCHEDULE_ACTION:-REMINE_AND_RETRAIN}"
 SEEDS="${SEEDS:-}"
 UPDATE_EPOCHS="${UPDATE_EPOCHS:-}"
 NO_REMINE="${NO_REMINE:-0}"  # 1: re-mine actions become retrain-only (add clusters)
+# Multiple-testing correction of the monitor's tests (none|bonferroni), as ours.
+VALIDITY_CORRECTION="${VALIDITY_CORRECTION:-bonferroni}"
 
 LOG_DIR="$REPO_ROOT/artifacts/logs/deepcase_updates"
 mkdir -p "$LOG_DIR"
@@ -46,7 +48,8 @@ log_file="$LOG_DIR/$(date -u +%Y%m%d_%H%M%S)_${POLICY}_audit-${AUDIT}.log"
 # shellcheck disable=SC2206
 cmd=(python -u "$REPO_ROOT/src/thesis/scripts/system_eval/run_deepcase_updates.py"
   --base-run "$BASE_RUN" --policy "$POLICY" --audit "$AUDIT"
-  --audit-rate "$AUDIT_RATE" --schedule-action "$SCHEDULE_ACTION")
+  --audit-rate "$AUDIT_RATE" --schedule-action "$SCHEDULE_ACTION"
+  --validity-correction "$VALIDITY_CORRECTION")
 [[ -n "$SEEDS" ]] && cmd+=(--seeds $SEEDS)
 [[ -n "$UPDATE_EPOCHS" ]] && cmd+=(--update-epochs "$UPDATE_EPOCHS")
 [[ "$NO_REMINE" -eq 1 ]] && cmd+=(--no-remine)

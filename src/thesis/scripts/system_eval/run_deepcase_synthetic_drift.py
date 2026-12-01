@@ -37,6 +37,13 @@ def main() -> None:
     p.add_argument("--inject-from-h", type=int, default=6)
     p.add_argument("--audit-rate", type=float, default=0.05)
     p.add_argument("--kinds", nargs="+", choices=KINDS[1:], default=None)
+    p.add_argument(
+        "--validity-correction",
+        choices=["none", "bonferroni"],
+        default="none",
+        help="Multiple-testing correction of the monitor's cluster-precision + "
+        "coverage tests (as ours). Default: none",
+    )
     p.add_argument("--output-dir", type=Path, default=None)
     args = p.parse_args()
     run_deepcase_synthetic_drift(
@@ -46,6 +53,7 @@ def main() -> None:
             inject_from_h=args.inject_from_h,
             audit_rate=args.audit_rate,
             kinds=tuple(args.kinds) if args.kinds else None,
+            validity_correction=args.validity_correction,
             out_dir=str(args.output_dir) if args.output_dir else None,
         )
     )

@@ -51,6 +51,13 @@ def main() -> None:
         action="store_true",
         help="Turn every REMINE_AND_RETRAIN into RETRAIN_ONLY (keep the ContextBuilder)",
     )
+    p.add_argument(
+        "--validity-correction",
+        choices=["none", "bonferroni"],
+        default="none",
+        help="Multiple-testing correction of the monitor's cluster-precision + "
+        "coverage tests (as ours). Default: none",
+    )
     p.add_argument("--output-dir", type=Path, default=None)
     args = p.parse_args()
     run_deepcase_updates(
@@ -63,6 +70,7 @@ def main() -> None:
             seeds=tuple(args.seeds) if args.seeds else None,
             update_epochs=args.update_epochs,
             allow_remine=not args.no_remine,
+            validity_correction=args.validity_correction,
             out_dir=str(args.output_dir) if args.output_dir else None,
         )
     )

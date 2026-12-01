@@ -30,7 +30,9 @@ Reference = window 1, the first window the frozen model hasn't seen (the
 warm-up our system also uses when trained on all 6 days). Tests are the same
 as ours: feedback precision's one-sided 99% two-proportion test; coverage
 and cluster precision via pattern_validity._drop_significant (99%, and at
-least 0.05 lower, Kish effective n). Decision (logged): pattern-validity
+least 0.05 lower, Kish effective n). With correction="bonferroni" (as ours),
+the family is one precision test per reference cluster + the 2 coverage
+tests, each at 1% / (C + 2); the z used is logged as "z". Decision (logged): pattern-validity
 analogue = cluster precision OR coverage drop -> REMINE_AND_RETRAIN; else
 feedback precision -> RETRAIN_ONLY; else NO_ACTION.
 
@@ -57,9 +59,11 @@ import pandas as pd
 from thesis.monitor.feedback import FeedbackCounts, feedback_signal
 from thesis.monitor.pattern_validity import (
     AUDIT_RATE,
+    Correction,
     _drop_significant,
     _n_eff,
     audit_mask_ids,
+    drop_test_z,
 )
 
 MIN_SAMPLES = 30
@@ -121,19 +125,29 @@ def window_stats(
     return out
 
 
-def compare_windows(win: dict, ref: dict, min_samples: int = MIN_SAMPLES) -> dict:
+def compare_windows(
+    win: dict,
+    ref: dict,
+    min_samples: int = MIN_SAMPLES,
+    correction: Correction = "none",
+) -> dict:
+    # The family behind "elevated": one precision test per reference cluster
+    # + the two coverage tests (as ours: one per pattern + 2).
+    z = drop_test_z(len(ref["cluster_prec"]) + 2, correction)
     cov = _drop_significant(
         win["cov_attack"],
         win["n_eff_attack"],
         ref["cov_attack"],
         ref["n_eff_attack"],
         min_samples,
+        z,
     ) or _drop_significant(
         win["cov_benign"],
         win["n_eff_benign"],
         ref["cov_benign"],
         ref["n_eff_benign"],
         min_samples,
+        z,
     )
     drops, worst = [], np.nan
     for c, (p_ref, n_ref) in ref["cluster_prec"].items():
@@ -142,7 +156,7 @@ def compare_windows(win: dict, ref: dict, min_samples: int = MIN_SAMPLES) -> dic
         p_win, n_win = win["cluster_prec"][c]
         d = p_ref - p_win
         worst = d if np.isnan(worst) else max(worst, d)
-        if _drop_significant(p_win, n_win, p_ref, n_ref, min_samples):
+        if _drop_significant(p_win, n_win, p_ref, n_ref, min_samples, z):
             drops.append(c)
     return {
         "cov_attack": win["cov_attack"],
@@ -164,6 +178,7 @@ def compare_windows(win: dict, ref: dict, min_samples: int = MIN_SAMPLES) -> dic
         "coverage_elevated": bool(cov),
         "precision_elevated": bool(drops),
         "elevated": bool(cov or drops),
+        "z": z,
     }
 
 
@@ -226,6 +241,7 @@ def monitor_seed(
     audit_rate: float = AUDIT_RATE,
     min_samples: int = MIN_SAMPLES,
     ref_horizon: int = 1,
+    correction: Correction = "none",
 ) -> pd.DataFrame:
     """Per-window signals for one seed's test_predictions.parquet."""
     has_cluster = "cluster" in rows.columns
@@ -263,7 +279,7 @@ def monitor_seed(
             if int(h) == ref_horizon:
                 ref_stats[mode] = st
             if mode in ref_stats:
-                cmp = compare_windows(st, ref_stats[mode], min_samples)
+                cmp = compare_windows(st, ref_stats[mode], min_samples, correction)
                 row.update({f"pv_{mode}_{k}": v for k, v in cmp.items()})
         pv = bool(row.get("pv_audit_elevated"))
         fbe = bool(row.get("fb_precision_elevated"))
@@ -284,6 +300,7 @@ def run_deepcase_monitor(
     out_dir: Path,
     audit_rate: float = AUDIT_RATE,
     min_samples: int = MIN_SAMPLES,
+    correction: Correction = "none",
 ) -> pd.DataFrame:
     """Signals for every seed of a deepcase_comparison run, joined with
     DeepCASE's own per-window metrics (horizon_metrics.csv, subset all)."""
@@ -296,7 +313,7 @@ def run_deepcase_monitor(
     for seed_dir in sorted(deepcase_run.glob("seed*")):
         seed = int(seed_dir.name[4:])
         rows = pd.read_parquet(seed_dir / "test_predictions.parquet")
-        sig = monitor_seed(rows, audit_rate, min_samples)
+        sig = monitor_seed(rows, audit_rate, min_samples, correction=correction)
         sig.insert(0, "seed", seed)
         frames.append(sig)
     signals = pd.concat(frames, ignore_index=True).merge(
