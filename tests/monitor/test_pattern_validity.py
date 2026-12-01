@@ -8,6 +8,7 @@ from thesis.monitor.pattern_validity import (
     MIN_GROWTH_RATE,
     audit_mask,
     compare,
+    pattern_records,
     pattern_stats,
 )
 from thesis.schemas.groups import AlertGroup
@@ -208,3 +209,23 @@ def test_recall_estimate_from_audit():
     # Escalated-only labels can't see missed attacks: recall looks perfect.
     e = pattern_stats(rows, TO_ATTACK, "escalated", None, 30)
     assert e.recall_est == pytest.approx(1.0)
+
+
+def test_pattern_records_match_the_window_summary():
+    win, ref = _rows(attack_fires_benign_pat=0.5), _rows()
+    s = [pattern_stats(r, TO_ATTACK, "oracle", None, 30) for r in (win, ref)]
+    summary = compare(s[0], s[1], IDS, "oracle")
+    recs = pattern_records(s[0], s[1], IDS, TO_ATTACK, "oracle")
+    by_id = {r["pattern_id"]: r for r in recs}
+    assert set(by_id) == set(IDS)
+    assert by_id["attack_pat"]["direction"] == "attack"
+    assert sum(r["checked"] for r in recs) == summary["pv_oracle_n_checked"]
+    assert [r["pattern_id"] for r in recs if r["invalid"]] == ["benign_pat"]
+    assert [r["pattern_id"] for r in recs if r["prec_drop"]] == ["benign_pat"]
+    b = by_id["benign_pat"]
+    assert b["prec"] < b["prec_ref"] and b["gr"] < MIN_GROWTH_RATE <= b["gr_ref"]
+    assert not by_id["attack_pat"]["invalid"]
+
+
+def test_pattern_records_empty_without_stats():
+    assert pattern_records(None, None, IDS, TO_ATTACK, "oracle") == []

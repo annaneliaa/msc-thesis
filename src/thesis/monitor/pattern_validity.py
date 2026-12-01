@@ -271,6 +271,76 @@ def _drop_significant(
     return bool(p_win < p_ref - Z_ONE_SIDED_99 * se and p_ref - p_win >= PRECISION_DROP)
 
 
+def _prec_drop(win: PatternStats, ref: PatternStats) -> np.ndarray:
+    n = win.min_samples
+    return np.array(
+        [
+            _drop_significant(win.prec[j], win.n_fire[j], ref.prec[j], ref.n_fire[j], n)
+            for j in range(len(win.prec))
+        ],
+        dtype=bool,
+    )
+
+
+def _f(x) -> float:
+    x = float(x)
+    return x if math.isfinite(x) else math.nan
+
+
+def pattern_records(
+    win: PatternStats | None,
+    ref: PatternStats | None,
+    ids: list[str],
+    to_attack: np.ndarray,
+    mode: str,
+    kinds: Sequence[str] | None = None,
+    descriptions: Sequence[str] | None = None,
+) -> list[dict]:
+    """One row per pattern: the per-pattern statistics behind compare()'s
+    window summary (precision, growth rate, supports, effective firings, on
+    the window and on the reference) and its per-pattern verdicts. `checked`
+    = valid on the reference and the window has enough labels of both
+    classes (compare's n_checked set); `invalid` / `prec_drop` are the
+    patterns compare() names."""
+    if win is None or ref is None:
+        return []
+    check = ref.valid & win.checkable
+    invalid = check & win.invalid_confident
+    invalid_point = check & ~win.valid
+    drop = _prec_drop(win, ref)
+    out = []
+    for j, pid in enumerate(ids):
+        out.append(
+            {
+                "label_mode": mode,
+                "pattern_id": pid,
+                "pattern_kind": kinds[j] if kinds is not None else None,
+                "pattern_description": (
+                    descriptions[j] if descriptions is not None else pid
+                ),
+                "direction": "attack" if to_attack[j] else "benign",
+                "prec": _f(win.prec[j]),
+                "prec_ref": _f(ref.prec[j]),
+                "n_fire": _f(win.n_fire[j]),
+                "n_fire_ref": _f(ref.n_fire[j]),
+                "gr": _f(win.gr[j]),
+                "gr_ref": _f(ref.gr[j]),
+                "supp_dir": _f(win.supp_dir[j]),
+                "supp_dir_ref": _f(ref.supp_dir[j]),
+                "supp_oth": _f(win.supp_oth[j]),
+                "supp_oth_ref": _f(ref.supp_oth[j]),
+                "window_checkable": bool(win.checkable),
+                "valid_ref": bool(ref.valid[j]),
+                "valid": bool(win.valid[j]),
+                "checked": bool(check[j]),
+                "invalid": bool(invalid[j]),
+                "invalid_point": bool(invalid_point[j]),
+                "prec_drop": bool(drop[j]),
+            }
+        )
+    return out
+
+
 def compare(
     win: PatternStats | None, ref: PatternStats | None, ids: list[str], mode: str
 ) -> dict:
@@ -317,12 +387,7 @@ def compare(
         out[k + "worst_gr_ratio"] = float(min(ratio[j], 1e6))
 
     n = win.min_samples
-    drop = np.array(
-        [
-            _drop_significant(win.prec[j], win.n_fire[j], ref.prec[j], ref.n_fire[j], n)
-            for j in range(len(ids))
-        ]
-    )
+    drop = _prec_drop(win, ref)
     out[k + "n_prec_drop"] = int(drop.sum())
     out[k + "prec_drop_patterns"] = ";".join(i for i, b in zip(ids, drop) if b)
     d = ref.prec - win.prec
@@ -353,6 +418,12 @@ class PatternValidityMonitor:
         min_samples: int,
     ) -> None:
         self.ids, self.to_attack = pattern_meta(schema)
+        self.kinds = ["predicate"] * len(schema.single_predicates) + ["rule"] * len(
+            schema.compound_rules
+        )
+        self.descriptions = [p.predicate_id for p in schema.single_predicates] + [
+            _describe_rule(r.conditions) for r in schema.compound_rules
+        ]
         self.min_samples = min_samples
         self.ref = self._all_modes(ref_rows, ref_groups)
 
@@ -372,10 +443,34 @@ class PatternValidityMonitor:
         r = self.ref.get(mode)
         return int(r.valid.sum()) if r is not None else 0
 
-    def evaluate(self, rows: WindowRows, groups: Sequence[AlertGroup]) -> dict:
+    def evaluate(
+        self,
+        rows: WindowRows,
+        groups: Sequence[AlertGroup],
+        records: list | None = None,
+    ) -> dict:
+        """Window summary columns (PATTERN_VALIDITY_COLUMNS). If `records`
+        is given, also appends one pattern_records() row per pattern and
+        label mode to it."""
         out: dict = dict.fromkeys(PATTERN_VALIDITY_COLUMNS)
         if rows.fires.shape[1] + rows.rule_match_labeled.shape[1] != len(self.ids):
             return out  # schema changed without a new reference
         for m, win in self._all_modes(rows, groups).items():
             out.update(compare(win, self.ref[m], self.ids, m))
+            if records is not None:
+                records.extend(
+                    pattern_records(
+                        win,
+                        self.ref[m],
+                        self.ids,
+                        self.to_attack,
+                        m,
+                        self.kinds,
+                        self.descriptions,
+                    )
+                )
         return out
+
+
+def _describe_rule(conditions) -> str:
+    return " AND ".join(f"{f} {op} {v}" for f, op, v in conditions)

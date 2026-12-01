@@ -213,10 +213,13 @@ class SignalLog:
         scores: np.ndarray | None,
         threshold: float,
         X: pd.DataFrame | None = None,
+        pattern_records: list | None = None,
     ) -> dict:
         """All logged signal columns for one window (LOGGED_COLUMNS keys).
         X: the window's encoded model inputs, aligned with `groups` (optional;
-        per-feature PSI is skipped without it)."""
+        per-feature PSI is skipped without it). pattern_records, if given,
+        receives one row per mined pattern and label mode
+        (pattern_validity.pattern_records)."""
         out: dict = dict.fromkeys(LOGGED_COLUMNS)
         if not groups:
             return out
@@ -247,5 +250,7 @@ class SignalLog:
         if self.feature_monitor is not None and X is not None:
             out.update(self.feature_monitor.evaluate(X))
         if self.pattern_monitor is not None:
-            out.update(self.pattern_monitor.evaluate(rows, groups))
+            out.update(
+                self.pattern_monitor.evaluate(rows, groups, records=pattern_records)
+            )
         return out

@@ -251,9 +251,13 @@ def _run_one_config(
     mining_settings_path: Path,
     scheme: WindowScheme,
     predictions_out: list | None = None,
+    pattern_rows_out: list | None = None,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """predictions_out, if given, receives one DataFrame of per-group
-    predictions per scored horizon (config.save_predictions)."""
+    predictions per scored horizon (config.save_predictions).
+    pattern_rows_out, if given, receives one row per horizon x mined pattern
+    x label mode: the per-pattern validity statistics behind the pv_*
+    summary columns (pattern_validity.pattern_records)."""
     print(
         f"\n[{cfg.feature_set}/{cfg.mining_setting}/gran={cfg.granularity:g}] "
         "starting (reactive)"
@@ -496,6 +500,7 @@ def _run_one_config(
             n_attack_h = int(np.nansum(y_h))
             attack_rate_h = n_attack_h / len(y_h)
 
+        pattern_recs: list | None = [] if pattern_rows_out is not None else None
         horizon_rows.append(
             {
                 **base_row,
@@ -529,9 +534,22 @@ def _run_one_config(
                     proba_full,
                     current_threshold,
                     X=encoded_full,
+                    pattern_records=pattern_recs,
                 ),
             }
         )
+        if pattern_recs:
+            is_ref = horizon_rows[-1].get("signals_reference_window")
+            pattern_rows_out.extend(
+                {
+                    **base_row,
+                    "horizon_window_index": horizon_window_index,
+                    "schema_version_active": schema_version_active,
+                    "signals_reference_window": is_ref,
+                    **rec,
+                }
+                for rec in pattern_recs
+            )
 
         for lat_s in _sample_latency(
             raw_groups_h, current_schema, current_model, n_per_horizon_latency, rng
@@ -847,6 +865,7 @@ def run_monitor_attached_experiment(config: MonitorAttachedConfig) -> Path:
     event_rows: list[dict] = []
     latency_rows: list[dict] = []
     predictions: list[pd.DataFrame] | None = [] if config.save_predictions else None
+    pattern_rows: list[dict] = []
 
     print(
         f"  Running {len(shortlist)} shortlisted configs with n_jobs={config.n_jobs}..."
@@ -865,6 +884,7 @@ def run_monitor_attached_experiment(config: MonitorAttachedConfig) -> Path:
                 mining_settings_path=mining_settings_path,
                 scheme=scheme,
                 predictions_out=predictions,
+                pattern_rows_out=pattern_rows,
             ): cfg
             for cfg in shortlist
         }
@@ -902,6 +922,12 @@ def run_monitor_attached_experiment(config: MonitorAttachedConfig) -> Path:
     latency_path = out_dir / "latency_sample.csv"
     latency_df.to_csv(latency_path, index=False)
     print(f"  Saved → {latency_path}")
+
+    # Per-rule validity per window (one row per horizon x pattern x label
+    # mode); empty for feature sets that mine nothing.
+    pattern_stats_path = out_dir / "pattern_stats.csv"
+    pd.DataFrame(pattern_rows).to_csv(pattern_stats_path, index=False)
+    print(f"  Saved → {pattern_stats_path} ({len(pattern_rows)} rows)")
 
     if predictions:
         predictions_path = out_dir / "predictions.parquet"

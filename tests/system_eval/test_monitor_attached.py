@@ -675,3 +675,44 @@ def test_predictions_out_and_model_seed():
     assert set(df.columns) >= {"group_id", "label", "score", "escalated", "model"}
     assert df.group_id.is_unique
     assert ((df.score >= 0) & (df.score <= 1)).all()
+
+
+def test_pattern_rows_out_logs_every_pattern_per_window():
+    alert_groups = _build_timeline(n_windows=6, per_window=40)
+    pattern_rows = []
+    rows, _, _ = ma._run_one_config(
+        cfg=_symbolic_cfg(),
+        config=_config(trigger="never"),
+        scenario="test_scenario",
+        alert_groups=alert_groups,
+        n_total=len(alert_groups),
+        base_schema=_base_schema(),
+        mining_settings_by_name=_mining_settings(),
+        mining_settings_path=Path("unused.yaml"),
+        scheme=WindowScheme("window0", len(alert_groups)),
+        pattern_rows_out=pattern_rows,
+    )
+    df = pd.DataFrame(pattern_rows)
+    assert not df.empty
+    assert set(df.columns) >= {
+        "horizon_window_index",
+        "schema_version_active",
+        "label_mode",
+        "pattern_id",
+        "direction",
+        "prec",
+        "prec_ref",
+        "checked",
+        "invalid",
+        "prec_drop",
+    }
+    # Every scored window logs the same patterns in every label mode.
+    per = df.groupby(["horizon_window_index", "label_mode"]).pattern_id.nunique()
+    assert per.nunique() == 1
+    # Summary columns and per-pattern rows agree.
+    by_h = {r["horizon_window_index"]: r for r in rows}
+    oracle = df[df.label_mode == "oracle"]
+    for h, g in oracle.groupby("horizon_window_index"):
+        n_checked = by_h[h]["pv_oracle_n_checked"]
+        if n_checked is not None:
+            assert int(g.checked.sum()) == n_checked
