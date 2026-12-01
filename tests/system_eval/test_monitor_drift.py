@@ -448,3 +448,74 @@ def test_monitor_mining_drops_cscas_oracle_fields():
     clean = fields(default_leaky_attribute_fields("cscas"))
     assert "scas" not in clean
     assert "signature_id_similarity" not in clean
+
+
+def test_monitor_mining_matches_cached_miner_two_tree_mode(tmp_path):
+    """mine_symbolic_and_dynamic_schema must run the same Step 2 as the cached
+    miner (attribute_mining_job.py, used by temporal_decay / walk-forward):
+    the full tree config, incl. two-tree mode (max_depth_attack) and diverse
+    rounds. Until 2026-12-01 it fit one tree at max_depth, so a depth-1
+    benign / depth-3 attack setting came out as a single depth-1 tree."""
+    from thesis.mining.atemporal.contrast_tree.attribute_mining_job import (
+        run_alert_group_attribute_mining_job,
+    )
+    from thesis.pipeline.pipeline import save_alert_groups_json
+    from thesis.system_eval.monitor_drift import mine_symbolic_and_dynamic_schema
+
+    # attack <=> category EXPLOIT and proto 6: no single split isolates it.
+    rows = []
+    for i in range(400):
+        cat = ("EXPLOIT", "POLICY", "SNMP", "SCAN")[i % 4]
+        proto = 6 if (i // 4) % 2 == 0 else 17
+        label = "attack" if cat == "EXPLOIT" and proto == 6 else "benign"
+        rows.append(
+            _make_alert_group(
+                f"g{i}",
+                label,
+                _BASE_TS + i * _STEP,
+                category=cat,
+                proto=proto,
+                signature_matches_per_day=float(i % 7),
+            )
+        )
+    spec = MiningSettingSpec(
+        name="two_tree",
+        contrast=ContrastSetFilterConfig(
+            min_attack_coverage=0.05, min_benign_coverage=0.05, min_growth_rate=3.0
+        ),
+        tree=DecisionTreeRuleConfig(
+            max_depth=1,
+            max_depth_attack=3,
+            max_diverse_rounds=2,
+            min_samples_leaf=2,
+            class_weight="balanced",
+            random_state=0,
+        ),
+    )
+
+    path = tmp_path / "groups.json"
+    save_alert_groups_json(rows, path)
+    job = run_alert_group_attribute_mining_job(
+        path,
+        "test_scenario",
+        config=spec.to_attribute_mining_config(),
+        run_dir=tmp_path,
+        exclude_fields=set(),
+    )
+    by_token = {p.token: p for p in job.predicates}
+    leaves = job.mined_df[job.mined_df.mining_type == "decision_tree_rule"]
+    want = {
+        frozenset(
+            (by_token[t].attribute, by_token[t].operator, by_token[t].value)
+            for t in itemset
+        )
+        for itemset in leaves.itemset
+    }
+
+    mined = mine_symbolic_and_dynamic_schema(
+        rows, spec, _base_schema(), 1, "t", exclude_fields=set()
+    )
+    got = {frozenset(r.conditions) for r in mined.dynamic_schema.compound_rules}
+
+    assert got == want
+    assert max(len(c) for c in got) > 1  # the depth-3 attack tree was used

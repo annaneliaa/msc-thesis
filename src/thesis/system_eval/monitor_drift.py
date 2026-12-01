@@ -90,8 +90,7 @@ from thesis.mining.atemporal.contrast_tree.attribute_contrast_mining import (
 )
 from thesis.mining.atemporal.contrast_tree.decision_tree_rule_mining import (
     build_training_matrix,
-    extract_leaf_rules,
-    fit_rule_tree,
+    fit_and_extract_rules,
 )
 from thesis.monitor.monitor import run_monitor_window
 from thesis.monitor.signal_log import LOGGED_COLUMNS as LOGGED_SIGNAL_COLUMNS
@@ -152,23 +151,20 @@ def mine_symbolic_and_dynamic_schema(
         min_attack_coverage=attribute_mining_config.contrast.min_attack_coverage,
         min_benign_coverage=attribute_mining_config.contrast.min_benign_coverage,
         min_growth_rate=attribute_mining_config.contrast.min_growth_rate,
+        min_growth_rate_attack=attribute_mining_config.contrast.min_growth_rate_attack,
         max_p_value=attribute_mining_config.contrast.max_p_value,
     )
     surviving_cols = surviving_single_columns(survivors_df)
     X_train_mat, kept_predicate_map = build_training_matrix(
         X_cat, X_num, column_predicate_map, surviving_cols
     )
-    tree = fit_rule_tree(
-        X_train_mat,
-        y,
-        max_depth=attribute_mining_config.tree.max_depth,
-        min_samples_leaf=attribute_mining_config.tree.min_samples_leaf,
-        class_weight=attribute_mining_config.tree.class_weight,
-        random_state=attribute_mining_config.tree.random_state,
-        min_impurity_decrease=attribute_mining_config.tree.min_impurity_decrease,
-    )
-    leaf_rules_df, predicate_alphabet = extract_leaf_rules(
-        tree, X_train_mat, y, kept_predicate_map
+    # Same Step 2 as attribute_mining_job.py (the cached miner temporal_decay /
+    # rolling_walk_forward use): fit_and_extract_rules honours the full tree
+    # config -- two-tree mode (max_depth_attack) and diverse rounds
+    # (max_diverse_rounds). Until 2026-12-01 this called fit_rule_tree once at
+    # max_depth, so e.g. gr3_md1_mda4_rounds2 ran as a single depth-1 tree here.
+    leaf_rules_df, predicate_alphabet = fit_and_extract_rules(
+        X_train_mat, y, kept_predicate_map, attribute_mining_config.tree
     )
 
     mined_at = datetime.now(timezone.utc)

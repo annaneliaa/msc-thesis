@@ -14,8 +14,7 @@ from thesis.mining.atemporal.contrast_tree.attribute_contrast_mining import (
 )
 from thesis.mining.atemporal.contrast_tree.decision_tree_rule_mining import (
     build_training_matrix,
-    extract_leaf_rules,
-    fit_rule_tree,
+    fit_and_extract_rules,
 )
 from thesis.paths import FEATURE_DIR
 from thesis.pipeline.pipeline import load_alert_groups_json
@@ -80,6 +79,7 @@ def mine_and_deploy_dynamic_schema(
         min_attack_coverage=config.contrast.min_attack_coverage,
         min_benign_coverage=config.contrast.min_benign_coverage,
         min_growth_rate=config.contrast.min_growth_rate,
+        min_growth_rate_attack=config.contrast.min_growth_rate_attack,
         max_p_value=config.contrast.max_p_value,
     )
     surviving_cols = surviving_single_columns(survivors_df)
@@ -87,17 +87,9 @@ def mine_and_deploy_dynamic_schema(
     X_train, kept_predicate_map = build_training_matrix(
         X_cat, X_num, column_predicate_map, surviving_cols
     )
-    tree = fit_rule_tree(
-        X_train,
-        y,
-        max_depth=config.tree.max_depth,
-        min_samples_leaf=config.tree.min_samples_leaf,
-        class_weight=config.tree.class_weight,
-        random_state=config.tree.random_state,
-        min_impurity_decrease=config.tree.min_impurity_decrease,
-    )
-    leaf_rules_df, predicate_alphabet = extract_leaf_rules(
-        tree, X_train, y, kept_predicate_map
+    # Full tree config (two-tree mode, diverse rounds), as attribute_mining_job.py.
+    leaf_rules_df, predicate_alphabet = fit_and_extract_rules(
+        X_train, y, kept_predicate_map, config.tree
     )
 
     mined_at = datetime.now(timezone.utc)
