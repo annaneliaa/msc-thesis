@@ -229,3 +229,39 @@ def test_pattern_records_match_the_window_summary():
 
 def test_pattern_records_empty_without_stats():
     assert pattern_records(None, None, IDS, TO_ATTACK, "oracle") == []
+
+
+def test_drop_test_z():
+    from thesis.monitor.feedback import Z_ONE_SIDED_99
+    from thesis.monitor.pattern_validity import drop_test_z
+
+    assert drop_test_z(38, "none") == Z_ONE_SIDED_99
+    assert drop_test_z(1, "bonferroni") == Z_ONE_SIDED_99
+    # 1% / 4 one-sided
+    assert drop_test_z(4, "bonferroni") == pytest.approx(2.807, abs=1e-3)
+    assert drop_test_z(38, "bonferroni") > drop_test_z(4, "bonferroni")
+    with pytest.raises(ValueError):
+        drop_test_z(4, "holm")
+
+
+def test_bonferroni_raises_threshold_and_is_logged():
+    s = [
+        pattern_stats(r, TO_ATTACK, "oracle", None, 30, 0.05)
+        for r in (_rows(attack_fires_benign_pat=0.5), _rows())
+    ]
+    none = compare(s[0], s[1], IDS, "oracle")
+    bonf = compare(s[0], s[1], IDS, "oracle", "bonferroni")
+    assert none["pv_oracle_z"] == pytest.approx(2.326)
+    assert bonf["pv_oracle_z"] > none["pv_oracle_z"]
+    # A large drop survives the correction.
+    assert "benign_pat" in bonf["pv_oracle_prec_drop_patterns"]
+
+
+def test_bonferroni_suppresses_borderline_drop():
+    from thesis.monitor.pattern_validity import _drop_significant, drop_test_z
+
+    # p_ref 0.9 -> 0.84 on n=400 each: z ~ 2.83, above 2.326 and below the
+    # Bonferroni z for 38 tests (~3.47).
+    args = (0.84, 400, 0.9, 400, 30)
+    assert _drop_significant(*args)
+    assert not _drop_significant(*args, drop_test_z(38, "bonferroni"))

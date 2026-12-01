@@ -59,6 +59,8 @@ MODELS="${MODELS:-xgboost rf}"
 POLICY="${POLICY:-never}"
 AUDIT="${AUDIT:-auto}"
 AUDIT_RATE="${AUDIT_RATE:-0.05}"
+# Multiple-testing correction of pattern validity (none|bonferroni).
+VALIDITY_CORRECTION="${VALIDITY_CORRECTION:-bonferroni}"
 GRAN="${GRAN:-0.1}"
 N_JOBS="${N_JOBS:-2}"
 MINING_SETTINGS="$REPO_ROOT/src/thesis/configs/monitor_eda_mining_setting.yaml"
@@ -114,6 +116,7 @@ for seed in $SEEDS; do
       --source-split-mode baseline_split --train-frac 1.0 --threshold-mode fixed
       --trigger "$POLICY" --schedule-action REMINE_AND_RETRAIN
       --feedback-consecutive-windows 1 --pattern-label-mode audit
+      --validity-correction "$VALIDITY_CORRECTION"
       --update-labels cumulative_budget --audit "$AUDIT" --audit-rate "$AUDIT_RATE"
       "${budget_args[@]}"
       --seed "$seed" --model-seed "$seed" --save-predictions

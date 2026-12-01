@@ -122,6 +122,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from thesis.utils.hardware import write_hardware_info
 from thesis.mining.common.attribute_features import default_leaky_attribute_fields
 from thesis.encoders.service import encode_alert_groups_for_schema
 from thesis.experiments._shared import (
@@ -369,6 +370,7 @@ def _run_one_config(
         min_samples=config.monitor_min_samples_signal_2,
         train_X=fit.X_train,
         heldout_X=fit.X_test,
+        validity_correction=config.validity_correction,
     )
     print(f"    [signals] {signal_log.baseline_note}")
 
@@ -387,6 +389,7 @@ def _run_one_config(
         "feedback_consecutive_windows": config.feedback_consecutive_windows,
         "feedback_action": config.feedback_action,
         "pattern_label_mode": config.pattern_label_mode,
+        "validity_correction": config.validity_correction,
         "update_labels": config.update_labels,
         "initial_budget_mode": config.initial_budget_mode,
         "initial_budget_n": len(b0_groups) if b0_groups else None,
@@ -962,7 +965,8 @@ def run_monitor_attached_experiment(config: MonitorAttachedConfig) -> Path:
             else " (frozen)"
             if config.trigger == "never"
             else (
-                f" (pattern validity [{config.pattern_label_mode}] -> "
+                f" (pattern validity [{config.pattern_label_mode}, "
+                f"correction {config.validity_correction}] -> "
                 "REMINE_AND_RETRAIN, else feedback precision -> RETRAIN_ONLY; "
                 f"{config.feedback_consecutive_windows} window(s))"
                 if config.trigger == "combined"
@@ -996,5 +1000,6 @@ def run_monitor_attached_experiment(config: MonitorAttachedConfig) -> Path:
         .apply(str)
         .to_json(indent=2)
     )
+    write_hardware_info(out_dir)
 
     return out_dir

@@ -246,6 +246,14 @@ def main() -> None:
         help="Labels pattern validity uses under --trigger combined. Default: audit (escalated + 5%% random audit)",
     )
     parser.add_argument(
+        "--validity-correction",
+        choices=["none", "bonferroni"],
+        default="none",
+        dest="validity_correction",
+        help="Multiple-testing correction of pattern validity's per-window tests "
+        "(P precision + 2 coverage): bonferroni = each at 1%%/(P+2). Default: none",
+    )
+    parser.add_argument(
         "--feedback-action",
         choices=["RETRAIN_ONLY", "REMINE_AND_RETRAIN"],
         default="REMINE_AND_RETRAIN",
@@ -399,6 +407,7 @@ def main() -> None:
         feedback_consecutive_windows=args.feedback_consecutive_windows,
         feedback_action=args.feedback_action,
         pattern_label_mode=args.pattern_label_mode,
+        validity_correction=args.validity_correction,
         schedule_action=args.schedule_action,
         update_labels=args.update_labels,
         initial_budget_mode=args.initial_budget_mode,

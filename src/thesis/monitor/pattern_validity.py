@@ -20,13 +20,17 @@ pattern in Vk (single predicates AND compound rules), in its mined direction:
   outside its training rows can't fire the signal;
 * precision drift: share of the pattern's firings that are its class,
   significantly lower than on the reference (one-sided two-proportion test
-  at 99%, as feedback precision) AND at least PRECISION_DROP lower (Signal
-  2's calibration threshold) -- large windows make tiny drops significant;
+  at 99%, as feedback precision) AND at least PRECISION_DROP (delta_min)
+  lower -- large windows make tiny drops significant;
 * coverage: share of attacks on which at least one attack-direction pattern
   fires (and the same for benign), lower than on the reference by the same
   test. Catches traffic the patterns no longer describe.
 
-pv_<mode>_elevated = precision OR coverage. Contrast is logged (and names the
+pv_<mode>_elevated = precision OR coverage. Multiple testing: with
+correction="bonferroni" every test of that family (P precision tests + 2
+coverage tests) runs at ALPHA / (P + 2), so the family-wise false-alarm rate
+per window is at most ALPHA; "none" (the pre-2026-12-01 behaviour) tests
+each at ALPHA. The z used is logged as pv_<mode>_z. Contrast is logged (and names the
 broken patterns) but is explanation only: on CSCAS small attack-side
 patterns (WEB_SERVER, ADWARE_PUP, multi_target) really do fail the keep rule
 on some days as campaigns come and go, even with the 99% bound, without any
@@ -54,19 +58,27 @@ from __future__ import annotations
 import math
 import zlib
 from dataclasses import dataclass
-from typing import Sequence
+from statistics import NormalDist
+from typing import Literal, Sequence
 
 import numpy as np
 
 from thesis.monitor.feedback import Z_ONE_SIDED_99
 from thesis.monitor.noise_aware import WindowRows
-from thesis.monitor.signals import CALIBRATION_DRIFT_THRESHOLD
 from thesis.schemas.dynamic_schema import DynamicSchema
 from thesis.schemas.groups import AlertGroup
 
 MIN_GROWTH_RATE = 3.0
 MIN_COVERAGE = 0.05
-PRECISION_DROP = CALIBRATION_DRIFT_THRESHOLD
+# delta_min: the smallest precision (or coverage) drop rule validity acts on,
+# a fixed minimum practical effect of 5 points. Its own constant, not Signal
+# 2's CALIBRATION_DRIFT_THRESHOLD (same value, but that one was swept on the
+# test horizons for a different signal). Synthetic drift run 20261201_162647
+# (5% audit, with or without Bonferroni): any value in [0.02, 0.15] gives
+# identical decisions on the un-injected stream and under every injection;
+# 0 adds alarms with no real (oracle) drop behind them. The DeepCASE monitor
+# shares it through _drop_significant.
+PRECISION_DROP = 0.05
 AUDIT_RATE = 0.05
 # Labelling budget: one audit label mode per rate (share of SUPPRESSED groups
 # an analyst reviews on top of the escalated ones). "audit" (5%) is the one
@@ -76,6 +88,24 @@ AUDIT_RATE = 0.05
 AUDIT_RATES = {"audit1": 0.01, "audit2": 0.02, "audit": AUDIT_RATE, "audit10": 0.10}
 LABEL_MODES = ("oracle", "escalated", *AUDIT_RATES)
 _EPS = 1e-6
+# One-sided level of every drop test; Z_ONE_SIDED_99 is its z.
+ALPHA = 0.01
+Correction = Literal["none", "bonferroni"]
+CORRECTIONS: tuple[Correction, ...] = ("none", "bonferroni")
+
+
+def drop_test_z(
+    n_tests: int, correction: Correction = "none", alpha: float = ALPHA
+) -> float:
+    """One-sided z threshold for one test of a family of n_tests drop
+    tests. "none" keeps Z_ONE_SIDED_99 (exactly as before the option);
+    "bonferroni" tests each at alpha / n_tests."""
+    if correction == "none" or n_tests <= 1:
+        return Z_ONE_SIDED_99
+    if correction == "bonferroni":
+        return NormalDist().inv_cdf(1 - alpha / n_tests)
+    raise ValueError(f"unknown correction {correction!r}")
+
 
 _FIELDS = (
     "n_checked",
@@ -102,6 +132,7 @@ _FIELDS = (
     "precision_elevated",
     "coverage_elevated",
     "elevated",
+    "z",
 )
 PATTERN_VALIDITY_COLUMNS = tuple(f"pv_{m}_{f}" for m in LABEL_MODES for f in _FIELDS)
 
@@ -259,7 +290,12 @@ def pattern_stats(
 
 
 def _drop_significant(
-    p_win: float, n_win: float, p_ref: float, n_ref: float, min_samples: int
+    p_win: float,
+    n_win: float,
+    p_ref: float,
+    n_ref: float,
+    min_samples: int,
+    z: float = Z_ONE_SIDED_99,
 ) -> bool:
     if (
         not (np.isfinite(p_win) and np.isfinite(p_ref))
@@ -268,14 +304,18 @@ def _drop_significant(
     ):
         return False
     se = math.sqrt(max(p_ref * (1 - p_ref), 1e-12) * (1 / n_win + 1 / n_ref))
-    return bool(p_win < p_ref - Z_ONE_SIDED_99 * se and p_ref - p_win >= PRECISION_DROP)
+    return bool(p_win < p_ref - z * se and p_ref - p_win >= PRECISION_DROP)
 
 
-def _prec_drop(win: PatternStats, ref: PatternStats) -> np.ndarray:
+def _prec_drop(
+    win: PatternStats, ref: PatternStats, z: float = Z_ONE_SIDED_99
+) -> np.ndarray:
     n = win.min_samples
     return np.array(
         [
-            _drop_significant(win.prec[j], win.n_fire[j], ref.prec[j], ref.n_fire[j], n)
+            _drop_significant(
+                win.prec[j], win.n_fire[j], ref.prec[j], ref.n_fire[j], n, z
+            )
             for j in range(len(win.prec))
         ],
         dtype=bool,
@@ -295,6 +335,7 @@ def pattern_records(
     mode: str,
     kinds: Sequence[str] | None = None,
     descriptions: Sequence[str] | None = None,
+    correction: Correction = "none",
 ) -> list[dict]:
     """One row per pattern: the per-pattern statistics behind compare()'s
     window summary (precision, growth rate, supports, effective firings, on
@@ -307,7 +348,7 @@ def pattern_records(
     check = ref.valid & win.checkable
     invalid = check & win.invalid_confident
     invalid_point = check & ~win.valid
-    drop = _prec_drop(win, ref)
+    drop = _prec_drop(win, ref, drop_test_z(len(ids) + 2, correction))
     out = []
     for j, pid in enumerate(ids):
         out.append(
@@ -342,12 +383,20 @@ def pattern_records(
 
 
 def compare(
-    win: PatternStats | None, ref: PatternStats | None, ids: list[str], mode: str
+    win: PatternStats | None,
+    ref: PatternStats | None,
+    ids: list[str],
+    mode: str,
+    correction: Correction = "none",
 ) -> dict:
     out: dict = {f"pv_{mode}_{f}": None for f in _FIELDS}
     if win is None or ref is None:
         return out
     k = f"pv_{mode}_"
+    # The family behind pv_<mode>_elevated: one precision test per pattern +
+    # the two coverage tests.
+    z = drop_test_z(len(ids) + 2, correction)
+    out[k + "z"] = z
     out[k + "cov_attack"] = win.cov_attack
     out[k + "cov_attack_ref"] = ref.cov_attack
     out[k + "cov_benign"] = win.cov_benign
@@ -387,7 +436,7 @@ def compare(
         out[k + "worst_gr_ratio"] = float(min(ratio[j], 1e6))
 
     n = win.min_samples
-    drop = _prec_drop(win, ref)
+    drop = _prec_drop(win, ref, z)
     out[k + "n_prec_drop"] = int(drop.sum())
     out[k + "prec_drop_patterns"] = ";".join(i for i, b in zip(ids, drop) if b)
     d = ref.prec - win.prec
@@ -395,9 +444,9 @@ def compare(
         out[k + "worst_prec_drop"] = float(np.nanmax(d))
 
     cov = _drop_significant(
-        win.cov_attack, win.n_eff_attack, ref.cov_attack, ref.n_eff_attack, n
+        win.cov_attack, win.n_eff_attack, ref.cov_attack, ref.n_eff_attack, n, z
     ) or _drop_significant(
-        win.cov_benign, win.n_eff_benign, ref.cov_benign, ref.n_eff_benign, n
+        win.cov_benign, win.n_eff_benign, ref.cov_benign, ref.n_eff_benign, n, z
     )
     out[k + "contrast_elevated"] = bool(invalid.any())
     out[k + "contrast_point_elevated"] = bool(invalid_point.any())
@@ -416,7 +465,11 @@ class PatternValidityMonitor:
         ref_rows: WindowRows,
         ref_groups: Sequence[AlertGroup],
         min_samples: int,
+        correction: Correction = "none",
     ) -> None:
+        if correction not in CORRECTIONS:
+            raise ValueError(f"unknown correction {correction!r}")
+        self.correction: Correction = correction
         self.ids, self.to_attack = pattern_meta(schema)
         self.kinds = ["predicate"] * len(schema.single_predicates) + ["rule"] * len(
             schema.compound_rules
@@ -456,7 +509,7 @@ class PatternValidityMonitor:
         if rows.fires.shape[1] + rows.rule_match_labeled.shape[1] != len(self.ids):
             return out  # schema changed without a new reference
         for m, win in self._all_modes(rows, groups).items():
-            out.update(compare(win, self.ref[m], self.ids, m))
+            out.update(compare(win, self.ref[m], self.ids, m, self.correction))
             if records is not None:
                 records.extend(
                     pattern_records(
@@ -467,6 +520,7 @@ class PatternValidityMonitor:
                         m,
                         self.kinds,
                         self.descriptions,
+                        self.correction,
                     )
                 )
         return out

@@ -67,6 +67,8 @@ TRIGGER="${TRIGGER:-feedback}"
 FEEDBACK_CONSECUTIVE_WINDOWS="${FEEDBACK_CONSECUTIVE_WINDOWS:-1}"
 FEEDBACK_ACTION="${FEEDBACK_ACTION:-REMINE_AND_RETRAIN}"
 PATTERN_LABEL_MODE="${PATTERN_LABEL_MODE:-audit}"
+# Multiple-testing correction of pattern validity (none|bonferroni).
+VALIDITY_CORRECTION="${VALIDITY_CORRECTION:-bonferroni}"
 SCHEDULE_ACTION="${SCHEDULE_ACTION:-REMINE_AND_RETRAIN}"
 # Label budget (DeepCASE comparison only): UPDATE_LABELS=cumulative_budget,
 # INITIAL_BUDGET_MODE=full|stratified|deepcase_items|deepcase_cluster_samples,
@@ -123,6 +125,7 @@ for scenario in "${SCENARIOS[@]}"; do
     --feedback-consecutive-windows "$FEEDBACK_CONSECUTIVE_WINDOWS" \
     --feedback-action "$FEEDBACK_ACTION" \
     --pattern-label-mode "$PATTERN_LABEL_MODE" \
+    --validity-correction "$VALIDITY_CORRECTION" \
     --schedule-action "$SCHEDULE_ACTION" \
     --update-labels "$UPDATE_LABELS" \
     --initial-budget-mode "$INITIAL_BUDGET_MODE" \

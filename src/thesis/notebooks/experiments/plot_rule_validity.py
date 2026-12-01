@@ -60,7 +60,7 @@ from matplotlib.patches import Patch, Rectangle
 
 REPO = Path(__file__).resolve().parents[4]
 OUT = Path(__file__).resolve().parent / "img" / "paper"
-PRECISION_DROP = 0.05  # pattern_validity.PRECISION_DROP (= CALIBRATION_DRIFT_THRESHOLD)
+PRECISION_DROP = 0.05  # pattern_validity.PRECISION_DROP
 
 # ---------------------------------------------------------------- style (Fig. 1)
 RED, BLUE, GREY, INK, MUTED = "#e0484b", "#3a7fdc", "#a6a6a6", "#1a1a1a", "#555555"

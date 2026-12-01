@@ -50,6 +50,7 @@ from thesis.monitor.noise_aware import (
 )
 from thesis.monitor.pattern_validity import (
     PATTERN_VALIDITY_COLUMNS,
+    Correction,
     PatternValidityMonitor,
 )
 from thesis.monitor.novelty import (
@@ -113,11 +114,13 @@ class SignalLog:
         min_samples: int,
         train_X: pd.DataFrame | None = None,
         heldout_X: pd.DataFrame | None = None,
+        validity_correction: Correction = "none",
     ) -> None:
         """train_X/heldout_X: encoded model inputs aligned row-for-row with
         train_groups/heldout_groups (skipped if they don't align). Reference
         for per-feature PSI: all of W_src (train + held-out), 24h blocks."""
         self.min_samples = min_samples
+        self.validity_correction: Correction = validity_correction
         self.feature_monitor: FeaturePsiMonitor | None = None
         if (
             train_X is not None
@@ -158,7 +161,7 @@ class SignalLog:
             )
             self.feedback_ref = _counts(heldout)
             self.pattern_monitor = PatternValidityMonitor(
-                schema, heldout, heldout_groups, min_samples
+                schema, heldout, heldout_groups, min_samples, validity_correction
             )
             self.baseline_note = self._describe()
 
@@ -237,7 +240,7 @@ class SignalLog:
             self.monitor = NoiseAwareMonitor(rows, rows, min_samples=self.min_samples)
             self.feedback_ref = _counts(rows)
             self.pattern_monitor = PatternValidityMonitor(
-                schema, rows, groups, self.min_samples
+                schema, rows, groups, self.min_samples, self.validity_correction
             )
             self._reference_groups = groups
             self.baseline_note = self._describe()

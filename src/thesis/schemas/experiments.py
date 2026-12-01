@@ -433,6 +433,10 @@ class MonitorAttachedConfig:
         "REMINE_AND_RETRAIN"
     )
     pattern_label_mode: Literal["audit", "oracle", "escalated"] = "audit"
+    # Multiple-testing correction of pattern validity's per-window test
+    # family (one precision test per pattern + 2 coverage tests):
+    # "bonferroni" tests each at 1% / (P + 2), "none" each at 1%.
+    validity_correction: Literal["none", "bonferroni"] = "none"
     feedback_consecutive_windows: int = 1
     feedback_action: Literal["RETRAIN_ONLY", "REMINE_AND_RETRAIN"] = (
         "REMINE_AND_RETRAIN"
