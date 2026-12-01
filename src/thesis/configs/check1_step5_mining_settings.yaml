@@ -5,6 +5,7 @@
 # Source run: artifacts/experiments/mining_setting_selection/20261110_122525.
 #   thesis:  max_depth 1, max_depth_attack 4, min_samples_leaf 10, rounds 2
 #   w0_f1:   max_depth 1, max_depth_attack 2, min_samples_leaf 20, rounds 1
+#   w0_rule: max_depth 1, max_depth_attack 4, min_samples_leaf 20, rounds 2
 # The thesis entry has the exact config of monitor_eda_mining_setting.yaml's
 # gr3_md1_mda4_rounds2, so it reuses that cache (names don't enter the
 # fingerprint). Used by shell-scripts/paper/run_check1_step5.sh.
@@ -44,6 +45,27 @@ settings:
     random_state: 0
     min_impurity_decrease: 1.0e-09
     max_diverse_rounds: 1
+    redundancy_overlap_threshold: 0.8
+    round_min_coverage: 0.05
+    round_min_growth_rate: 3.0
+    diverse_rounds_class: null
+# The thesis's own selection rule applied on W0 only (selection.csv,
+# w0_thesis_rule): Table E.13 except min_samples_leaf 20 instead of 10.
+- name: gr3_md1_mda4_msl20_rounds2
+  contrast:
+    min_attack_coverage: 0.05
+    min_benign_coverage: 0.05
+    min_growth_rate: 3.0
+    min_growth_rate_attack: null
+    max_p_value: null
+  tree:
+    max_depth: 1
+    max_depth_attack: 4
+    min_samples_leaf: 20
+    class_weight: balanced
+    random_state: 0
+    min_impurity_decrease: 1.0e-09
+    max_diverse_rounds: 2
     redundancy_overlap_threshold: 0.8
     round_min_coverage: 0.05
     round_min_growth_rate: 3.0

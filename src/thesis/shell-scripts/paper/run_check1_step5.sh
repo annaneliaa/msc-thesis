@@ -38,7 +38,7 @@ GRAN="${GRAN:-0.05}"
 SEEDS="${SEEDS:-0 1 2 3 4}"
 ARMS="${ARMS:-b b_g2}"
 MINING_SETTINGS="$REPO_ROOT/src/thesis/configs/check1_step5_mining_settings.yaml"
-SETTINGS=(${SETTINGS:-gr3_md1_mda4_rounds2 gr3_md1_mda2_msl20_rounds1})
+SETTINGS=(${SETTINGS:-gr3_md1_mda4_rounds2 gr3_md1_mda4_msl20_rounds2 gr3_md1_mda2_msl20_rounds1})
 MAX_STEPS="${MAX_STEPS:-}"
 FORCE="${FORCE:-0}"
 
