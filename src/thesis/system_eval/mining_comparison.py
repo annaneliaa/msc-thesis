@@ -94,6 +94,7 @@ from sklearn.metrics import average_precision_score
 
 from typing import Callable, Iterator
 
+from thesis.utils.hardware import write_hardware_info
 from thesis.encoders.service import encode_alert_groups_for_schema
 from thesis.encoders.symbolic import SymbolicFeatureEncoder
 from thesis.experiments._shared import (
@@ -1106,6 +1107,7 @@ def run_comparison(config: ComparisonConfig) -> Path:
             {**asdict(config), "repo_commit": _repo_commit()}, indent=2, default=str
         )
     )
+    write_hardware_info(out_dir)
     skipped = pd.DataFrame()
     if config.dataset == "cscas":
         steps, windows = cscas_steps(config)

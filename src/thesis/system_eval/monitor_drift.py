@@ -62,6 +62,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from thesis.utils.hardware import write_hardware_info
 from thesis.mining.common.attribute_features import default_leaky_attribute_fields
 from thesis.encoders.service import encode_alert_groups_for_schema
 from thesis.experiments._shared import (
@@ -837,5 +838,6 @@ def run_monitor_drift_experiment(config: MonitorDriftConfig) -> Path:
         .apply(str)
         .to_json(indent=2)
     )
+    write_hardware_info(out_dir)
 
     return out_dir

@@ -55,6 +55,7 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
+from thesis.utils.hardware import write_hardware_info
 from thesis.experiments._shared import load_scenario_context
 from thesis.metrics.shortlist import ShortlistedConfig
 from thesis.monitor.noise_aware import STATISTICS
@@ -498,4 +499,5 @@ def run_synthetic_drift_experiment(config: SyntheticDriftConfig) -> Path:
     (out_dir / "config.json").write_text(
         pd.Series(cfg_dump).apply(str).to_json(indent=2)
     )
+    write_hardware_info(out_dir)
     return out_dir

@@ -68,6 +68,7 @@ from deepcase.interpreter.cluster import Cluster
 from deepcase.interpreter.utils import sp_unique
 from sklearn.neighbors import KDTree
 
+from thesis.utils.hardware import write_hardware_info
 from thesis.grouping._device import resolve_device
 from thesis.grouping.deepcase_grouping import _fit_or_load_context_builder
 from thesis.paths import ROOT
@@ -892,6 +893,7 @@ def run_deepcase_comparison(cfg: DeepCaseConfig) -> Path:
         L, tau, eps = cfg.context_length, cfg.threshold, cfg.eps
     run_cfg["used"] = {"context_length": L, "threshold": tau, "eps": eps}
     (out_dir / "config.json").write_text(json.dumps(run_cfg, indent=2, default=str))
+    write_hardware_info(out_dir)
 
     s = ev.split_idx
     vocab = Vocab.from_signatures(ev.signature[:s])

@@ -131,6 +131,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from thesis.utils.hardware import write_hardware_info
 from thesis.encoders.cscas_full import CSCAS_FULL_FEATURES
 from thesis.encoders.service import encode_alert_groups_for_schema
 from thesis.experiments._shared import (
@@ -848,6 +849,7 @@ def run_temporal_decay_experiment(config: TemporalDecayConfig) -> Path:
         .apply(str)
         .to_json(indent=2)
     )
+    write_hardware_info(out_dir)
 
     # Mirror the finished run into the curated results/ tree (unless the
     # caller chose their own output location). Best-effort -- a copy failure

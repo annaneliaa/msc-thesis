@@ -42,6 +42,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from thesis.utils.hardware import write_hardware_info
 from thesis.system_eval.deepcase_comparison import (
     CscasEvents,
     DeepCaseConfig,
@@ -284,6 +285,7 @@ def run_deepcase_synthetic_drift(cfg: DeepCaseDriftConfig) -> Path:
     (out_dir / "config.json").write_text(
         json.dumps({"drift": asdict(cfg), "base_used": used}, indent=2, default=str)
     )
+    write_hardware_info(out_dir)
     injections = [
         i
         for i in default_injections()

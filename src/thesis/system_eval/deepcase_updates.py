@@ -54,6 +54,7 @@ from typing import Callable
 import numpy as np
 import pandas as pd
 
+from thesis.utils.hardware import write_hardware_info
 from thesis.monitor.feedback import feedback_signal
 from thesis.monitor.pattern_validity import AUDIT_RATE, audit_mask_ids
 from thesis.system_eval.deepcase_comparison import (
@@ -480,6 +481,7 @@ def run_deepcase_updates(cfg: UpdateConfig) -> Path:
     (out_dir / "config.json").write_text(
         json.dumps({"update": asdict(cfg), "base_used": used}, indent=2, default=str)
     )
+    write_hardware_info(out_dir)
     device = resolve_device(dc.device)
     ev = load_cscas_events(dc.csv_path, dc.split_time, dc.missing_host)
     ev = truncate_events(ev, dc.max_train_rows, dc.max_test_rows)
