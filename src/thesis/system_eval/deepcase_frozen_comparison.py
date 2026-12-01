@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -169,8 +170,13 @@ def compare_seed(
 
 
 def run_frozen_comparison(
-    deepcase_run: Path, ours_root: Path, out_dir: Path
+    deepcase_run: Path,
+    ours_root: Path,
+    out_dir: Path,
+    variants: Callable[[str], bool] | None = None,
 ) -> dict[str, pd.DataFrame]:
+    """variants, if given, keeps only our runs whose variant name passes it
+    (e.g. the label-budget curve's stratified_x<m> runs)."""
     dc_metrics = pd.read_csv(deepcase_run / "horizon_metrics.csv")
     dc_all = dc_metrics[dc_metrics.horizon.astype(str) == "all"]
     budget = pd.read_csv(deepcase_run / "budget.csv").set_index("seed")
@@ -204,6 +210,8 @@ def run_frozen_comparison(
 
     rows_cache: dict[int, pd.DataFrame] = {}
     for run in find_our_runs(ours_root):
+        if variants is not None and not variants(run.variant):
+            continue
         if run.seed not in rows_cache:
             rows_cache[run.seed] = load_test_rows(deepcase_run, run.seed)
         rows = rows_cache[run.seed]

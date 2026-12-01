@@ -13,6 +13,9 @@
 #       stratified_clusters      random stratified sample, size = DeepCASE's
 #                                clusters-only budget (10 per cluster)
 #       deepcase_cluster_samples exactly DeepCASE's 10-per-cluster samples
+#       stratified_x<m>          random stratified sample of m x DeepCASE's B0
+#                                (label-budget curve, plan step 5.7), e.g.
+#                                stratified_x0.25 ... stratified_x4
 #   * updates (if the policy has any) train on the cumulative analyst pool;
 #   * per-row predictions are saved for the seen/unseen-signature split (B4).
 #
@@ -25,6 +28,9 @@
 # Usage (on the DGX):
 #   src/thesis/shell-scripts/paper/run_deepcase_ours.sh
 #   POLICY=schedule AUDIT=on src/thesis/shell-scripts/paper/run_deepcase_ours.sh
+# Label-budget curve (5.7; 1x = stratified_b0):
+#   VARIANTS="stratified_x0.25 stratified_x0.5 stratified_x2 stratified_x4" \
+#     src/thesis/shell-scripts/paper/run_deepcase_ours.sh
 # Smoke test (one seed, one variant):
 #   SEEDS=0 VARIANTS=stratified_b0 src/thesis/shell-scripts/paper/run_deepcase_ours.sh
 
@@ -81,6 +87,11 @@ for seed in $SEEDS; do
       stratified_b0)
         budget_args=(--initial-budget-mode stratified
           --initial-budget-size "$(budget_for "$seed" budget_b0)") ;;
+      stratified_x*)
+        mult="${variant#stratified_x}"
+        size="$(python -c "import sys; print(round(float(sys.argv[1]) * int(sys.argv[2])))" \
+          "$mult" "$(budget_for "$seed" budget_b0)")"
+        budget_args=(--initial-budget-mode stratified --initial-budget-size "$size") ;;
       stratified_clusters)
         budget_args=(--initial-budget-mode stratified
           --initial-budget-size "$(budget_for "$seed" budget_clusters_only)") ;;
