@@ -94,7 +94,9 @@ def load_snapshot() -> dict:
 
 
 # Taken at import, i.e. when the experiment module loads at process start.
+# The commit too: a `git pull` during a long run must not relabel it.
 _START = load_snapshot()
+_START_COMMIT = _git_commit()
 
 
 def hardware_info() -> dict:
@@ -111,7 +113,7 @@ def hardware_info() -> dict:
         "gpus": _gpus(),
         "in_container": Path("/.dockerenv").exists(),
         "python": sys.version.split()[0],
-        "git_commit": _git_commit(),
+        "git_commit": _START_COMMIT,
         "load_at_start": _START,
         "load_at_write": load_snapshot(),
     }
