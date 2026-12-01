@@ -28,6 +28,8 @@
 # Usage (on the DGX):
 #   src/thesis/shell-scripts/paper/run_deepcase_ours.sh
 #   POLICY=schedule AUDIT=on src/thesis/shell-scripts/paper/run_deepcase_ours.sh
+# Audit-rate sweep (writes <POLICY>_audit-<AUDIT>_rate-<r>/):
+#   VARIANTS=stratified_b0 POLICY=combined AUDIT_RATE=0.02 src/thesis/shell-scripts/paper/run_deepcase_ours.sh
 # Label-budget curve (5.7; 1x = stratified_b0):
 #   VARIANTS="stratified_x0.25 stratified_x0.5 stratified_x2 stratified_x4" \
 #     src/thesis/shell-scripts/paper/run_deepcase_ours.sh
@@ -71,8 +73,12 @@ budget_for() {  # budget_for <seed> <column>
     "$DEEPCASE_RUN/budget.csv" "$1" "$2"
 }
 
-OUT_ROOT="$REPO_ROOT/artifacts/experiments/deepcase_comparison_ours/cscas/${POLICY}_audit-${AUDIT}"
-LOG_DIR="$REPO_ROOT/artifacts/logs/deepcase_comparison_ours/$(date -u +%Y%m%d_%H%M%S)_${POLICY}_audit-${AUDIT}"
+# The default 5% audit keeps the plain folder name (B3/B6 runs); any other
+# rate gets a suffix so audit-rate runs never overwrite each other.
+RUN_NAME="${POLICY}_audit-${AUDIT}"
+[[ "$AUDIT_RATE" != "0.05" ]] && RUN_NAME="${RUN_NAME}_rate-${AUDIT_RATE}"
+OUT_ROOT="$REPO_ROOT/artifacts/experiments/deepcase_comparison_ours/cscas/${RUN_NAME}"
+LOG_DIR="$REPO_ROOT/artifacts/logs/deepcase_comparison_ours/$(date -u +%Y%m%d_%H%M%S)_${RUN_NAME}"
 mkdir -p "$LOG_DIR"
 echo "DeepCASE run: $DEEPCASE_RUN"
 echo "Policy: $POLICY, audit: $AUDIT, variants: $VARIANTS, seeds: $SEEDS"
