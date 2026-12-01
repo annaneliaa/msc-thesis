@@ -1,14 +1,16 @@
 """RQ1 figure: the grouping trade-off on AIT-ADS fox (alert reduction vs. the miner's evidence).
 
-(a) Thesis grouping sweep (grouping_comparison_results.csv, fox): one line per method over its
-    settings; x = alert reduction (1 - groups/alerts), y = pure attack groups (log).
-(b) The cached operating point of each method, as used in the fresh Table 5.9 run
-    (artifacts/experiments/ait_ads_table59/20261128_225839, 70/30 split, no hour_of_day):
-    x = alert reduction on the test part, y = training attack groups (the miner's input),
-    marker area = share of test alerts in mixed-label groups, fill = base-feature group PR-AUC
-    of the `none` arm (RF, class-weighted, mean over 5 seeds -- the setting of the mining
-    comparison, which gives 0.10 / 0.70 for cscas_grouping / fixed_window there); the label
-    gives that PR-AUC next to chance (test attack-group share).
+(a, b) Thesis grouping sweep (grouping_comparison_results.csv, fox): one line per method over its
+    settings; x = alert reduction (1 - groups/alerts), y = pure attack (a) / pure benign (b) groups (log).
+    Stars: the setting each method runs at downstream (the cached groupings of the fresh Table 5.9
+    run, artifacts/experiments/ait_ads_table59/20261128_225839). The sweep does not record which
+    setting that is, so it is matched by total group count (train + test groups); the match is
+    printed (exact up to a few groups except AlertBERT, ~0.15% off).
+(c) Per grouping at that setting (70/30 split, no hour_of_day): base-feature group PR-AUC of the
+    `none` arm (RF, class-weighted, mean over 5 seeds -- the mining comparison's setting, which
+    gives 0.10 / 0.70 for cscas_grouping / fixed_window there), shown as the normalised gain over a
+    random ranking, (PR-AUC - chance) / (1 - chance), where chance = test attack-group share.
+    Right columns: that attack share, and the share of test alerts in mixed-label groups.
 
 Plots saved results only. Style: Fig. 1 (redraw_figures.py / plot_decay_timeline.py).
     python src/thesis/notebooks/grouping/plot_grouping_tradeoff.py
@@ -19,7 +21,6 @@ from pathlib import Path
 import matplotlib as mpl
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib.colors import LinearSegmentedColormap, Normalize
 from matplotlib.lines import Line2D
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 
@@ -88,8 +89,6 @@ METHODS = {  # key: (label, line style in (a))
     "alertbert": ("AlertBERT", dict(color=LIGHT_BLUE, lw=0.9, marker="o", ms=2)),
     "deepcase": ("DeepCASE", dict(color=RED, lw=0.9, marker="o", ms=2)),
 }
-CMAP = LinearSegmentedColormap.from_list("prauc", ["#ffffff", BLUE, "#0b2e66"])
-NORM = Normalize(0, 1)
 
 
 def load():
@@ -103,14 +102,25 @@ def load():
     cells = pd.concat(pd.read_csv(T59 / f"cells_{m}.csv") for m in METHODS)
     none = cells[(cells.scenario == SCEN) & (cells.arm == "none")]
     pts = split.assign(
-        reduction=1 - split.n_test_groups / split.n_test_alerts,
+        n_groups=split.n_train_groups + split.n_test_groups,
         chance=split.n_test_attack_groups_any / split.n_test_groups,
         pr_auc_all=none.groupby("grouping").group_pr_auc.mean(),
         pr_auc=none[(none.model == "rf") & (none.condition == "class_weighted")]
         .groupby("grouping")
         .group_pr_auc.mean(),
     )
-    return sw, pts
+    # operating point in the sweep: the setting with the closest total group count
+    match = {}
+    for g, r in pts.iterrows():
+        d = sw[sw.method == g]
+        match[g] = d.loc[(d.n_groups - r.n_groups).abs().idxmin()]
+    ops = pd.DataFrame(match).T
+    pts = pts.assign(
+        sweep_param=ops.param,
+        sweep_n_groups=ops.n_groups.astype(int),
+        sweep_reduction=ops.reduction.astype(float),
+    )
+    return sw, pts, ops
 
 
 def reduction_axis(ax, lo: float, hi: float, ticks) -> None:
@@ -122,39 +132,87 @@ def reduction_axis(ax, lo: float, hi: float, ticks) -> None:
     ax.xaxis.set_minor_formatter(NullFormatter())
 
 
-def plot(sw: pd.DataFrame, pts: pd.DataFrame):
-    fig, (a, b) = plt.subplots(
-        1, 2, figsize=(TEXTWIDTH_IN, 2.15), gridspec_kw=dict(width_ratios=[1, 1.15])
+def plot(sw: pd.DataFrame, pts: pd.DataFrame, ops: pd.DataFrame):
+    fig, (a, ab, c) = plt.subplots(
+        1, 3, figsize=(TEXTWIDTH_IN, 2.3), gridspec_kw=dict(width_ratios=[1, 1, 0.9])
     )
 
-    # (a) sweep
-    for m, (lab, kw) in METHODS.items():
-        d = sw[sw.method == m].sort_values("reduction")
-        d = d[d.n_pure_attack > 0]
-        a.plot(
-            1 - d.reduction,
-            d.n_pure_attack,
-            label=lab,
-            mec="white" if m == "cscas_grouping" else kw["color"],
+    # (a, b) sweep: pure attack groups, pure benign groups; star = operating point
+    for ax, col, ylab, title, xlim, ticks, ylim in (
+        (
+            a,
+            "n_pure_attack",
+            "Pure attack groups",
+            r"(a) Attack evidence",
+            (0.03, 5e-4),
+            [0.98, 0.99, 0.995, 0.999],
+            (0.8, 5000),
+        ),
+        (
+            ab,
+            "n_pure_benign",
+            "Pure benign groups",
+            r"(b) Benign evidence",
+            (0.03, 1.5e-5),
+            [0.97, 0.99, 0.999, 0.9999],
+            (0.8, 2e4),
+        ),
+    ):
+        for m, (lab, kw) in METHODS.items():
+            d = sw[sw.method == m].sort_values("reduction")
+            d = d[d[col] > 0]
+            ax.plot(
+                1 - d.reduction,
+                d[col],
+                label=lab,
+                mec="white" if m == "cscas_grouping" else kw["color"],
+                mew=0.5,
+                zorder=3 if m == "cscas_grouping" else 2,
+                **kw,
+            )
+            o = ops.loc[m]
+            ax.plot(
+                1 - o.reduction,
+                o[col],
+                ls="",
+                marker="*",
+                ms=8,
+                mfc=kw["color"],
+                mec=INK,
+                mew=0.5,
+                zorder=5,
+            )
+        ax.set_yscale("log")
+        reduction_axis(ax, *xlim, ticks)
+        ax.set_ylim(*ylim)
+        ax.grid(True, axis="y", which="major")
+        ax.set_xlabel("Alert reduction, log scale")
+        ax.set_ylabel(ylab)
+        ax.set_title(title + ", sweep (fox)", fontsize=FS, loc="left")
+    handles, _ = a.get_legend_handles_labels()
+    handles.append(
+        Line2D(
+            [],
+            [],
+            ls="",
+            marker="*",
+            ms=8,
+            mfc="white",
+            mec=INK,
             mew=0.5,
-            zorder=3 if m == "cscas_grouping" else 2,
-            **kw,
+            label="setting used in (c)",
         )
-    a.set_yscale("log")
-    reduction_axis(a, 0.03, 4e-4, [0.98, 0.99, 0.995, 0.999])
-    a.set_ylim(0.8, 5000)
-    a.grid(True, axis="y", which="major")
-    a.set_xlabel("Alert reduction (1 $-$ groups / alerts), log scale")
-    a.set_ylabel("Pure attack groups")
-    a.legend(loc="lower left", ncols=1)
-    a.set_title(r"(a) Sweep over each method's settings (fox)", fontsize=FS, loc="left")
+    )
+    a.legend(handles=handles, loc="lower left", ncols=1)
     dc = sw[sw.method == "deepcase"]
-    a.annotate(
-        r"DeepCASE: 0.5--0.7\% of groups mixed,"
+    ab.annotate(
+        r"DeepCASE: few benign groups;"
         "\n"
-        r"but $\approx$80\% of the alerts",
-        xy=(1 - dc.reduction.max(), dc.n_pure_attack.min()),
-        xytext=(5e-3, 700),
+        r"$\approx$80\% of alerts in"
+        "\n"
+        r"0.5--0.7\% mixed groups",
+        xy=(1 - dc.reduction.max(), dc.n_pure_benign.min()),
+        xytext=(2.6e-2, 4),
         fontsize=FS_SMALL,
         color=RED,
         ha="left",
@@ -162,103 +220,92 @@ def plot(sw: pd.DataFrame, pts: pd.DataFrame):
         arrowprops=dict(arrowstyle="-", color=RED, lw=0.5),
     )
 
-    # (b) operating points
-    smin, sk = 16, 260
-    for g, r in pts.iterrows():
-        lab, kw = METHODS[g]
-        b.scatter(
-            1 - r.reduction,
-            r.n_train_attack_groups,
-            s=smin + sk * r.share_test_alerts_in_mixed,
-            c=[CMAP(NORM(r.pr_auc))],
-            edgecolors=kw["color"] if g != "fixed_window" else INK,
-            linewidths=1.2 if g == "cscas_grouping" else 0.8,
-            zorder=3,
+    # (c) what the base features already capture at that setting: PR-AUC gain over random,
+    # normalised so that 0 = random ranking and 1 = perfect for every grouping
+    gain = (pts.pr_auc - pts.chance) / (1 - pts.chance)
+    order = gain.sort_values().index
+    cols = (
+        (1.04, "attack\nshare", "chance"),
+        (1.24, "mixed\nalerts", "share_test_alerts_in_mixed"),
+    )
+    for i, g in enumerate(order):
+        r = pts.loc[g]
+        kw = METHODS[g][1]
+        c.plot(
+            [0, gain[g]],
+            [i, i],
+            color=kw["color"],
+            lw=1.6,
+            solid_capstyle="butt",
+            zorder=2,
         )
-    offs = {
-        "cscas_grouping": (-7, 0, "right"),
-        "fixed_window": (-7, 0, "right"),
-        "time_delta": (0, 12, "center"),
-        "alertbert": (-7, 0, "right"),
-        "deepcase": (22, -30, "center"),
-    }
-    for g, r in pts.iterrows():
-        dx, dy, ha = offs[g]
-        mixed = (
-            f"\n{r.share_test_alerts_in_mixed:.0%} of test alerts mixed".replace(
-                "%", r"\%"
-            )
-            if r.share_test_alerts_in_mixed > 0.01
-            else ""
+        c.plot(
+            gain[g],
+            i,
+            ls="",
+            marker="o",
+            ms=5,
+            mfc=kw["color"],
+            mec=INK,
+            mew=0.5,
+            zorder=4,
         )
-        b.annotate(
-            rf"\textbf{{{METHODS[g][0]}}}{mixed}"
-            "\n"
-            rf"PR-AUC {r.pr_auc:.2f} (chance {r.chance:.2f})",
-            (1 - r.reduction, r.n_train_attack_groups),
-            xytext=(dx, dy),
-            textcoords="offset points",
-            ha=ha,
+        c.text(
+            gain[g] + 0.04,
+            i,
+            f"{gain[g]:.2f}",
+            ha="left",
             va="center",
             fontsize=FS_SMALL,
             color=INK,
-            linespacing=1.1,
         )
-    b.set_yscale("log")
-    b.set_ylim(22, 4000)
-    reduction_axis(b, 0.5, 2.5e-3, [0.8, 0.9, 0.95, 0.98, 0.99, 0.995])
-    b.grid(True, axis="y", which="major")
-    b.set_xlabel("Alert reduction on the test part, log scale")
-    b.set_ylabel("Training attack groups")
-    b.set_title(
-        "(b) Operating points used downstream (fox, 70/30 split)",
-        fontsize=FS,
-        loc="left",
-    )
-    sm = mpl.cm.ScalarMappable(norm=NORM, cmap=CMAP)
-    cb = fig.colorbar(sm, ax=b, pad=0.01, fraction=0.04, aspect=25)
-    cb.set_label("RF PR-AUC, base features, no hour", fontsize=FS_SMALL)
-    cb.outline.set_linewidth(0.4)
-    cb.ax.tick_params(labelsize=FS_SMALL, length=2)
-    size_handles = [
-        Line2D(
-            [],
-            [],
-            ls="",
-            marker="o",
-            mfc="white",
-            mec=MUTED,
-            mew=0.6,
-            ms=(smin + sk * v) ** 0.5,
-            label=rf"{v:.0%}".replace("%", r"\%"),
+        for x, _, col in cols:
+            v = r[col]
+            c.text(
+                x,
+                i,
+                f"{v:.0%}".replace("%", r"\%"),
+                transform=c.get_yaxis_transform(),
+                ha="left",
+                va="center",
+                fontsize=FS_SMALL,
+                color=RED if v > 0.5 else INK,
+            )
+    for x, head, _ in cols:
+        c.text(
+            x,
+            len(order) - 0.55,
+            head,
+            transform=c.get_yaxis_transform(),
+            ha="left",
+            va="bottom",
+            fontsize=FS_SMALL,
+            color=MUTED,
+            linespacing=1.0,
         )
-        for v in (0, 0.5, 0.9)
-    ]
-    b.legend(
-        handles=size_handles,
-        title=r"alerts in mixed groups",
-        title_fontsize=FS_SMALL,
-        loc="lower left",
-        ncols=3,
-        borderpad=0.3,
-        handletextpad=0.9,
-        columnspacing=1.4,
-        handleheight=2.2,
-        alignment="left",
-    )
+    c.set_yticks(range(len(order)), [METHODS[g][0] for g in order])
+    c.tick_params(axis="y", length=0)
+    c.spines["left"].set_visible(False)
+    c.axvline(0, color=MUTED, lw=0.6, zorder=1)
+    c.set_ylim(-0.6, len(order) + 0.15)
+    c.set_xlim(0, 1)
+    c.grid(True, axis="x")
+    c.set_xlabel(r"PR-AUC gain over random (0 = random, 1 = perfect)")
+    c.set_title("(c) What the base features capture", fontsize=FS, loc="left")
     return fig
 
 
 def main() -> None:
-    sw, pts = load()
-    with pd.option_context("display.width", 200, "display.precision", 3):
+    sw, pts, ops = load()
+    with pd.option_context("display.width", 220, "display.precision", 3):
         print(
             pts[
                 [
-                    "reduction",
+                    "n_groups",
+                    "sweep_param",
+                    "sweep_n_groups",
+                    "sweep_reduction",
                     "n_train_attack_groups",
-                    "n_test_groups",
-                    "n_test_mixed_groups",
                     "share_test_alerts_in_mixed",
                     "chance",
                     "pr_auc",
@@ -266,7 +313,7 @@ def main() -> None:
                 ]
             ]
         )
-    fig = plot(sw, pts)
+    fig = plot(sw, pts, ops)
     OUT.mkdir(parents=True, exist_ok=True)
     stem = "grouping_tradeoff_fox"
     fig.savefig(OUT / f"{stem}.pdf")
