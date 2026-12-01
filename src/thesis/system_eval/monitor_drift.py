@@ -490,7 +490,11 @@ def _run_one_monitor_config(
     mining_settings_by_name: dict,
     mining_settings_path: Path,
     scheme: WindowScheme,
+    pattern_rows_out: list | None = None,
 ) -> tuple[list[dict], list[dict]]:
+    """pattern_rows_out, if given, receives one row per horizon x mined
+    pattern x label mode: the per-pattern validity statistics behind the
+    pv_* columns (pattern_validity.pattern_records)."""
     print(
         f"\n[{cfg.feature_set}/{cfg.mining_setting}/gran={cfg.granularity:g}] starting"
     )
@@ -623,6 +627,7 @@ def _run_one_monitor_config(
                 "n_incoming_groups": snapshot.n_incoming_groups,
                 "n_labeled_groups": snapshot.n_labeled_groups,
             }
+            pattern_recs: list | None = [] if pattern_rows_out is not None else None
             monitor_cols.update(
                 signal_log.log_window(
                     fit.dynamic_schema,
@@ -630,8 +635,21 @@ def _run_one_monitor_config(
                     _scores_for(X_h, raw_groups_h),
                     fit.threshold,
                     X=X_h,
+                    pattern_records=pattern_recs,
                 )
             )
+            if pattern_recs:
+                is_ref = monitor_cols.get("signals_reference_window")
+                pattern_rows_out.extend(
+                    {
+                        **base_row,
+                        "horizon_window_index": horizon_window_index,
+                        "schema_version_active": fit.dynamic_schema.version,
+                        "signals_reference_window": is_ref,
+                        **rec,
+                    }
+                    for rec in pattern_recs
+                )
             signal_rows.extend(
                 _signal_rows_for_horizon(
                     fit.dynamic_schema,

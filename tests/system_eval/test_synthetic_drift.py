@@ -165,6 +165,24 @@ def test_end_to_end_logs_injection_and_summarises(monkeypatch, tmp_path):
     for m in ("oracle", "escalated", "audit1", "audit2", "audit", "audit10"):
         assert f"pattern_validity_{m}_detect" in summ.columns
 
+    # Per-rule validity rows, tagged with the injection and agreeing with the
+    # window summary.
+    ps = pd.read_csv(out_dir / "pattern_stats.csv")
+    assert set(ps.injection) == {"none", "benign_mimics_attack@0.5"}
+    assert {"pattern_id", "label_mode", "prec", "prec_ref", "prec_drop"} <= set(
+        ps.columns
+    )
+    assert (
+        ps.injected == ((ps.injection != "none") & (ps.horizon_window_index >= k0))
+    ).all()
+    oracle = ps[ps.label_mode == "oracle"]
+    for (name, h), g in oracle.groupby(["injection", "horizon_window_index"]):
+        n_checked = ph[(ph.injection == name) & (ph.horizon_window_index == h)][
+            "pv_oracle_n_checked"
+        ].iloc[0]
+        if pd.notna(n_checked):
+            assert int(g.checked.sum()) == int(n_checked)
+
 
 def test_detection_summary_rates():
     ph = pd.DataFrame(

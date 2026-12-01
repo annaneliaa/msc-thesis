@@ -395,8 +395,11 @@ def run_synthetic_drift_experiment(config: SyntheticDriftConfig) -> Path:
     ]
     horizon_rows: list[dict] = []
     signal_rows: list[dict] = []
+    pattern_rows: list[dict] = []
 
-    def _one(model: str, inj: Injection, seed: int) -> tuple[list[dict], list[dict]]:
+    def _one(
+        model: str, inj: Injection, seed: int
+    ) -> tuple[list[dict], list[dict], list[dict]]:
         groups = apply_injection(
             alert_groups, start_idx, inj, donors, config.random_seed + seed
         )
@@ -407,6 +410,7 @@ def run_synthetic_drift_experiment(config: SyntheticDriftConfig) -> Path:
             model=model,
         )
         print(f"\n[synthetic {model} {inj.name}]")
+        p_rows: list[dict] = []
         h_rows, s_rows = _run_one_monitor_config(
             cfg=cfg,
             config=md_config,
@@ -417,6 +421,7 @@ def run_synthetic_drift_experiment(config: SyntheticDriftConfig) -> Path:
             mining_settings_by_name=ctx.mining_settings_by_name,
             mining_settings_path=ctx.mining_settings_path,
             scheme=scheme,
+            pattern_rows_out=p_rows,
         )
         extra = {
             "injection": inj.name,
@@ -432,16 +437,22 @@ def run_synthetic_drift_experiment(config: SyntheticDriftConfig) -> Path:
             )
         for r in s_rows:
             r.update(extra)
-        return h_rows, s_rows
+        for r in p_rows:
+            r.update(extra)
+            r["injected"] = (
+                inj.kind != "none" and r["horizon_window_index"] >= inject_from_h
+            )
+        return h_rows, s_rows, p_rows
 
     with ThreadPoolExecutor(max_workers=config.n_jobs) as pool:
         futures = {pool.submit(_one, *job): job for job in jobs}
         for fut in as_completed(futures):
             model, inj, _ = futures[fut]
             try:
-                h_rows, s_rows = fut.result()
+                h_rows, s_rows, p_rows = fut.result()
                 horizon_rows.extend(h_rows)
                 signal_rows.extend(s_rows)
+                pattern_rows.extend(p_rows)
                 print(f"  done: {model} {inj.name}")
             except Exception as exc:
                 print(f"  [warn] {model} {inj.name} failed: {exc}")
@@ -457,6 +468,10 @@ def run_synthetic_drift_experiment(config: SyntheticDriftConfig) -> Path:
     print(f"\n  Saved → {out_dir / 'per_horizon_results.csv'}")
     pd.DataFrame(signal_rows).to_csv(out_dir / "monitor_signals.csv", index=False)
     print(f"  Saved → {out_dir / 'monitor_signals.csv'}")
+    # Per-rule validity per window and injection (one row per horizon x
+    # pattern x label mode), as in monitor_attached.
+    pd.DataFrame(pattern_rows).to_csv(out_dir / "pattern_stats.csv", index=False)
+    print(f"  Saved → {out_dir / 'pattern_stats.csv'} ({len(pattern_rows)} rows)")
     summary = (
         build_detection_summary(per_horizon)
         if not per_horizon.empty
