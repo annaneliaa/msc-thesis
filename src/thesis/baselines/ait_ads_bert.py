@@ -1,70 +1,32 @@
-"""
-AIT-ADS counterpart to baselines/cscas_bert.py: fine-tuned DistilBERT on one
-text column per alert_group (see _ait_ads_data.py -- raw_items tokens +
-n_alerts/hour, the AIT-ADS analog of CSCAS's SignatureText field), evaluated
-per (grouping_method, scenario) -- unlike CSCAS (pregrouped), AIT-ADS needs
-a grouping step first, and which of the 5 grouping methods
-(_ait_ads_data.GROUPING_METHODS: fixed_window, time_delta, cscas_grouping,
-alertbert, deepcase) is used is itself a real axis, not a fixed choice. See
-_ait_ads_grouping.py's module docstring for the alertbert/deepcase
-operating points and why shaw/wardbeck/wheeler/wilson are skipped for those
-two methods (both were trained on exactly those 4 scenarios -- using them
-for a baseline result there would be leakage).
+"""Fine-tuned DistilBERT baseline for AIT-ADS (counterpart to cscas_bert.py).
 
-Loops every AIT-ADS scenario (thesis.configs.load_scenarios("ait-ads"): fox,
-harrison, russellmitchell, santos, shaw, wardbeck, wheeler, wilson) x every
-grouping method by default.
+Input is the per-group `text` column from _ait_ads_data.py. Evaluated per
+(grouping_method, scenario) over the five grouping methods; shaw, wardbeck,
+wheeler and wilson are skipped for alertbert/deepcase because those models
+were trained on them (see _ait_ads_grouping.py).
 
-Two training-pool conditions only -- random undersampling and class-weighted
-(natural-ratio) -- not three: "guided" is CSCAS-only (no SCAS-equivalent
-outlier signal for AIT-ADS, see _sampling.py's own docstring), so it's
-dropped here rather than faked with a substitute signal.
+Two training-pool conditions are run, random undersampling and
+class-weighted; "guided" is CSCAS-only. Training follows cscas_bert.py
+(WeightedLossTrainer, N_SEEDS=5, QUICK_SANITY_CHECK). Differences: the data
+comes from the loader, and each scenario's full test split is scored with
+no shared eval subsample.
 
-Same WeightedLossTrainer/N_SEEDS=5/QUICK_SANITY_CHECK pattern as
-cscas_bert.py -- see that module's docstring for the full rationale, only
-repeated here where AIT-ADS actually differs:
-  - Data: _ait_ads_data.load_ait_ads_baseline_split(scenario) instead of
-    pd.read_csv(...) -- no fixed CSV, no paper row-count assertions (no
-    paper to replicate here).
-  - No shared eval subsample: AIT-ADS scenarios are far smaller than
-    CSCAS's 1.25M-row test set, so this scores each scenario's own full
-    test split directly.
-  - The `text` column is already built by the loader (one column, not 6
-    discrete fields to serialize), so there's no build_text_column here.
+Environment:
+  AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS  run a subset.
+  AIT_ADS_FORCE=1                               rerun existing results.
+  AIT_ADS_CLASS_WEIGHTED_POOL_CAP               cap on the class-weighted
+      pool (default 15000, as in cscas_bert.py); "none", "uncapped" or "0"
+      disables it. Uncapped fits are about 100x slower per seed.
+  AIT_ADS_REQUIRE_GPU=1                         fail at startup if neither
+      mps nor cuda is available, instead of fine-tuning on CPU.
 
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
-
-Resumable: skips a (grouping_method, scenario) combo whose results/*.json
-already exists, so a partial run followed by a restart doesn't redo
-everything from scratch. Set AIT_ADS_FORCE=1 to force a full re-run. (Only
-applies to real runs -- QUICK_SANITY_CHECK passes never save, so they never
-trigger this skip either.)
-
-class_weighted's pool is capped at AIT_ADS_CLASS_WEIGHTED_POOL_CAP rows
-(default 15000, matching cscas_bert.py's own CLASS_WEIGHTED_POOL_CAP
-convention) -- uncapped, this condition fine-tunes on the *entire* natural-
-ratio train split every seed, which measured ~100x longer fit time per seed
-than the random condition's small capped pool in an uncapped run (~19min vs
-~11s per seed on CPU). Set it to "none"/"uncapped"/"0" for the old uncapped
-behavior; any other integer overrides the cap.
-
-Device: auto-detects mps -> cuda -> cpu and prints a
-[device diagnostics] line (torch/cuda versions, availability, device count)
-so a silent CPU fallback is diagnosable at a glance instead of a one-word
-log line. Set AIT_ADS_REQUIRE_GPU=1 to fail immediately at startup if
-neither mps nor cuda is available, rather than silently fine-tuning on CPU
-for hours/days -- this can't *make* torch see a GPU it doesn't (that's a
-container/driver/torch-install issue, not something this script controls),
-it just turns a multi-day silent CPU run into an immediate, loud one.
+The device is auto-detected (mps, cuda, cpu) and a [device diagnostics]
+line is printed. Set QUICK_SANITY_CHECK = True (or
+AIT_ADS_QUICK_SANITY_CHECK=1) for a 1-seed smoke run per scenario.
 
 Run:
     cd src/thesis/baselines
     python ait_ads_bert.py
-
-Before committing to the full N_SEEDS-seed run, set QUICK_SANITY_CHECK =
-True below (or AIT_ADS_QUICK_SANITY_CHECK=1) for a cheap 1-seed timing/smoke
-check per scenario, then flip it back to False for real, reportable numbers.
 """
 
 import os

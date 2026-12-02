@@ -5,7 +5,7 @@ run our system is compared against.
     van Ede et al., DeepCASE: Semi-Supervised Contextual Analysis of Security
     Events, IEEE S&P 2022.
 
-Setup (plan §1, §2.1)
+Setup
 ----------------------
 * One CSCAS row = one DeepCASE event. Event type = SignatureID, machine =
   IntIP. Rows without an IntIP (IntIP "-1", ~24% of CSCAS) get no context by
@@ -32,7 +32,7 @@ Setup (plan §1, §2.1)
   automatic decision; -1 (not confident), -2 (event not in training) and -3
   (nearest cluster further than eps) go to the analyst.
 
-Metrics (plan §2.3)
+Metrics
 --------------------
 * covered_*: precision/recall/F1 over automatically decided rows only
   (paper Table V style) + coverage.
@@ -41,7 +41,7 @@ Metrics (plan §2.3)
   analyst_items = escalated rows; workload_reduction = 1 - analyst_items / n
   (the paper's "1 - (alerts + uncovered) / total").
 * Each metric is also split by seen / unseen SignatureID (seen = appears in
-  W0), plan §1.1.
+  W0).
 
 The attention query (the expensive step) does not depend on tau or eps, so
 it runs once per (context length, seed) and the tau x eps grid reuses it.
@@ -469,7 +469,7 @@ def simulated_analyst(
         if cluster_label
         else 0.0,
         "cluster_size_max": int(sizes.max()) if cluster_label else 0,
-        # B0 (plan §2.1): cluster samples + outliers; footnote variant
+        # B0: cluster samples + outliers; footnote variant
         # without outliers.
         "budget_b0": int(len(sampled_idx) + len(outlier_idx)),
         "budget_clusters_only": int(len(sampled_idx)),

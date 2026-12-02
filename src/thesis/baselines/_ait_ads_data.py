@@ -1,62 +1,26 @@
-"""
-Shared AIT-ADS data loader for the ait_ads_*.py baseline scripts -- plays
-the same role CSCAS's `pd.read_csv(...)` load does in cscas.py/cscas_base.py/
-cscas_bert.py, but AIT-ADS has no single raw CSV: alert_groups come from the
-same ingest -> tokenize -> group -> encode pipeline experiments/baseline.py
-already runs.
+"""Shared AIT-ADS data loader for the ait_ads_*.py baseline scripts.
 
-Returns (train, test) DataFrames shaped so _sampling.py's existing
-random_undersample_pool/class_weighted_pool (already label_col-parameterized)
-work completely unmodified:
-  - Label: int 0/1, mapped from AlertGroup.group_label ("benign"/"attack");
-    unlabelled/mixed rows dropped, same as experiments/baseline.py's own
-    `mask = y.notna()` handling.
-  - text: one string per alert_group, built by joining AlertGroup.raw_items
-    tokens (human-readable sig:/host:/short: tags -- see
-    preprocessing/tokenization.py) plus n_alerts/hour_of_day -- the AIT-ADS
-    analog of CSCAS's SignatureText field, used by the BERT/SecureBERT/
-    zero-shot scripts. All six ait_ads_*.py model scripts (rf, logreg,
-    xgboost, bert, securebert, zeroshot) call this same function, so every
-    model family scores the identical rows for a given (scenario,
-    grouping_method) -- not just similarly-configured pipelines.
+AIT-ADS has no single raw CSV, so alert groups come from the ingest,
+tokenize, group, encode pipeline (steps 1-5 of experiments/baseline.py, with
+schema_name="base"), cached under CACHE_DIR/<scenario>/groups/<method>. The
+alertbert and deepcase groupings are first materialized into the same cache
+format (see _ait_ads_grouping.py), so all five grouping methods share one
+code path downstream.
 
-Reuses the exact same ingest/cache calls experiments/baseline.py runs (its
-steps 1-5, schema_name="base") for the fixed_window/time_delta/
-cscas_grouping methods, plus the same cache_dir convention
-scripts/system_eval/run_model_comparison_attribute.py uses
-(CACHE_DIR/<scenario>/groups/<grouping_method>), so alert_groups here are
-the identical ones (same cache, same grouping) every other AIT-ADS
-experiment already uses for this (scenario, grouping_method) pair -- not a
-second, diverging ingestion. alertbert/deepcase groupings have no such
-standard-pipeline path (see _ait_ads_grouping.py's module docstring for
-why) -- materialize_learned_grouping() bridges them into the identical
-cache format first, so everything downstream of that point is unified
-across all 5 methods.
+Returns (train, test) DataFrames compatible with _sampling.py:
+  - Label: int 0/1 from AlertGroup.group_label; unlabelled or mixed rows
+    are dropped.
+  - text: the group's raw_items tokens plus n_alerts and hour_of_day, used
+    by the BERT, SecureBERT and zero-shot scripts.
+Every model script calls this function, so all models score identical rows
+for a given (scenario, grouping_method).
 
-No hardcoded row-count assertions and no eval-subsample step (unlike CSCAS,
-which needs a frozen 20k-row subsample because its test set is 1.25M rows):
-there's no paper to replicate here, and AIT-ADS scenarios are far smaller.
-Callers that need a size cap (e.g. for the class-weighted fine-tuning pool)
-should do it themselves, same as CLASS_WEIGHTED_POOL_CAP in cscas_bert.py.
-
-Known, accepted exclusion -- 'harrison' and 'santos' produce no baseline
-result under ANY grouping method, and 'russellmitchell' produces one only
-under 'deepcase': the split above is a fixed chronological
-test_frac-from-the-end cut, no search for a "valid" boundary, and for
-these scenarios every attack-labelled alert_group falls within that last
-test_frac -- train ends up 100% benign regardless of grouping method,
-since that's a property of *when* the attacks happen in the raw alert
-timeline, not how the alerts get grouped. Callers detect this themselves
-(train["Label"].nunique() < 2) and skip with a clear message rather than
-this function raising -- deliberately not "fixed" by searching for a
-different split point (a considered decision, not an oversight): doing
-so would give these 3 scenarios a different, potentially far-from-70/30
-effective train/test ratio than the other 5, which stay at a clean
-test_frac=0.3 split throughout. Documented here, not just left to the
-runtime skip message, the same way _ait_ads_grouping.py documents why
-alertbert/deepcase exclude shaw/wardbeck/wheeler/wilson -- two structurally
-different reasons (leakage vs. temporal attack concentration), same
-"accepted exclusion, not a bug" treatment.
+Known exclusion: harrison and santos produce no baseline under any grouping
+method, and russellmitchell only under deepcase. The split is a fixed
+chronological cut, and in these scenarios every attack group falls in the
+final test_frac, so train is 100% benign. Callers detect this
+(train["Label"].nunique() < 2) and skip. The split point is deliberately not
+searched for, so the other scenarios keep a clean 70/30 split.
 """
 
 from __future__ import annotations

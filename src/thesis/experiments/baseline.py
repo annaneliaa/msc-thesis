@@ -111,8 +111,8 @@ def run_baseline_experiment(
     ):
         print(
             f"  [skip] Single-class split detected for '{config.scenario}' "
-            f"({int((1-config.test_frac)*len(alert_groups))} train / "
-            f"{len(alert_groups)-int((1-config.test_frac)*len(alert_groups))} test) — skipping baseline."
+            f"({int((1 - config.test_frac) * len(alert_groups))} train / "
+            f"{len(alert_groups) - int((1 - config.test_frac) * len(alert_groups))} test) — skipping baseline."
         )
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         results_dir = (

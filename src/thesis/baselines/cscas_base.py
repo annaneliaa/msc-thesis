@@ -1,36 +1,23 @@
-"""
-Same experimental setup as baselines/cscas.py (split, training-pool
-sampling, classifier, seeds) -- the only things that change are (a)
-FEATURE_COLS and (b) the eval set.
+"""Reduced-feature CSCAS baseline. Same setup as cscas.py (split, pool
+sampling, classifier, seeds) with two differences.
 
-FEATURE_COLS drops, on top of the paper's own DROP_COLS (Timestamp,
-SignatureText, Label, ExtIP, IntIP): SignatureID (nominal identifier, not
-a real signal -- same reasoning encoders/baseline.py's
-compute_cscas_baseline_features already applies), SCAS (the paper's own
-CSCAS outlier/inlier flag -- still used to build the "guided" pool's rows
-in _sampling.guided_by_cscas_pool, just no longer handed to the classifier
-as a feature), and every column ending in "Similarity" (the bare
-`Similarity` column plus all 34 per-field `*Similarity` columns). None of
-these are things a real deployment could compute for a fresh alert without
-already knowing the answer or running the exact same offline similarity
-pipeline CSCAS's paper did -- see Docs/Baselines.md. This is a deliberately
-narrower cut than compute_cscas_baseline_features (which still includes
-SCAS/similarity/attr_value:* today), so the two have diverged; this
-script's FEATURE_COLS is the source of truth for what "the reduced
-baselines" actually train on now.
+FEATURE_COLS drops, besides the paper's DROP_COLS (Timestamp, SignatureText,
+Label, ExtIP, IntIP): SignatureID (a nominal identifier), SCAS (the paper's
+outlier flag, still used to build the "guided" pool but not given to the
+classifier) and every *Similarity column. A deployment could not compute
+these for a fresh alert without the answer or the paper's offline
+similarity pipeline. This is narrower than compute_cscas_baseline_features,
+so FEATURE_COLS here is the source of truth for the reduced baselines.
 
-(b) the eval set: unlike cscas.py (the paper-replication anchor, which
-stays on the full test set forever), this is an internal-system baseline,
-so it scores all three conditions on the shared, frozen evaluation
-subsample (see _sampling.get_cscas_eval_subsample) for a fair head-to-head
-against the other non-replication baselines.
+The eval set is the shared frozen subsample (_sampling.get_cscas_eval_subsample)
+rather than the full test set that cscas.py uses for paper replication.
 
 Run:
     cd src/thesis/baselines
     python cscas_base.py
 
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
+The data path is relative to the working directory, so run from
+src/thesis/baselines/.
 """
 
 import pandas as pd

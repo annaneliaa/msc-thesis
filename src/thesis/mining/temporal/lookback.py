@@ -7,17 +7,15 @@ bucketed into fixed time buckets (1 minute by default). Each bucket is one
 step, holding the set of items of its alerts; empty buckets are skipped. The
 sequence carries the group's label.
 
-Items per alert follow the token arm (`token_fields`): `short:<code>` (T0) plus,
-for the coarse arms, `short_src:<src>`, `short_cat:<src-cat>`,
-`short_family:<family>` and `sig_family:<family>` -- the same coarse levels the
-atemporal item table gets (common/attribute_features.py), so every method mines
-from the same tokens.
+Items per alert follow the token arm (`token_fields`): `short:<code>` (T0)
+plus, for the coarse arms, `short_src:<src>`, `short_cat:<src-cat>`,
+`short_family:<family>` and `sig_family:<family>`, the same coarse levels the
+atemporal item table gets (common/attribute_features.py).
 
-Why not the group's own sorted_items: cscas_grouping groups hold one signature
-on one host (median duration 0 s on fox), so there is no order inside a group
-to mine. The order lives in what happened on the host before it.
-
-w is fixed once for the comparison and not tuned (plan section 4).
+The group's own sorted_items are not used: cscas_grouping groups hold one
+signature on one host (median duration 0 s on fox), so there is no order
+inside a group. The order lives in what happened on the host before it. The
+window w is fixed for the comparison and not tuned.
 """
 
 from __future__ import annotations

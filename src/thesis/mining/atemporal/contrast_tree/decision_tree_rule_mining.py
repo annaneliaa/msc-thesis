@@ -268,40 +268,20 @@ def _fit_class_rounds(
     tree_config: "DecisionTreeRuleConfig",
     keep_label: str,
 ) -> tuple[pd.DataFrame, list[AttributePredicate]]:
-    """
-    Fit up to tree_config.max_diverse_rounds trees for one leaf polarity
-    (keep_label: "benign" or "attack") on the SAME population, each round
-    excluding the feature column(s) already split on in earlier rounds. A
-    dominant feature (e.g. a near-pure root split covering most of one
-    class) otherwise shadows every other candidate at every depth, since
-    CART only ever grows around whichever feature locally maximizes
-    impurity reduction -- excluding it lets a later round surface a
-    genuinely different characterization of the same class instead of just
-    a deeper refinement of the first one.
+    """Fit up to tree_config.max_diverse_rounds trees for one leaf polarity
+    (keep_label: "benign" or "attack") on the same population, each round
+    excluding the feature columns already split on in earlier rounds. Without
+    this, a dominant feature shadows every other candidate at every depth.
 
-    A candidate's leaves are kept only if they're not mostly re-covering
-    rows an earlier kept round already covers (redundancy_overlap_
-    threshold) -- otherwise a highly correlated proxy feature (e.g. one
-    that fires on nearly the same rows as an earlier winner) would produce
-    a leaf that looks new but adds no real coverage. A candidate that
-    fails this check doesn't end the search: its feature(s) are excluded
-    too (same as a successful one's) and the next candidate is tried
-    immediately, so a redundant proxy just gets skipped over rather than
-    stopping the hunt for max_diverse_rounds independent characterizations.
-    Round >= 2 candidates also have to clear round_min_coverage /
-    round_min_growth_rate (_passes_round_significance_floor) -- redundancy
-    alone only checks against earlier rounds' coverage, not against being a
-    real pattern in the first place; round 1 is exempt so it stays exactly
-    the original single-tree-per-class behavior.
+    A candidate's leaves are kept only if they do not mostly re-cover rows an
+    earlier kept round covers (redundancy_overlap_threshold). A rejected
+    candidate's features are still excluded and the next candidate is tried
+    immediately. Rounds >= 2 must also clear round_min_coverage and
+    round_min_growth_rate (_passes_round_significance_floor); round 1 is exempt.
 
-    The search only stops early once every column has been excluded (or a
-    tree can't split at all, meaning nothing further is excludable) --
-    otherwise it keeps retrying until it has found max_diverse_rounds kept
-    rounds.
-
-    max_diverse_rounds=1 (the default) fits exactly one tree and returns
-    its leaves unfiltered by coverage -- identical to the pre-existing
-    single-tree-per-class behavior every current caller relies on.
+    The search stops early only when every column is excluded or a tree cannot
+    split. max_diverse_rounds=1 (default) fits one tree and returns its leaves
+    unfiltered by coverage.
     """
     all_rounds: list[pd.DataFrame] = []
     all_predicates: list[AttributePredicate] = []

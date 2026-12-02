@@ -1,5 +1,4 @@
-"""
-Fixed-window size selection diagnostics.
+"""Fixed-window size selection diagnostics.
 
 For each window_size reports:
   - AlertGroup counts: total, benign, attack, mixed, purity
@@ -9,10 +8,6 @@ For each window_size reports:
   - Window duration: mean and max seconds spanned by a alert_group
   - Train/test split quality: label distribution for a temporal split (default 70/30),
     flagging window sizes that produce a single-class train or test set.
-
-This helps identify a suitable window size for fixed_window grouping. The reference
-value of 2s used in earlier runs came from the Landauer et al. (2022) time-delta
-method, not from a fixed-window evaluation.
 
 Meant to be called from a notebook, e.g.:
     from thesis.grouping.window_sweep import run_scenario

@@ -1,6 +1,6 @@
 # AlertBERT MLM training configuration
 # ======================================
-# Run from msc-thesis/ with:
+# Run from the repository root with:
 #   python src/thesis/scripts/train_alertbert.py [--config configs/alertbert_training.yaml]
 #
 # After training the model ID is printed and looks like:

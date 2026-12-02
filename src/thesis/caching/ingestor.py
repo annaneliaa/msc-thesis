@@ -41,9 +41,9 @@ class CacheIngestor:
         # sort grouping_records by alert timestamp so that items from earlier alerts are appended first, to preserve order
         for record in sorted(
             grouping_records,
-            key=lambda r: alerts_by_id[r.alert_id].ts
-            if r.alert_id in alerts_by_id
-            else 0,
+            key=lambda r: (
+                alerts_by_id[r.alert_id].ts if r.alert_id in alerts_by_id else 0
+            ),
         ):
             alert = alerts_by_id.get(record.alert_id)
             if alert is None:

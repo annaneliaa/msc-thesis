@@ -1,7 +1,7 @@
 """
 Compare models (logreg vs MLP vs LSTM) across scenarios using ATTRIBUTE
 mining (per-alert-group contrast-set + decision-tree rule mining) instead of
-the old Eclat/PrefixSpan cross-signature co-occurrence mining.
+Eclat/PrefixSpan cross-signature co-occurrence mining.
 
 This is the attribute-mining counterpart to run_model_comparison.py, which
 covers the eclat/prefixspan cross-signature path. Phase 1 (running the
@@ -35,8 +35,7 @@ tree) replace --filter-config, which does not apply to this mining strategy:
 Train/test split (--test-frac / --train-frac):
   Alert_groups are sorted chronologically (or shuffled if --random-split) before
   any split is applied. --test-frac holds out that fraction from the end for
-  testing, exactly as in run_model_comparison.py (default 0.3). --train-frac is
-  new here: it caps how much of the timeline immediately before the test split
+  testing, exactly as in run_model_comparison.py (default 0.3). --train-frac caps how much of the timeline immediately before the test split
   is actually used for training, in the same units as --test-frac.
 
   --test-frac 0.3                          (default)
@@ -51,8 +50,8 @@ Train/test split (--test-frac / --train-frac):
 
   --train-frac composes with --mine-frac/--no-overlap's own exclusion of the
   mining window from training (whichever pushes the train start later wins);
-  leaving --train-frac unset preserves the old behavior exactly (train on
-  everything from the mine-window boundary, or 0, up to the test split).
+  when --train-frac is unset, training uses everything from the mine-window
+  boundary (or 0) up to the test split.
 
 Output (under artifacts/experiments/run_model_comparison_attribute/comparison_<ts>/):
   Same layout as run_model_comparison.py's output.
@@ -149,7 +148,7 @@ def _run_for_model(
     training/pool_sampling.py), applied identically to both the baseline and
     symbolic passes below."""
     print(
-        f"\n{'='*60}\n  {model_name.upper()} — {scenario} (attribute mining)\n{'='*60}"
+        f"\n{'=' * 60}\n  {model_name.upper()} — {scenario} (attribute mining)\n{'=' * 60}"
     )
 
     scenario_dir = rmc._dataset_scenario_path(model_dir / "scenario", scenario)
@@ -560,7 +559,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path, condition: str) -> None:
                     traceback.print_exc()
 
     # ── Phase 2: Performance comparison ───────────────────────────────────────
-    print(f"\n{'='*60}\n  PHASE 2: PERFORMANCE COMPARISON\n{'='*60}")
+    print(f"\n{'=' * 60}\n  PHASE 2: PERFORMANCE COMPARISON\n{'=' * 60}")
     all_results = rmc._load_all_results(run_dir, scenarios, models=models)
     df = rmc._build_comparison_df(all_results)
 
@@ -596,7 +595,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path, condition: str) -> None:
         )
 
     # ── Phase 3: Per-model feature analysis ───────────────────────────────────
-    print(f"\n{'='*60}\n  PHASE 3: PER-MODEL FEATURE ANALYSIS\n{'='*60}")
+    print(f"\n{'=' * 60}\n  PHASE 3: PER-MODEL FEATURE ANALYSIS\n{'=' * 60}")
     for model in models:
         print(f"\n  [{model}]")
         try:
@@ -612,7 +611,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path, condition: str) -> None:
             traceback.print_exc()
 
     # ── Phase 4: Cross-model feature analysis ─────────────────────────────────
-    print(f"\n{'='*60}\n  PHASE 4: CROSS-MODEL FEATURE ANALYSIS\n{'='*60}")
+    print(f"\n{'=' * 60}\n  PHASE 4: CROSS-MODEL FEATURE ANALYSIS\n{'=' * 60}")
     all_imps = rmc._collect_importances(
         run_dir, scenarios, experiment="baseline", models=models
     )

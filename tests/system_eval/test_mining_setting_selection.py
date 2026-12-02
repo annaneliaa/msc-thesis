@@ -64,9 +64,9 @@ def test_f1_rule_prefers_simplest_within_one_std():
     g = _grid(
         prec_attack=lambda p: 0.9,
         recall_benign=lambda p: 0.99,
-        f1=lambda p: 0.80
-        + 0.005 * (p["max_diverse_rounds"] == 2)
-        + 0.05 * (p["max_depth"] == 2),
+        f1=lambda p: (
+            0.80 + 0.005 * (p["max_diverse_rounds"] == 2) + 0.05 * (p["max_depth"] == 2)
+        ),
     )
     pick = select_by_metric(g, "val_f1")
     # md=2 is clearly best (+0.05 >> std); within it rounds=2's +0.005 is inside one std -> rounds=1

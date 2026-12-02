@@ -17,7 +17,7 @@ Policies (per test window h, after scoring it):
   feedback precision drop -> RETRAIN_ONLY. The reference is the first window
   after the last update (warm-up), as for our system.
 
-Update actions (DeepCASE's own update procedure, plan §4.1):
+Update actions (DeepCASE's own update procedure):
 * RETRAIN_ONLY ("add clusters"): keep the ContextBuilder; cluster the events
   DeepCASE could not decide since the last update (confident, known event
   type -- code -3 / DBSCAN noise) and label the new clusters with the

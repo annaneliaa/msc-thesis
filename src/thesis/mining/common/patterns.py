@@ -87,7 +87,7 @@ def select_budget(df: pd.DataFrame, k: int, per_class: bool = False) -> pd.DataF
     per_class=False: one pool. per_class=True: ceil(k/2) attack-leaning and
     the rest benign-leaning; if one class has fewer patterns than its share,
     the other fills the remainder, so every method still gets k features when
-    it has k. Which variant the paper uses is an open decision (plan §9).
+    it has k. Which variant the paper uses is an open decision.
     Requires add_pattern_stats() first.
     """
     if k < 0:

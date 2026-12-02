@@ -218,9 +218,7 @@ def select_groups(
         typer.echo(f"Selected {len(snapshots)} groups.")
         for s in snapshots[:5]:
             typer.echo(
-                f"n_alerts={s.n_alerts} "
-                f"statis={s.status} "
-                f"items={sorted(s.items)}"
+                f"n_alerts={s.n_alerts} statis={s.status} items={sorted(s.items)}"
             )
 
         out_path = Path(f"artifacts/cache/{scenario}/snapshots/groupsnapshots.json")

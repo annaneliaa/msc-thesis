@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "msc-thesis"
+name = "alert-triage"
 version = "0.1.0"
-description = "MSc thesis system for hybrid symbolic-neural intrusion detection"
+description = "Symbolic rule mining for alert triage"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

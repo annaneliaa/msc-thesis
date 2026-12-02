@@ -1,56 +1,33 @@
-"""
-IsolationForest counterpart to baselines/cscas_mining_anomaly.py: the same
-5-feature reduced base schema extended with symbolic features mined by the
-attribute-mining pipeline (contrast-set + decision-tree rules) on the train
-split, but fit as a one-class IsolationForest on benign-only rows instead
-of a OneClassSVM.
+"""IsolationForest variant of cscas_mining_anomaly.py: the 5-feature reduced
+base schema extended with symbolic features mined from the train split
+(contrast sets plus decision-tree rules), fit as a one-class IsolationForest
+on benign-only rows. The model is not wrapped in a StandardScaler.
 
-This is to cscas_mining_anomaly.py (OneClassSVM) what
-cscas_anomaly_iforest.py is to cscas_anomaly.py -- it isolates model
-choice within the anomaly-detector family for the *mining* scenario the
-same way, rather than treating "the mining anomaly baseline" as a single
-fixed model. Tree-based, so unlike OneClassSVM's model_factory entry
-"iforest" isn't wrapped in a StandardScaler Pipeline.
+Mining uses the full train split (both classes), since attack rows are
+needed to find contrast predicates; only the model fit is benign-only. It
+shares the train split, LEAKY_ATTRIBUTE_FIELDS exclusion, in-memory schema
+and cache namespace with cscas_mining_anomaly.py, so mined predicates are
+shared. There are no pool conditions or seeds (random_state=42 in
+model_factory.py).
 
-Mining runs on the FULL train split (both classes) -- attack rows are still
-needed to mine informative attack-vs-benign contrast predicates, even
-though the model itself only ever fits on the benign subset of the
-resulting (base + mined) feature matrix afterwards. Same
-LEAKY_ATTRIBUTE_FIELDS exclusion, same train split, same in-memory schema,
-same cache namespace as cscas_mining_anomaly.py, so the mined predicates
-are shared between the two scripts.
-
-No pool-condition loop, no seeds -- same "single deterministic run"
-precedent as cscas_anomaly.py / cscas_mining_anomaly.py. IsolationForest's
-own randomness is pinned by its fixed random_state=42 in model_factory.py.
-
-Scoring convention (matches cscas_anomaly.py / cscas_mining_anomaly.py):
+Scoring (as in cscas_anomaly.py):
   scores = -model.decision_function(X_test)   # higher = more anomalous
   y_pred = (model.predict(X_test) == -1)      # 1 = anomaly = attack
 
-Two attribute-mining tree modes, via the CSCAS_MINING_MODE env var. "single_tree"
-(default) mines with AttributeMiningConfig()'s defaults and keeps the mined
-patterns as-is (both benign- and attack-leaning) -- the original behavior,
-byte-reproducible with the existing cscas_mining_anomaly*.json files.
-"two_tree" is an add-on, not a replacement: it uses a DIFFERENT config from
-cscas_mining.py's own two-tree point (see
-_cscas_schema.mining_attribute_config_anomaly for why max_depth=1 was tried
-and empirically rejected -- it starves OneClassSVM's benign-only feature set
-down to one useful dimension, collapsing its AUC), and additionally calls
-_cscas_schema.discard_attack_patterns() to drop every attack-leaning mined
-pattern before the symbolic feature schema is built, so the anomaly
-detector's (base + mined) training matrix never carries attack-derived
-information, consistent with its benign-only .fit(). Writes
-"_twotree"-suffixed result files so single-tree results are never
-overwritten.
+CSCAS_MINING_MODE selects the mining tree mode. "single_tree" (default) uses
+AttributeMiningConfig() defaults and keeps all mined patterns. "two_tree"
+uses mining_attribute_config_anomaly (see _mining_modes.py) and calls
+discard_attack_patterns() before the schema is built, so the training matrix
+carries no attack-derived information. Its results are written with a
+"_twotree" suffix.
 
 Run:
     cd src/thesis/baselines
-    python cscas_mining_anomaly_iforest.py                              # single-tree
-    CSCAS_MINING_MODE=two_tree python cscas_mining_anomaly_iforest.py    # two-tree add-on
+    python cscas_mining_anomaly_iforest.py
+    CSCAS_MINING_MODE=two_tree python cscas_mining_anomaly_iforest.py
 
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
+The data path is relative to the working directory, so run from
+src/thesis/baselines/.
 """
 
 import pandas as pd

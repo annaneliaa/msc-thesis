@@ -102,14 +102,11 @@ def run_scenario_eda(
     out_path: Path,
     summary_path: Path,
 ) -> None:
-    """Basic per-scenario stats (row/column counts, missing values, time
-    label distribution, timestamp range, unique-signature counts). Writes a
-    text summary to summary_path/<scenario>_eda_summary.txt. Alert_group
-    construction lives in build_scenario_alert_groups instead -- this
-    function no longer builds or caches alert_groups (see git history for
-    the pair-frequency/alert_group-size analysis that used to live here,
-    removed as unused: nothing downstream read that part of the text
-    summary back in)."""
+    """Basic per-scenario stats (row/column counts, missing values, label
+    distribution, timestamp range, unique-signature counts). Writes a text
+    summary to summary_path/<scenario>_eda_summary.txt. Alert-group construction
+    is in build_scenario_alert_groups.
+    """
 
     print(f"  Running EDA for scenario '{scenario}' (n={len(df):,} rows)...")
     out_path.mkdir(parents=True, exist_ok=True)

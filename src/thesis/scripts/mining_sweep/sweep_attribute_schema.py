@@ -1,197 +1,27 @@
-"""
-Pre-mine attribute schemas for cscas across a grid of mining parameters --
-single-process replacement for shell-scripts/sweep_attribute_schema.sh's old
-approach of shelling out to mine_attribute_schema.py once per combination.
+"""Pre-mine attribute schemas for CSCAS over a grid of mining parameters.
 
-That approach paid the full ~1.4M-row/~7GB cscas_alert_groups load (parsing
-alert_groups_raw.json into AlertGroup objects) on *every* invocation,
-regardless of whether the resulting schema was a cache hit -- the schema
-cache lookup itself (mine_or_reuse_attribute_schema) is a cheap file
-`.stat()`, not a data load, so at this sweep's scale (1176 combinations) that
-reload dominated wall-clock time for essentially no benefit. This script
-loads alert_groups once and runs the full parameter grid through a thread
-pool, calling mine_or_reuse_attribute_schema directly per (config, window)
-pair.
+The alert groups are loaded once and the grid is run through a thread pool,
+so the large load is not repeated per combination. Threads rather than
+processes: they share the loaded groups, and sklearn/numpy release the GIL.
+Per-job stdout goes through a thread-local stream proxy so concurrent jobs
+do not overwrite each other's log files.
 
-Window-slice files are materialized and deleted per (granularity, win_idx)
-GROUP, not once for the whole sweep. An earlier version of this script
-materialized all 25 window-slice files up front and never deleted them --
-several of MINE_FRACS's granularities each cover the *entire* timeline
-across their windows, so that piled up ~6x the dataset's size in redundant
-JSON on disk (worst case: mine_frac=1.0's single window duplicates the
-entire ~3GB raw file by itself) and exhausted disk space mid-run. This is
-exactly the failure mode thesis.mining.atemporal.contrast_tree.window_schema_cache's docstring
-describes -- fixed the same way here: jobs are grouped by (mine_frac,
-win_idx), the group's slice file is materialized once, every config for
-that window runs through the thread pool against it, and the slice file is
-deleted before moving to the next group -- so at most one window's slice
-file exists on disk at a time (worst case ~3GB transient), not all 25 at
-once. (window_schema_cache.py's own per-call materialize/delete wasn't used
-directly here because its slice-file path is keyed only by (gran, win_idx,
-tag), not by config -- with this sweep's per-window fan-out across dozens of
-configs, concurrent callers sharing one window would race on that file's
-delete. Grouping and deleting once per window, after every config sharing
-it has finished, avoids that race entirely.)
+Window slice files are materialized once per (mine_frac, window) group and
+deleted after every config for that window has finished, so at most one
+slice exists on disk at a time.
 
-Threads, not processes: a process pool would reintroduce the reload problem
-(each worker process needs its own copy of alert_groups unless using
-multiprocessing's "fork" start method for copy-on-write sharing -- and
-CPython's docs flag fork as unsafe on macOS since 3.8, a real risk here, not
-hypothetical, once matplotlib or other Cocoa-touching libraries are loaded
-in the parent). Threads share the loaded alert_groups for free and are safe
-here specifically because sklearn's tree fit and most numpy/pandas array
-ops release the GIL, and attribute_schema_cache._INDEX_LOCK already exists
-for exactly this "mining concurrently from a thread pool" scenario (see its
-docstring, added for temporal_decay.py).
-
-The one thing that is NOT thread-safe and needed a real fix rather than
-just wrapping the old per-call code in a pool: contextlib.redirect_stdout
-mutates sys.stdout globally, so two threads redirecting to two different
-per-combination log files at once would stomp each other's target. Fixed
-below with a small thread-local stdout/stderr proxy: each worker thread
-points its own threading.local() slot at its log file for the duration of
-its mining call, and print() (which always targets whatever sys.stdout
-currently is) transparently dispatches to the calling thread's slot.
-
-Organized by mining stage, matching attribute_mining_sweep_eda.ipynb's section
-2 finding that Step 1 (contrast-set filter: growth_rate, coverage) and Step 2
-(decision tree) are independent -- a Step-1 axis's effect on Step-1 metrics
-doesn't depend on which Step-2 settings are in force, and vice versa,
-confirmed at the raw per-window grain, not just on an averaged view. That
-means each axis's own effect is fully characterized varying it alone against
-a single anchor point in the *other* stage, without paying for a cross
-product with that stage's own axes.
-
-Step 2 fits *two* trees now, not one (thesis.mining.atemporal.contrast_tree.decision_tree_rule_mining
-.fit_and_extract_rules, via DecisionTreeRuleConfig.max_depth /
-.max_depth_attack): a single shared max_depth couldn't simultaneously
-maximize attack-leaf precision and benign-leaf recall, since they move in
-opposite directions as depth increases -- attribute_mining_sweep_eda.ipynb's
-section 5.3 feasible-region plot found *zero* configs in the old single-tree
-grid clearing both a precision floor and a recall floor at once. max_depth
-is the benign-facing tree's depth (kept as the pre-existing field so a
-benign-only caller, e.g. a future anomaly-detector mining pass, never needs
-to touch max_depth_attack at all); max_depth_attack is the attack-facing
-tree's depth, swept more densely below since precision_attack was found
-non-monotonic in the old single-tree data (peaking at depth 3, worse at both
-1 and 5) while recall_benign was cleanly monotonic (best shallow) -- the
-benign axis needs confirming, not searching for a hidden peak.
-
-This is a full re-mine, not an incremental addition: fitting two trees
-instead of one is a different Step-2 algorithm, so none of the old
-single-tree run directories are reused by anything below (they're still on
-disk and still what attribute_mining_sweep_eda.ipynb's historical sections
-read, just not part of what this script generates going forward).
-
-Two grids (pruned after the first full two-tree pass -- see the EDA-driven
-revision note at the end of this docstring for what was cut and why):
-  1. Step 1 (contrast-set filter): growth_rate swept over two endpoints
-     ({3.0, 10.0} -- a documented schema-size axis, not a quality one) and
-     min_growth_rate_attack swept over a single confirmation point ({10.0}),
-     each x granularity, anchored at STEP2_DEFAULT_MAX_DEPTH /
-     STEP2_DEFAULT_MAX_DEPTH_ATTACK / STEP2_DEFAULT_CLASS_WEIGHT.
-     min_attack_coverage / min_benign_coverage are NOT swept -- frozen at
-     0.05 (EDA section 4.2: zero effect on Step 2, redundant with
-     growth_rate for size).
-  2. Step 2 (decision tree): max_depth swept over {1, 2}, max_depth_attack
-     swept over the {2, 3, 4} precision_attack plateau (each holding the
-     other tree's depth at its default), class_weight swept over
-     {balanced, none} at the resolved operating point, and min_samples_leaf
-     swept over {5, 10} around the anchor of 20 -- each x granularity,
-     anchored at STEP1_DEFAULT_GROWTH_RATE / STEP1_DEFAULT_ATTACK_COVERAGE /
-     STEP1_DEFAULT_BENIGN_COVERAGE.
-
-The growth_rate x max_depth_attack cross-check has been dropped now that EDA
-section 3.3 has run it under two-tree fitting and its orthogonality assert
-passed -- the same call the single-tree script made once its own cross-check
-was confirmed redundant.
-
-Every (alert_groups window file, AttributeMiningConfig) combination is
-cached on disk (thesis.mining.atemporal.contrast_tree.attribute_schema_cache) exactly as before, so
-this script is idempotent the same way the old one was -- rerunning it only
-mines whatever isn't already cached.
-
-`total`/the per-combination log files are counted per (config, window) pair
-rather than per CLI invocation (which used to bundle every window for a
-given mine_frac into one log). The grids were originally sized at 4900 raw
-mining attempts (11 growth_rates x 4 depths x 6 granularities, plus 16-point
-coverage grids swept per-axis) but that proved infeasible, and ~400 of those
-4900 were exact duplicates anyway -- every axis's sweep holds every other
-axis at a fixed anchor value, and whenever a swept axis's own grid happens
-to still contain that anchor value (e.g. 0.05 in the coverage grid,
-"balanced" in class_weight), the call produces a (mine_frac, win_idx,
-config) triple another axis's sweep already queued, which is why the
-same-looking tag could show up twice with a "cache hit" the second time --
-not a fingerprinting bug, just a redundant job. `build_jobs` dedupes on that
-key regardless of grid sizing.
-
-This script has been re-scoped four times since: first coarsened to ~816
-attempts while still crossing growth_rate x max_depth directly plus two
-anchored sensitivity sweeps; then reorganized into the single-tree two-stage
-design; then moved to the two-tree Step 2; now pruned against the first full
-two-tree EDA (attribute_mining_sweep_eda.ipynb) -- see the revision note
-just below, and STEP1_GROWTH_RATES / STEP1_GROWTH_RATES_ATTACK /
-STEP2_MAX_DEPTHS / STEP2_MAX_DEPTHS_ATTACK / STEP2_CLASS_WEIGHTS /
-STEP2_MIN_SAMPLES_LEAVES / MINE_FRACS below for the current grids.
-
-EDA-driven revision (attribute_mining_sweep_eda.ipynb, two-tree grid):
-  - Anchor max_depth_attack moved 3 -> 2. {2,3,4} are a flat
-    precision_attack plateau with no interior peak (section 5.2); 2 is the
-    shallowest and lowest-variance. This also lets class_weight (5.3) and
-    min_growth_rate_attack (6.3) be measured at the depth actually shipped
-    rather than interpolated.
-  - growth_rate {2,3,5,10} -> {3,10}. Zero effect on any Step-2 metric
-    (3.1/3.3); the swept range sits in a flat part of the real candidate
-    distribution (2.1). Kept only as a two-endpoint schema-size axis.
-  - min_attack_coverage / min_benign_coverage: sweep removed, frozen at
-    0.05. Pure Step-1 size lever, flat on Step 2, redundant with
-    growth_rate (4.2).
-  - min_growth_rate_attack {2,5,10} -> {10}. Hard zero on every attack-tree
-    metric (4.3); one point to confirm that still holds at
-    max_depth_attack=2.
-  - max_depth {1,2,3} -> {1,2}. recall_benign collapses with depth (5.1);
-    depth 3 is well below the floor. Depth 2 kept only as the per-window
-    variance check.
-  - max_depth_attack {1,2,3,4,5} -> {2,3,4}. The extremes are off the
-    plateau (5.2). This is the one remaining genuine quality axis.
-  - min_samples_leaf: anchor stays 20, sweep stays {5,10}. The downstream
-    grid (configs/screening_mining_settings.yaml) uses 10 (small
-    precision_attack gain, section 5.4); the sweep anchor is not changed to
-    match -- msl is ~inert on every other axis here and the sweep mines
-    through a different cache key than the downstream experiments, so
-    re-mining this grid at 10 would buy nothing.
-  - growth_rate x max_depth_attack cross-check removed (3.3 confirmed it).
-  - class_weight x depth extra points removed from the queue; the ones
-    already on disk still back section 5.3.
-  No new axes: the EDA surfaced no evidence that any frozen knob has an
-  unexplored effect. After this grid the mining-parameter question is
-  closed; the next step is downstream (screening_mining_settings.yaml ->
-  run_screening_sweep.py -> config_selection.ipynb).
+The grid is organized by mining stage. Step 1 (contrast-set filter) and
+Step 2 (decision trees) are independent, so each axis is swept against a
+single anchor in the other stage instead of crossing the two. Every
+(window, config) result is cached, so reruns only mine what is missing, and
+duplicate jobs produced by overlapping axes are removed in `build_jobs`.
 
 Usage:
-  python src/thesis/scripts/mining_sweep/sweep_attribute_schema.py
   python src/thesis/scripts/mining_sweep/sweep_attribute_schema.py --workers 8
-  python src/thesis/scripts/mining_sweep/sweep_attribute_schema.py --workers 1  # serial, old behavior
   python src/thesis/scripts/mining_sweep/sweep_attribute_schema.py --repair-missing
 
---repair-missing mines only the (config, window) combos that don't already
-have a valid run_dir on disk, and forces those past the fingerprint cache --
-see scan_existing_job_keys and run_job's docstring for why: the run-name
-collision this mode repairs left the *schema* correctly cached under
-attribute_schema_cache (each racing job still fingerprints and registers
-independently, protected by _INDEX_LOCK) even for combos whose diagnostic
-run_dir got clobbered, so a normal rerun would cache-hit those combos and
-never regenerate the missing config.yaml/mined_attribute_features.csv/
-contrast_stats_all.csv this repo's EDA notebooks read. force=True bypasses
-that cache hit for exactly the combos that need their run_dir rebuilt,
-leaving the other ~95% that were never affected untouched.
-
-Edit the grids below to change what gets swept. MAX_WORKERS's default is a
-starting point, not a measured optimum -- benchmark on your own machine
-before assuming a bigger number is strictly better (each concurrent
-full-population (mine_frac=1.0) job briefly allocates its own X_cat/X_num,
-so worker count trades wall-clock time against peak memory, on top of the
-~7GB the shared alert_groups list already holds).
+--repair-missing re-mines only the combinations without a valid run
+directory, bypassing the schema cache for them.
 """
 
 from __future__ import annotations
@@ -409,19 +239,9 @@ def window_fingerprint(
     slice_end: int,
     config: AttributeMiningConfig,
 ) -> str:
-    """Fingerprint a (window, config) mining input against the *raw*,
-    never-deleted alert_groups file's stat plus the slicing parameters --
-    not against the per-run materialized window slice file, whose mtime
-    changes every time this script re-creates it after a prior run deleted
-    it (see the module docstring's disk-exhaustion fix). Letting
-    mine_or_reuse_attribute_schema derive its own fingerprint from that
-    disposable file defeats the cache across separate script runs even
-    when nothing about the mining inputs changed -- the exact failure mode
-    thesis.mining.atemporal.contrast_tree.window_schema_cache's module docstring describes, and
-    solves the same way: same identity fields (tag="full" -- this script
-    mines each window in full, no held-out split, like
-    get_or_mine_full_window_attribute_schema), so cache entries even end up
-    shared with that entry point where inputs coincide.
+    """Fingerprint a (window, config) input against the raw alert-groups file and
+    the slicing parameters, not the per-run slice file (whose mtime changes each
+    time it is recreated and would defeat the cache across runs).
     """
     stat = alert_groups_path.stat()
     identity = {
@@ -647,17 +467,8 @@ _RUN_DIR_CSVS = [
 
 
 def _run_dir_is_valid(mining_dir: Path) -> bool:
-    """True if every CSV the EDA notebook reads out of this run_dir parses
-    cleanly. config.yaml/metadata.json surviving the run-name collision
-    (see run_job's docstring) doesn't imply the CSVs did too: two threads'
-    `df.to_csv()` calls racing on the *same path* both open it in write mode
-    (truncating) and write from their own buffer independently, so their
-    byte streams can interleave into a single file that's neither config's
-    output -- e.g. one job's row bytes spliced into another's, producing a
-    line with the wrong field count or an `itemset` string that's truncated
-    mid-token. pandas' C parser raises on the former; ast.literal_eval on
-    the latter. Both were observed in the wild after the run-name fix
-    still left already-corrupted files behind from before it existed.
+    """True if every CSV read from this run directory parses cleanly. Concurrent
+    writers to the same path can interleave bytes into a corrupt file.
     """
     for fname in _RUN_DIR_CSVS:
         path = mining_dir / fname
@@ -717,38 +528,13 @@ def scan_existing_job_keys() -> set[tuple]:
 def run_job(
     job: MineJob, window_path: Path, run_ts: str, fingerprint: str, force: bool = False
 ) -> tuple[str, str | None]:
-    """Run one mining job against an already-materialized window_path, with
-    output routed to its own log file via the calling thread's
-    _ThreadLocalStream slot. Returns (status_line, error) -- error is None
-    on success, the exception text on failure. Does NOT touch window_path's
-    lifecycle -- the caller (main's group loop) owns materializing and
-    deleting it, since many jobs share one window_path. `fingerprint` is
-    precomputed by the caller from the stable raw alert_groups file (see
-    window_fingerprint) rather than left for mine_or_reuse_attribute_schema
-    to derive from window_path itself, since window_path's mtime is not
-    stable across script runs.
+    """Run one mining job against an already-materialized window file, logging to
+    its own file. Returns (status_line, error), with error None on success. The
+    caller owns the window file's lifecycle.
 
-    run_name is job.tag (fully unique per config+window), not a generic
-    "gran{g}_win{w}" -- create_run_dir's run_id is `{timestamp}_{run_name}`
-    at *second* precision via `mkdir(exist_ok=True)`, so every job sharing a
-    window (up to `--workers` of them, run concurrently against the same
-    window_path by main's group loop) used to collide on one directory
-    whenever two finished mining within the same wall-clock second --
-    silently, since exist_ok=True raises nothing. Whichever thread's
-    config.yaml/mined_attribute_features.csv/etc. wrote last won; every
-    other config sharing that window+second vanished with no error and no
-    log line, which is what produced attribute_mining_sweep_eda.ipynb's
-    "inconsistent window coverage across configs" assertion -- some
-    (growth_rate, max_depth) grid points were missing whole windows that had
-    in fact been mined and then clobbered.
-
-    `force`, set by --repair-missing, bypasses the fingerprint cache even
-    though it would otherwise report a cache hit here -- each racing job
-    above still registered its own schema under its own fingerprint (see
-    attribute_schema_cache._INDEX_LOCK), so the schema was never actually
-    lost, only its diagnostic run_dir was. A cache hit returns before
-    calling create_run_dir at all, so without `force` this job would report
-    success without ever rebuilding the missing run_dir.
+    run_name is the job's unique tag so concurrent jobs sharing a window never
+    write to the same run directory. `force` bypasses the fingerprint cache so a
+    missing run directory is rebuilt (used by --repair-missing).
     """
     log_file = LOG_DIR / f"{run_ts}_{job.tag}.log"
     lf = log_file.open("w")

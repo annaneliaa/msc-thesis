@@ -1,5 +1,5 @@
 app:
-  name: "msc-thesis"
+  name: "alert-triage"
   env: "dev"
   host: "127.0.0.1"
   port: 8000

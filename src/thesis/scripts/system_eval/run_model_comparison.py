@@ -247,7 +247,7 @@ def _run_for_model(
     After a successful symbolic run the cache is updated so subsequent models
     in the same script invocation can skip mining too.
     """
-    print(f"\n{'='*60}\n  {model_name.upper()} — {scenario}\n{'='*60}")
+    print(f"\n{'=' * 60}\n  {model_name.upper()} — {scenario}\n{'=' * 60}")
 
     scenario_dir = _dataset_scenario_path(model_dir / "scenario", scenario)
     scenario_dir.mkdir(parents=True, exist_ok=True)
@@ -1832,7 +1832,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path) -> None:
                     traceback.print_exc()
 
     # ── Phase 2: Performance comparison ───────────────────────────────────────
-    print(f"\n{'='*60}\n  PHASE 2: PERFORMANCE COMPARISON\n{'='*60}")
+    print(f"\n{'=' * 60}\n  PHASE 2: PERFORMANCE COMPARISON\n{'=' * 60}")
     all_results = _load_all_results(run_dir, scenarios, models=models)
     df = _build_comparison_df(all_results)
 
@@ -1866,7 +1866,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path) -> None:
         plot_confusion_matrices(df, model_plot_dir, filtered, method, models=[model])
 
     # ── Phase 3: Per-model feature analysis ───────────────────────────────────
-    print(f"\n{'='*60}\n  PHASE 3: PER-MODEL FEATURE ANALYSIS\n{'='*60}")
+    print(f"\n{'=' * 60}\n  PHASE 3: PER-MODEL FEATURE ANALYSIS\n{'=' * 60}")
     for model in models:
         print(f"\n  [{model}]")
         try:
@@ -1882,7 +1882,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path) -> None:
             traceback.print_exc()
 
     # ── Phase 4: Cross-model feature analysis ─────────────────────────────────
-    print(f"\n{'='*60}\n  PHASE 4: CROSS-MODEL FEATURE ANALYSIS\n{'='*60}")
+    print(f"\n{'=' * 60}\n  PHASE 4: CROSS-MODEL FEATURE ANALYSIS\n{'=' * 60}")
     all_imps = _collect_importances(
         run_dir, scenarios, experiment="baseline", models=models
     )

@@ -4,7 +4,7 @@ search) as a comparison miner, running the authors' code (vendor.py).
 Input: the per-host look-back sequences (AlertGroup.context_steps), the same
 sequences PrefixSpan mines. MCTSExtent returns, per target class, the top_k
 non-redundant patterns by WRAcc (theta = non-redundancy threshold). It runs
-once per class to get attack- and benign-leaning patterns (plan §4).
+once per class to get attack- and benign-leaning patterns.
 
 Patterns are sequences of itemsets, so they're written as itemset_sequence
 features (steps joined with STEP_ITEM_SEP); the encoder checks them in order

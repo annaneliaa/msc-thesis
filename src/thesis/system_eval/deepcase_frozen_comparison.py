@@ -19,7 +19,7 @@ formulas are identical. For ours every row is decided automatically
 (coverage 1): escalated -> analyst item. For DeepCASE an analyst item is an
 auto-flagged attack OR a manual-queue event.
 
-Two operating points for ours (plan §2.3):
+Two operating points for ours:
 * native: our fixed threshold (escalated as logged);
 * matched_workload: our top-k scores escalated, k = DeepCASE's analyst items
   for the same seed and subset -- recall/precision at equal analyst work.

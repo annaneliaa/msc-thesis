@@ -1,18 +1,10 @@
-"""
-Metric functions shared by every grouping baseline script -- relocated
-verbatim from grouping_comparison.ipynb's old inline "Metric functions"
-section, no logic changes.
+"""Metric functions shared by every grouping baseline script.
 
-`is_outlier` (thesis.schemas.groups.GroupingRecord) lets `coverage`
-distinguish "this alert is the sole member of a real group" from "this
-alert was rejected and never grouped at all" -- DeepCASE specifically has a
-genuine rejection path (DBSCAN noise, or the Context Builder's confidence
-never clearing `threshold`), and the two cases are indistinguishable after
-the fact if both just look like a group of size 1. The four
-deterministic/rule-based methods (fixed window, time-delta, CSCAS-style)
-and AlertBERT have no equivalent rejection step, so their records leave
-is_outlier at its default False -- the functions below read
-`getattr(r, "is_outlier", False)` defensively.
+`is_outlier` (schemas.groups.GroupingRecord) lets `coverage` distinguish the
+sole member of a real group from an alert that was rejected and never
+grouped. Only DeepCASE has a rejection path (DBSCAN noise, or a Context
+Builder confidence below `threshold`); the other methods leave is_outlier at
+False, so the functions below read `getattr(r, "is_outlier", False)`.
 """
 
 from __future__ import annotations

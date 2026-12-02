@@ -62,8 +62,7 @@ sweep):
 
   1. Mine a schema on window 0's *train* split only
      (mining.window_schema_cache.get_or_mine_window_attribute_schema --
-     the same train-split-only mining screening_sweep uses, unlike the
-     previous version of this experiment which mined on the full window).
+     the same train-split-only mining screening_sweep uses).
   2. Fit the config's model on window 0's train split (fit_scored_model --
      supervised on the whole split, one-class on its benign rows + a frozen
      Platt scaler).

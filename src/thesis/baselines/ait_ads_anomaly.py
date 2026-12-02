@@ -1,46 +1,22 @@
-"""
-AIT-ADS counterpart to baselines/cscas_anomaly.py, and the anomaly-detection
-sibling of baselines/ait_ads_rf.py: OneClassSVM (StandardScaler +
-OneClassSVM(kernel='rbf', nu=0.05), same estimator model_factory's "ocsvm"
-builds, constructed inline here) fit on benign-only rows of the 5-column
-AIT-ADS base schema, evaluated per (grouping_method, scenario).
+"""OneClassSVM anomaly baseline for AIT-ADS (counterpart to cscas_anomaly.py).
 
-Uses _ait_ads_data.load_ait_ads_baseline_split for both features and the
-train/test split -- the same function ait_ads_rf.py/ait_ads_logreg.py/
-ait_ads_xgboost.py/ait_ads_bert.py/ait_ads_securebert.py/ait_ads_zeroshot.py
-all call, so this scores the identical rows those do for a given
-(scenario, grouping_method).
+StandardScaler + OneClassSVM(kernel="rbf", nu=0.05), fit on benign-only rows
+of the 5-column base schema, evaluated per (grouping_method, scenario) on
+the rows from _ait_ads_data.load_ait_ads_baseline_split.
 
-Guard is TEST-SIDE ONLY (test["Label"].nunique() < 2), unlike every other
-ait_ads_*.py script, which also requires train to contain both classes.
-That train-side check is exactly what excludes harrison/santos (all
-grouping methods) and russellmitchell (all but deepcase) from the
-classifier baselines -- see _ait_ads_data.py's "Known, accepted exclusion"
-docstring paragraph. Fitting a one-class model only ever needs benign rows
-in train, so it was never blocked by that in the first place; this script
-is the reason that exclusion doesn't need to be "fixed" elsewhere -- these
-3 scenarios still get a baseline result here, just under this one method.
+The guard is test-side only (test["Label"].nunique() < 2). A one-class fit
+needs only benign training rows, so harrison, santos and russellmitchell,
+which the classifier baselines exclude, still get a result here.
 
-No pool conditions, no seeds -- OneClassSVM(kernel='rbf', nu=0.05) is a
-deterministic convex fit with no random_state (its per-seed sd is exactly
-0), same "single deterministic run" precedent as cscas_anomaly.py/
-ait_ads_zeroshot.py. The IsolationForest sibling (ait_ads_anomaly_iforest.py)
-runs the 5-seed protocol.
+There are no pool conditions or seeds: the fit is deterministic. The
+IsolationForest variant (ait_ads_anomaly_iforest.py) runs the 5-seed
+protocol. Each result also stores `workload_at_recall` (precision, FP and
+workload reduction at the threshold hitting each target recall), since the
+default-cut F1 is depressed by nu=0.05 over-flagging.
 
-Alongside the default-cut precision/recall/f1, each result also stores
-`workload_at_recall` (precision / FP / analyst-workload-reduction at the
-threshold that hits each target recall) so the low default-cut F1 -- an
-artifact of nu=0.05 over-flagging relative to the true attack prevalence --
-can be read at a sensible operating point instead.
-
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
-
-Resumable: skips a (grouping_method, scenario) combo whose results/*.json
-already exists *and is in the current format* (has workload_at_recall, and
-for the IsolationForest scripts a 5-seed breakdown) -- a stale-format
-result left over from an older run is recomputed automatically, no need to
-hand-delete it. Set AIT_ADS_FORCE=1 to force a full re-run.
+Environment: AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated)
+select a subset; AIT_ADS_FORCE=1 reruns combinations whose results already
+exist and are in the current format.
 
 Run:
     cd src/thesis/baselines

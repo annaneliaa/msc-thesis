@@ -14,7 +14,7 @@ an AND that the encoder can evaluate exactly. Its own discretisation is
 switched off (n_discretize_bins=0).
 
 RIPPER learns rules for one positive class, so it runs once per class to get
-attack- and benign-leaning rules (plan §4). Each rule becomes one pattern.
+attack- and benign-leaning rules. Each rule becomes one pattern.
 """
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def mine_ripper(
     **ripper_params: Any,
 ) -> pd.DataFrame:
     """One RIPPER fit per class in `classes`; extra keyword arguments go to
-    wittgenstein.RIPPER (defaults otherwise, plan §4)."""
+    wittgenstein.RIPPER (defaults otherwise)."""
     frame = ripper_input(table)
     y = table.y.to_numpy()
     rows = []

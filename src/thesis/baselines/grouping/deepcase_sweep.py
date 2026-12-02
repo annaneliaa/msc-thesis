@@ -1,43 +1,31 @@
-"""
-DeepCASE grouping baseline: two-tier sweep, cost-ordered explicitly rather
-than a flat nested loop -- context length L (outer -- changes the
-ContextBuilder's input width and attention size, so each value needs its
-own preprocessing pass and its own training run) x DBSCAN eps (inner -- a
-clustering-only parameter applied on top of one trained ContextBuilder's
-already-computed attention vectors, via group_alerts_deepcase_many_eps, so
-it never retrains or recomputes the attention-query optimization per eps).
+"""DeepCASE grouping baseline: a two-tier sweep over context length L (outer;
+each value needs its own preprocessing and ContextBuilder training) and
+DBSCAN eps (inner; clustering only, applied to one trained ContextBuilder's
+attention vectors via group_alerts_deepcase_many_eps).
 
-Fixed (not swept): hidden_size=128 (default), min_samples=5, threshold=0.2
-(the paper's confidence threshold tau_confidence), and a single fixed
-seed=0 per L (not averaged over multiple SGD training runs).
+Fixed: hidden_size=128, min_samples=5, threshold=0.2 (the paper's
+tau_confidence), and one seed (0) per L.
 
-Trained on the DeepCASE train scenarios (shaw/wardbeck/wheeler/wilson),
-evaluated on TEST_SCENARIOS (fox/russellmitchell) -- same train/test
-discipline as every other method here.
+Trained on the DeepCASE train scenarios (shaw, wardbeck, wheeler, wilson)
+and evaluated on TEST_SCENARIOS (fox, russellmitchell).
 
-Outlier convention: a sequence can fail to land in a DBSCAN cluster for two
-different reasons -- the ContextBuilder wasn't confident enough (below
-threshold), or DBSCAN itself calls it noise. For comparability with the
-other methods' metrics here, each such alert becomes its own singleton
-group (group_alerts_deepcase's convention). Each outlier's `reason`
-("deepcase_low_confidence" vs "deepcase_dbscan_noise") also feeds
-build_manual_review_records, which turns the rejected alerts at each
-(scenario, L)'s default eps (DEFAULT_EPS -- not every swept eps value,
-which would inflate the queue with sweep artifacts) into
-ManualReviewRecords -- the actual queue those alerts would be routed to for
-analyst review, mirroring DeepCASE's own semi-automatic mode. Written to
+Outliers: a sequence can miss every DBSCAN cluster because the ContextBuilder
+was not confident enough or because DBSCAN calls it noise. Each such alert
+becomes its own singleton group (group_alerts_deepcase's convention), and its
+`reason` ("deepcase_low_confidence" or "deepcase_dbscan_noise") feeds
+build_manual_review_records. That function turns the rejected alerts at each
+(scenario, L)'s DEFAULT_EPS into ManualReviewRecords, the queue an analyst
+would review (DeepCASE's semi-automatic mode), written to
 results/deepcase_manual_review.json.
 
-Runs fine in the plain venv (no conda env needed) -- unlike alertbert_sweep.py.
+Runs in the plain venv, unlike alertbert_sweep.py.
 
 Env vars:
-    GROUPING_DEVICE: "auto" (default, mps->cuda->cpu)/"cpu"/"cuda"/"mps"/...
-        -- see thesis.grouping._device.resolve_device.
-    GROUPING_RUN_FULL_DEEPCASE_SWEEP: "1" for the full grid (3 context
-        lengths x 2 scenarios = 6 runs x ~20 min = ~2 hours, measured);
-        unset/"0" (default) only checks the code path runs (1 scenario, 1
-        context length, epochs=2, cluster_iterations=5 -- a couple
-        minutes, not a scientifically meaningful result).
+    GROUPING_DEVICE: "auto" (default, mps->cuda->cpu), "cpu", "cuda", "mps"
+        (see grouping._device.resolve_device).
+    GROUPING_RUN_FULL_DEEPCASE_SWEEP: "1" runs the full grid (3 context
+        lengths x 2 scenarios, about 2 hours). Unset or "0" only smoke-tests
+        the code path (1 scenario, 1 context length, epochs=2).
 
 Writes results/deepcase.json (+ _sizes.npz) and
 results/deepcase_manual_review.json.

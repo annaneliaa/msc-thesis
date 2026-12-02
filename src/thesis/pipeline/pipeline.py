@@ -455,19 +455,13 @@ def resolve_mining_alert_groups_path(
     random_split: bool = False,
     random_seed: int = 42,
 ) -> Path:
-    """Return the path a mining job should read from: `alert_groups_path`
-    itself when mine_frac==1.0 (mine on everything), or a freshly serialized
-    subset file covering the first `mine_frac` fraction of `alert_groups`
-    (already sorted or shuffled by the caller) otherwise.
+    """Return the path a mining job should read from: `alert_groups_path` itself
+    when mine_frac==1.0, otherwise a freshly serialized file with the first
+    `mine_frac` fraction of `alert_groups` (already ordered by the caller).
 
-    Uses alert_group_to_dict -- the same serializer alert_groups_path itself
-    is written with -- rather than a hand-picked field list, since a
-    hand-picked list previously covered only the cooccurrence-relevant
-    fields (raw_items/sorted_items/alert_ips) and silently dropped every
-    CSCAS/attribute-mining field (category, proto, similarity,
-    signature_matches_per_day, attr_similarities, etc.), which meant
-    attribute mining on any mine_frac<1.0 window saw every one of those as
-    an all-missing/constant default.
+    Uses alert_group_to_dict, the serializer alert_groups_path is written with,
+    so attribute-mining fields (category, proto, similarity,
+    signature_matches_per_day, attr_similarities, ...) are preserved.
     """
     if mine_frac >= 1.0:
         return alert_groups_path

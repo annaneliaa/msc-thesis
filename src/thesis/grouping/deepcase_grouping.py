@@ -1,69 +1,40 @@
-"""
-DeepCASE alert grouping: trains a DeepCASE ContextBuilder (attention-based
-encoder-decoder) on this thesis's own train-scenario alerts, then uses its
-Interpreter (DBSCAN over attention vectors) to cluster whichever alerts are
-being grouped.
+"""DeepCASE alert grouping: trains a DeepCASE ContextBuilder (attention-based
+encoder-decoder) on the train-scenario alerts, then uses its Interpreter
+(DBSCAN over attention vectors) to cluster the alerts being grouped.
 
     van Ede, T., Aghakhani, H., Spahn, N., Bortolameotti, R., Cova, M.,
     Continella, A., van Steen, M., Peter, A., Kruegel, C. & Vigna, G. (2022).
     DeepCASE: Semi-Supervised Contextual Analysis of Security Events.
     IEEE Symposium on Security and Privacy (S&P).
 
-Unlike AlertBERT (thesis.grouping.alertbert_grouping), there's no pretrained
-checkpoint here -- DeepCASE's ContextBuilder must be trained on this
-project's own data (train-scenario alerts), then applied to whatever
-scenario is being grouped. `deepcase` is a pinned git dependency
-(see pyproject.toml, MIT licensed) rather than vendored into external/, since
-we only use it as a library and never modify its source.
+Unlike AlertBERT (grouping.alertbert_grouping) there is no pretrained
+checkpoint, so the ContextBuilder is trained here. `deepcase` is a pinned git
+dependency (see pyproject.toml) used only as a library.
 
-Only Interpreter.cluster() is used (not .fit()/.predict()/DeepCASE.fit()),
-since those require a priori per-sample maliciousness scores that this
-grouping comparison doesn't have or need -- purity/reduction are computed
-externally from ground-truth labels, the same way as every other method in
-group_alerts.py.
+Only Interpreter.cluster() is used, not .fit()/.predict(), which need
+per-sample maliciousness scores. Purity and reduction are computed
+externally from ground-truth labels, as for every other method.
 
-Shared vocabulary requirement
-------------------------------
-ContextBuilder's vocabulary size is fixed at construction (`input_size`/
-`output_size`), so train and target alerts must be mapped through the same
-event-id vocabulary. We build one combined DataFrame from
-`train_alerts + target_alerts` and call `Preprocessor.sequence()` on it once,
-then split the returned tensors back into train/target halves. Preprocessor
-groups by raw `machine` (host) value across the whole combined frame, so
-this assumes host names don't collide between train and target alerts --
-true for this project's per-scenario AIT-ADS host naming (fox's hosts are
-named distinctly from shaw's, etc.).
+Shared vocabulary: the ContextBuilder's vocabulary size is fixed at
+construction, so train and target alerts are mapped through one event-id
+vocabulary. One DataFrame is built from `train_alerts + target_alerts`,
+Preprocessor.sequence() runs on it once, and the tensors are split back.
+Preprocessor groups by raw host name, so this assumes host names do not
+collide between train and target scenarios (true for AIT-ADS). Row order is
+preserved by Preprocessor.sequence(), so target alerts line up positionally
+with Interpreter.cluster()'s cluster ids.
 
-Row order is preserved by Preprocessor.sequence() (confirmed by reading its
-source: `events`/`context` are built by indexing the input DataFrame
-directly, then scattered back into that same order via the DataFrame's own
-index -- not reordered by its internal per-host sort/groupby), so target
-alerts line up positionally with Interpreter.cluster()'s returned cluster
-ids without needing to track it separately.
+ContextBuilder.load() workaround: deepcase's classmethod hardcodes
+num_layers=1 and LSTM=False when rebuilding from a saved state dict. The disk
+cache instead stores the constructor kwargs with the state dict and rebuilds
+the model directly.
 
-ContextBuilder.load() bug workaround
---------------------------------------
-The installed deepcase package's own `ContextBuilder.load()` classmethod
-hardcodes `num_layers=1` and `LSTM=False` when reconstructing a model from a
-saved state dict (literal `# TODO` in its source) -- silently wrong for any
-other configuration. Our disk cache instead stores the exact constructor
-kwargs alongside the state dict and reconstructs the model directly,
-bypassing that classmethod entirely.
-
-train_id stability
---------------------
-`train_id` only identifies the *disk cache entry* -- it is not derived from
-train_alerts' actual content, so two calls with the same train_id but
-different train_alerts would silently reuse a stale trained model, and two
-calls with the same train_alerts but different train_id strings each get
-their own (redundant) cache entry. Always build it with
-`train_id_for_scenarios()` from the same scenario-name list you loaded
-train_alerts from, rather than hand-writing it, so the same training
-scenario set always resolves to the same cache entry regardless of the
-order the caller happened to list/load them in. This does not detect
-changes to the underlying alert data itself (e.g. a re-tokenization that
-changes alert content but not the scenario list) -- delete the relevant
-artifacts/cache/deepcase/<key>/ directory if that ever happens.
+train_id: it only names the disk cache entry and is not derived from
+train_alerts' content, so a stale model is reused if the same train_id is
+passed with different alerts. Build it with train_id_for_scenarios() from
+the scenario list, which is order-independent. Changes to the underlying
+alert data are not detected; delete artifacts/cache/deepcase/<key>/ in that
+case.
 """
 
 from __future__ import annotations

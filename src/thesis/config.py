@@ -10,7 +10,7 @@ from thesis.paths import CONFIG_DIR
 
 
 class AppConfig(BaseModel):
-    name: str = "msc-thesis"
+    name: str = "alert-triage"
     env: str = "dev"
     host: str = "127.0.0.1"
     port: int = 8000

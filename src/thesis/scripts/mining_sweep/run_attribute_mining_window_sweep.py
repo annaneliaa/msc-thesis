@@ -181,29 +181,18 @@ def _run_mining_for_window(
     no_contrast_filter: bool = False,
     eval_frac: float = 0.3,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """
-    Mine one window. Returns (contrast_stats_all, contrast_survivors,
-    decision_tree_rules). Cached as parquet in cache_dir to avoid redundant
-    recomputation on reruns.
+    """Mine one window. Returns (contrast_stats_all, contrast_survivors,
+    decision_tree_rules), cached as parquet in cache_dir.
 
-    no_contrast_filter=True skips Step 1's contrast-set filter entirely, so
-    survivors_df == stats_df and every candidate (single + pairwise
-    categorical predicate) is handed to Step 2's tree instead of just the
-    ones that cleared min_attack_coverage/min_benign_coverage/min_growth_rate.
+    no_contrast_filter=True skips Step 1's contrast-set filter, so every
+    candidate (single and pairwise categorical predicate) goes to Step 2's tree.
 
-    eval_frac chronologically holds out the last eval_frac of this window
-    from Step 2's tree fit: the tree is fit on the first (1 - eval_frac)
-    portion only, and its leaves' support/confidence numbers are recomputed
-    against the held-out last eval_frac portion instead of the data the tree
-    was fit on. This is deliberately NOT a random split -- win_rows is
-    already temporally sorted (see _load_raw_alert_groups), and randomly
-    holding out samples from within the window would let the tree train on
-    later data and "test" on earlier data, leaking the future into the fit.
-    A chronological split answers the question that matters for a system
-    that only ever sees future traffic: does a rule mined from the earlier
-    part of the window still hold up on data that came after it. Step 1
-    (contrast_stats_all/contrast_survivors, used by tables 1-5's stability
-    analysis) is unaffected and still computed on the full window.
+    eval_frac chronologically holds out the last eval_frac of the window from
+    Step 2's tree fit: the tree is fit on the first (1 - eval_frac) and its
+    leaves' support and confidence are recomputed on the held-out part. The
+    split is chronological, not random, so the tree never trains on later data
+    than it is tested on. Step 1 outputs (used by the stability analysis) are
+    still computed on the full window.
     """
     key = _window_cache_key(
         scenario, gran, win_idx, config, no_contrast_filter, eval_frac

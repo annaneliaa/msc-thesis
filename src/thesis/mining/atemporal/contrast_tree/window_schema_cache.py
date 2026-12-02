@@ -1,41 +1,24 @@
 """Per-window, train-split-only attribute mining cache.
 
-Sibling to mining/atemporal/contrast_tree/attribute_schema_cache.py, which fingerprints and caches a
-schema mined from an arbitrary alert_groups file. This module adds the
-windowing layer on top: given a full (chronologically sorted) alert_groups
-list, a granularity, and a window index, it resolves that window's train
-split (see pipeline.compute_window_bounds / compute_window_train_end),
-serializes just that slice, and delegates to
-mine_or_reuse_attribute_schema for the actual mine-or-reuse.
+Builds on attribute_schema_cache.py, which fingerprints and caches a schema
+mined from an arbitrary alert_groups file. Given a chronologically sorted
+alert_groups list, a granularity and a window index, this module resolves
+the window's train split (pipeline.compute_window_bounds /
+compute_window_train_end), serializes that slice, and delegates to
+mine_or_reuse_attribute_schema. Mining only the train split keeps the
+window's test split unseen by the miner. It is the entry point for the
+in-window screening sweep (experiments/screening_sweep.py).
 
-This is the "pass a precached mined schema for window W, granularity g, and
-mining parameters -- if not existing, mine it" entry point used by the
-in-window screening sweep (experiments/screening_sweep.py). Mining only on
-the window's train split (not the whole window) keeps the window's test
-split unseen by the miner, matching the sweep's per-window train/test
-protocol.
+get_or_mine_full_window_attribute_schema mines a source window in full, with
+no held-out split, for experiments such as temporal_decay.py that evaluate
+the frozen result on other windows.
 
-get_or_mine_full_window_attribute_schema is the sibling entry point for
-experiments (e.g. experiments/temporal_decay.py) that mine and train on a
-source window in full, with no held-out split -- the frozen result is then
-evaluated on other windows entirely, so no per-window test split is needed.
-
-Cache identity note: a window's mining input (train split or full window) is
-a deterministic slice of the raw, already-on-disk alert_groups file -- fully
-pinned down by that raw file's identity plus (gran, win_idx, split bounds).
-So cache lookups here fingerprint against the *raw* file's stat plus those
-slicing parameters (see attribute_schema_cache.compute_fingerprint_from_identity),
-not against the materialized per-window slice file. That slice file is only
-ever written lazily, on an actual cache miss, right before mining reads it --
-a cache hit never requires it to exist on disk at all -- and is deleted again
-immediately after that one mining call reads it (see _mine_and_discard_slice):
-the mining job loads it into memory once and the fingerprint no longer
-depends on it persisting, so keeping it around afterward is pure disk cost
-with no further benefit. A sweep across many (setting x granularity x
-window) combos would otherwise pile up every window's slice file
-(hundreds of MB to multiple GB each) simultaneously, which is exactly what
-exhausted disk space before this module's cache identity was decoupled from
-the slice file's existence.
+Cache identity: a window's mining input is fully determined by the raw
+alert_groups file plus (gran, win_idx, split bounds), so fingerprints use the
+raw file's stat and those parameters, not the materialized slice file (see
+attribute_schema_cache.compute_fingerprint_from_identity). The slice is
+written only on a cache miss and deleted right after mining reads it
+(_mine_and_discard_slice), so a sweep never accumulates slice files on disk.
 """
 
 from __future__ import annotations

@@ -1,54 +1,25 @@
-"""
-Materializes alertbert/deepcase groupings into the *same* on-disk cache
-format/location `thesis.pipeline.pipeline.ingest_ait_alert_batch` already
-produces for fixed_window/time_delta/cscas_grouping -- so nothing
-downstream (`load_or_build_alert_groups`, `encode_and_cache_alert_groups`)
-needs to know or care which of the 5 grouping methods produced the cache.
+"""Materialize alertbert and deepcase groupings into the on-disk cache format
+that the standard pipeline produces for fixed_window, time_delta and
+cscas_grouping, so nothing downstream depends on the grouping method.
 
-Why this exists rather than just passing grouping_mode="alertbert"/"deepcase"
-through the standard pipeline: it can't. `process_alert_batch` only ever
-forwards `window_size` as an extra kwarg (for fixed_window); calling
-`group_alerts(alerts, method="alertbert")` without `delta`/`theta` (or
-"deepcase" without `train_alerts`/`train_id`) raises immediately --
-`GroupingConfig` has no fields for any of that. `baselines/grouping/
-alertbert_sweep.py`/`deepcase_sweep.py` call `group_alerts_alertbert`/
-`group_alerts_deepcase` directly for exactly this reason, but only ever
-persist grouping-*quality* metrics (purity, size stats) -- never a labeled
-AlertGroup cache. This module is the missing bridge: run the same grouping
-calls, then feed the result through the same `CacheIngestor`/`TokenCache`
-machinery `ingest_ait_alert_batch` uses internally.
+The standard pipeline cannot do this itself: GroupingConfig has no fields
+for AlertBERT's delta/theta or DeepCASE's train_alerts/train_id. The grouping
+sweeps call group_alerts_alertbert/group_alerts_deepcase directly but only
+persist quality metrics, so this module runs the same calls and feeds the
+result through CacheIngestor/TokenCache.
 
-Operating points below are the lowest-mean-`mixed_frac` (best purity,
-averaged over the existing sweep's per-scenario rows) row in
-`baselines/grouping/results/{alertbert,deepcase}.json` -- computed once and
-hardcoded here, not re-swept. This deliberately diverges from
-`grouping_comparison.ipynb`'s own "best" convention (highest `reduction`,
-picked per scenario) -- that notebook is asking "which setting shrinks the
-alert volume most", this module is asking "which setting produces the
-purest groups to classify", a different question with a different answer.
+Operating points are the lowest mean `mixed_frac` rows (best purity) in
+baselines/grouping/results/{alertbert,deepcase}.json, hardcoded below.
 
-Leakage guard: the pretrained AlertBERT checkpoint (mlm_1l_4h_16d_
-original_1_60k) and the DeepCASE ContextBuilder were both trained on
-shaw/wardbeck/wheeler/wilson (see baselines/grouping/_setup.py's
-DEEPCASE_TRAIN_SCENARIOS and alertbert_sweep.py's module docstring) --
-grouping those same 4 scenarios with either method for a *baseline result*
-would be self-training leakage, which is exactly why the grouping-quality
-sweep only ever evaluated on fox/russellmitchell. Baseline results for
-alertbert/deepcase are therefore only valid for fox/harrison/
-russellmitchell/santos.
+Leakage guard: the pretrained AlertBERT checkpoint and the DeepCASE
+ContextBuilder were trained on shaw, wardbeck, wheeler and wilson, so
+baseline results for these methods are only valid for fox, harrison,
+russellmitchell and santos.
 
-Known, non-retriable DeepCASE failure mode: its ContextBuilder is trained
-once on a closed vocabulary of event types seen in shaw/wardbeck/wheeler/
-wilson (input_size/output_size fixed at training time). A held-out
-scenario whose alerts contain an event type that never appeared in that
-training corpus makes DeepCASE's own `context_builder.forward()` raise
-ValueError("Expected N different input events, but received input event
-... not in expected range") -- seen for real on 'santos'. This is a
-structural vocabulary-coverage limitation, not a transient bug: it fails
-identically on every retry, since it depends on santos's own alert
-content, not randomness. Retraining the ContextBuilder on a broader/
-different corpus would be a separate, deliberate decision, not something
-this module should paper over silently.
+DeepCASE limitation: the ContextBuilder has a closed event vocabulary. A
+scenario with an unseen event type (santos) makes context_builder.forward()
+raise ValueError on every retry. Retraining on a broader corpus would be a
+separate decision.
 """
 
 from __future__ import annotations

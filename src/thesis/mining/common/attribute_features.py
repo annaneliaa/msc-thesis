@@ -178,40 +178,17 @@ CSCAS_SIGNATURE_DERIVED_FIELDS: frozenset[str] = frozenset(
 
 
 def default_leaky_attribute_fields(scenario: str) -> set[str]:
-    """Attribute-mining candidate fields to exclude by default for
-    `scenario`, because they're derived from a non-deployable offline
-    oracle rather than something computable for a fresh alert.
+    """Attribute-mining candidate fields excluded by default for `scenario`
+    because they come from a non-deployable offline oracle (CSCAS_ORACLE_FIELDS,
+    including SCAS, a near-oracle proxy for the label).
 
-    Found missing (2026-09-13): attribute_schema_cache.mine_or_reuse_attribute_schema
-    (and therefore every caller behind it -- window_schema_cache.py, used by
-    temporal_decay.py/monitor_drift.py/screening_sweep.py, plus
-    experiments/symbolic.py's "attribute" mining_strategy and cli.py's
-    mine-symbolic command) never passed exclude_fields to
-    run_alert_group_attribute_mining_job at all, so CSCAS_ORACLE_FIELDS
-    (including SCAS itself -- a near-oracle proxy for the label, ~99%
-    recall / 29% precision on its own) leaked straight into the mined
-    "symbolic" schema for every one of those experiments. The baseline
-    scripts (baselines/cscas_mining.py / cscas_mining_anomaly.py /
-    cscas_mining_anomaly_iforest.py) already excluded these correctly, but
-    only because each one separately builds and passes its own identical
-    field set directly to run_alert_group_attribute_mining_job, bypassing
-    this cache layer entirely -- this function is what those scripts'
-    LEAKY_ATTRIBUTE_FIELDS should delegate to instead of duplicating the
-    list a fourth time.
+    attribute_schema_cache.mine_or_reuse_attribute_schema calls this when its
+    `exclude_fields` argument is None; pass an explicit (possibly empty) set to
+    override. The baseline scripts' LEAKY_ATTRIBUTE_FIELDS should delegate here.
 
-    Every attribute-mining entry point that goes through
-    attribute_schema_cache.mine_or_reuse_attribute_schema now calls this
-    automatically when its own `exclude_fields` argument is left as None,
-    so a caller can't silently forget it again -- pass an explicit
-    (possibly empty) set there to override.
-
-    Returns an empty set for every scenario other than "cscas": these
-    fields don't exist for non-CSCAS AlertGroups
-    (compute_candidate_attribute_features fills them with a constant
-    sentinel there instead), so excluding them would be a no-op anyway --
-    but scoping this to "cscas" explicitly keeps the function honest about
-    what it actually knows, rather than silently assuming every future
-    scenario shares the same oracle fields."""
+    Returns an empty set for every scenario other than "cscas", where these
+    fields are filled with a constant sentinel.
+    """
     if scenario == "cscas":
         return set(CSCAS_ORACLE_FIELDS)
     return set()

@@ -174,15 +174,10 @@ def results_exist(name: str) -> bool:
 
 
 def anomaly_results_current(name: str, *, require_seeds: bool = False) -> bool:
-    """Like results_exist(), but also checks the on-disk anomaly result is
-    in the *current* format so a resumed overnight run re-does combos left
-    over from an older run.
-
-    Current format = has `workload_at_recall` (the tuned-operating-point
-    view) and, when `require_seeds` (the IsolationForest scripts), a
-    non-trivial `seeds` list. A stale-format file returns False so the
-    caller recomputes it -- no need to hand-delete old JSONs or force a
-    full re-run.
+    """Like results_exist(), but also checks that the stored anomaly result is in
+    the current format: it has `workload_at_recall` and, when `require_seeds`
+    (IsolationForest scripts), a non-trivial `seeds` list. Stale files return
+    False so the caller recomputes them.
     """
     path = RESULTS_DIR / f"{name}.json"
     if not path.exists():

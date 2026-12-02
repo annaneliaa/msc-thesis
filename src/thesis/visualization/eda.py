@@ -692,7 +692,7 @@ def plot_occurrence_burst_raster(
                       (applied after min_occurrences)
     size_by_count   : if True, scale marker area by log(bucket count) so
                       bursts read as bigger dots; if False, all dots are
-                      `marker_size` (old behaviour)
+                      `marker_size`
     marker_size     : base scatter marker size (points^2)
     alpha           : marker transparency (lower helps reveal density in bursts)
     sort_by         : "count" sorts each block by descending total hits;

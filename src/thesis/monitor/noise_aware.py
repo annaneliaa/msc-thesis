@@ -1,54 +1,44 @@
-"""
-Noise-aware monitor signals with a day-by-day baseline (observe-only; not
+"""Noise-aware monitor signals with a day-by-day baseline (observe-only; not
 wired into classify_action).
 
-The thesis signals compare a window against mining-time values with fixed
-cutoffs (PSI > 0.10, calibration drift > 0.05). Two problems: the
-mining-time values are in-sample (Signal 2 was already "drifting" on W_src's
-own held-out split), and a fixed cutoff says nothing about how much a signal
-normally moves. A bootstrap null was tried first and failed on CSCAS: with
-~125k groups per window, sampling noise is ~0, while real day-to-day rhythm
-is much larger, so every signal fired in every window.
+The fixed-cutoff signals (PSI > 0.10, calibration drift > 0.05) have two
+problems: the mining-time values are in-sample (Signal 2 already "drifts" on
+W_src's own held-out split), and a fixed cutoff says nothing about how much
+a signal normally moves. A bootstrap null fails on CSCAS: with ~125k groups
+per window sampling noise is ~0 while real day-to-day rhythm is much larger,
+so every signal fires in every window.
 
 So "normal" is measured from real time blocks of the training week:
-1. Each statistic has a reference period, cut into chronological blocks:
+1. Each statistic has a reference period cut into chronological blocks:
    * input statistics (s1_max_psi): all of W_src (train + held-out split;
-     predicate firing rates are not fitted, so in-sample rows are fine),
-     in 24h blocks;
+     predicate firing rates are not fitted), in 24h blocks;
    * output statistics (score, s2, novelty): only W_src's held-out split
-     (the model and the mined patterns have seen the train split), in 12h
-     blocks.
-   Blocks smaller than MIN_BLOCK_FRACTION of the median block are dropped
-   (a trailing partial block).
+     (the model and mined patterns have seen the train split), in 12h blocks.
+   Blocks smaller than MIN_BLOCK_FRACTION of the median block are dropped.
 2. Threshold = the largest leave-one-out value over the blocks: each block's
-   statistic against the other blocks pooled, i.e. "bigger than the biggest
-   normal block-to-block difference in the training week".
+   statistic against the other blocks pooled, i.e. bigger than the biggest
+   normal block-to-block difference in the training week.
 3. A window's statistic is computed against the whole reference period.
 
 Only training-week data and fixed choices (block lengths, max rule) set the
-thresholds, so nothing from the test period leaks in. Caveats: few blocks
-(5 input, 3 output on CSCAS), and blocks are shorter than a window, so they
-carry more noise than a window does -- the thresholds err on the
-conservative (fewer-alarms) side.
+thresholds, so nothing from the test period leaks in. Caveat: few blocks (5
+input, 3 output on CSCAS), shorter than a window, so thresholds err toward
+fewer alarms.
 
 Statistics (all label-free except s2):
 * s1_max_psi:      max over single predicates of the two-bucket PSI of the
-                   firing rate vs the reference rate (thesis Signal 1).
+                   firing rate vs the reference rate (Signal 1).
 * s2_max_drift:    max over compound rules with >= min_samples labelled
-                   matches of |precision - reference precision| (thesis
-                   Signal 2; needs labels).
+                   matches of |precision - reference precision| (Signal 2;
+                   needs labels).
 * score_psi:       10-bin PSI of the model's predicted attack probability.
 * flag_rate_shift: |share of groups at/above the model threshold - ref|.
 * margin_shift:    |share of groups with |p - threshold| < MARGIN - ref|.
 * novelty_shift:   share of groups whose predicate-firing pattern is unseen
                    at mining time, minus the reference share (one-sided).
-* decision_psi:    3-bucket PSI over the model's decision regions, set by
-                   its own threshold t: confident benign (p < t - MARGIN),
-                   uncertain (|p - t| < MARGIN), confident attack
-                   (p >= t + MARGIN). Combines the two output signals that
-                   tracked F1 in the 2026-11-24 run (score_psi for RF,
-                   margin_shift for XGBoost) without new tuning: the buckets
-                   come from the model's threshold and the same MARGIN.
+* decision_psi:    3-bucket PSI over the model's decision regions given its
+                   threshold t: confident benign (p < t - MARGIN), uncertain
+                   (|p - t| < MARGIN), confident attack (p >= t + MARGIN).
                    DeepCASE counterpart: auto-benign / sent to analyst /
                    auto-attack shares.
 """

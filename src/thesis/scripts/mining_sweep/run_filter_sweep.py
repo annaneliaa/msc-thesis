@@ -406,7 +406,9 @@ def _params_body(args: argparse.Namespace) -> None:
         if not args.no_run:
             for param in args.params:
                 values = SWEEP_GRID[param]
-                print(f"\n{'='*60}\n Sweep: {param}  ({len(values)} values)\n{'='*60}")
+                print(
+                    f"\n{'=' * 60}\n Sweep: {param}  ({len(values)} values)\n{'=' * 60}"
+                )
                 for value in values:
                     if not args.force and _is_params_cached(cached, param, value):
                         print(f"  [{param}={value:.4g}] cached — skipping.")
@@ -968,9 +970,9 @@ def _presets_body(args: argparse.Namespace) -> None:
         method_cache_dir.mkdir(parents=True, exist_ok=True)
 
         print(
-            f"\n{'='*60}\n Filter preset experiment: {scenario}  grouping={args.grouping}"
+            f"\n{'=' * 60}\n Filter preset experiment: {scenario}  grouping={args.grouping}"
         )
-        print(f" Conditions: {conditions}\n{'='*60}\n")
+        print(f" Conditions: {conditions}\n{'=' * 60}\n")
 
         print("--- [baseline] ---")
         baseline = run_baseline_experiment(
@@ -990,7 +992,7 @@ def _presets_body(args: argparse.Namespace) -> None:
         sym_paths: dict[str, Path] = {}
 
         for i, cond in enumerate(conditions):
-            print(f"\n--- [{i+1}/{len(conditions)}] condition: {cond} ---")
+            print(f"\n--- [{i + 1}/{len(conditions)}] condition: {cond} ---")
             result = run_symbolic_experiment(
                 SymbolicExperimentConfig(
                     scenario=scenario,

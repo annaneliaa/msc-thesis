@@ -10,16 +10,14 @@ Step 1 (code reading, recorded here so the paper text can cite it):
     (n_class_in_leaf / n_class_total). recall_attack > recall_benign is
     exactly "attack rate in the leaf > the window's base rate pi" (growth
     rate > 1): a class-balanced majority, not a plain one. A 3-in-100 leaf
-    at pi = 1.5% is therefore "attack-leaning". The thesis text ("whichever
-    class is more common decides") doesn't match.
+    at pi = 1.5% is therefore "attack-leaning".
   * Contrast-set items need growth rate >= 3 and diverse-round leaves
     (round >= 2) need round_min_growth_rate >= 3, so the only route for a
     weak rule is a round-1 tree leaf, which has no floor.
   * The stored confidence_* are recall everywhere (mined_attribute_features,
     SymbolicFeature, DynamicSchema support_*). The drift monitor's mined rule
-    confidence used to be max(recall_attack, recall_benign) while signal 2
-    observes precision -- fixed in features/dynamic_schema_builder.py
-    (mined confidence = leaf precision in its predicted class).
+    confidence is the leaf precision in its predicted class
+    (features/dynamic_schema_builder.py), since signal 2 observes precision.
 
 The gate (shared output format, applied after mining, same for every method):
   attack-leaning rule: attack rate in the rule >= g * pi
