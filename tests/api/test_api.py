@@ -38,34 +38,3 @@ def test_unknown_route_returns_404(client):
 # ---------------------------------------------------------------------------
 # /predict  (uncomment when the endpoint is wired up)
 # ---------------------------------------------------------------------------
-
-# def test_predict_returns_200(client):
-#     r = client.post("/predict", json={"text": "possible attack detected"})
-#     assert r.status_code == 200
-#
-#
-# def test_predict_response_schema(client):
-#     r = client.post("/predict", json={"text": "possible attack detected"})
-#     data = r.json()
-#     assert set(data.keys()) >= {"label", "score", "model_name", "model_version"}
-#
-#
-# def test_predict_label_is_binary(client):
-#     r = client.post("/predict", json={"text": "possible attack detected"})
-#     assert r.json()["label"] in (0, 1)
-#
-#
-# def test_predict_score_in_range(client):
-#     r = client.post("/predict", json={"text": "possible attack detected"})
-#     score = r.json()["score"]
-#     assert 0.0 <= score <= 1.0
-#
-#
-# def test_predict_missing_text_returns_422(client):
-#     r = client.post("/predict", json={})
-#     assert r.status_code == 422
-#
-#
-# def test_predict_wrong_type_returns_422(client):
-#     r = client.post("/predict", json={"text": 42})
-#     assert r.status_code == 422

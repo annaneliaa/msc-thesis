@@ -243,7 +243,6 @@ def test_build_dynamic_schema_excludes_pairwise_survivors_from_single_predicates
         mining_window_end=_WINDOW_END,
     )
 
-    # single_predicate_fields = {p.field for p in schema.single_predicates}
     # The pairwise survivor's constituent fields must not appear as
     # standalone single_predicates from the pairwise row itself.
     assert not any(

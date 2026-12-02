@@ -85,11 +85,7 @@ def run(
     Run full experiment pipeline (MLflow + artifacts).
     """
     try:
-        # settings = load_settings(config_name)
-        # result = run_experiment(settings.model_dump())
         typer.echo("Dummy run completed successfully.")
-        # typer.echo(f"Run ID: {result['run_id']}")
-        # typer.echo(f"Artifacts: {result['artifact_dir']}")
 
     except Exception as e:
         typer.echo(f"Run failed: {e}")

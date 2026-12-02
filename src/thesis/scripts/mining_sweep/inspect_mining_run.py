@@ -364,7 +364,6 @@ def plot_feature_counts(raw: dict, threshold: float, out: Path) -> None:
     fig, ax = plt.subplots(figsize=(10, max(3, n * 0.7 + 1.5)))
 
     y = np.arange(n)
-    # bar_h = 0.55
 
     # Draw stacked segments: benign | neutral | attack
     lefts = np.zeros(n)
@@ -374,9 +373,7 @@ def plot_feature_counts(raw: dict, threshold: float, out: Path) -> None:
         ("pct_attack", C_ATTACK, f"Attack-leaning (Δ ≤ −{threshold})"),
     ]:
         vals = counts[pct_col].to_numpy()
-        # bars = ax.barh(
         #     y, vals, left=lefts, height=bar_h, color=color, alpha=0.85, label=label
-        # )
         # Label segments that are wide enough to annotate
         for i, (val, left) in enumerate(zip(vals, lefts)):
             if val >= 5:

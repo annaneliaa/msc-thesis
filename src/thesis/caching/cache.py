@@ -40,7 +40,6 @@ class TokenCache:
                 sorted(itemset) for itemset in payload["sorted_items"]
             ]
 
-        # group_features_summary: dict[str, set[str]]
         if (
             "group_features_summary" in payload
             and payload["group_features_summary"] is not None

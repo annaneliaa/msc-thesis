@@ -348,13 +348,6 @@ def test_insufficient_labeled_rows_skips_the_update_but_logs_event(monkeypatch):
                 f"g{i}", "attack", _BASE_TS + i * _STEP, category="EXPLOIT"
             )
         )
-    # n_total = len(rows)
-    # cfg = ShortlistedConfig(
-    #     feature_set="symbolic",
-    #     mining_setting="test_setting",
-    #     granularity=1.0,
-    #     model="logreg",
-    # )
     # Single window only (gran=1.0) -> n_windows=1, so there's no horizon
     # after h=0 to trigger on; force a trigger directly at h=0 instead via
     # the fake, on a single-class-only alert set overall so

@@ -271,7 +271,6 @@ def plot_symbolic_performance_delta(
     colors = ["green" if v > 0 else "red" for v in delta_sorted]
 
     # plot absolute magnitude (log-safe)
-    # plt.yscale("log")
     # TODO: change yticks back to positive
     plt.bar(delta_sorted.index, delta_sorted.abs(), color=colors)
 
@@ -295,17 +294,6 @@ def plot_symbolic_coefficients(
     coef_sym = coef[symbolic_features].sort_values()
 
     print("coef_sym: ", coef_sym)
-
-    # plt.figure(figsize=(6, 2))
-    # coef_sym.plot(kind="barh")
-    # plt.axvline(0, color="black", linewidth=1)
-    # plt.xlabel("Logistic regression coefficient")
-    # plt.title(f"Symbolic coefficient: {prefix}")
-    # plt.tight_layout()
-
-    # fname = f"sym_coeff_{prefix}.png" if prefix else "sym_coefficients.png"
-    # plt.savefig(os.path.join(out_dir, fname))
-    # plt.show()
 
 
 def plot_symbolic_score_shift(
@@ -435,7 +423,6 @@ def plot_fp_to_tn(
     pred_sym = (ps >= threshold).astype(int)
 
     # error flips
-    # fn_to_tp = int(((yb == 1) & (pred_base == 0) & (pred_sym == 1)).sum())
     fp_to_tn = int(((yb == 0) & (pred_base == 1) & (pred_sym == 0)).sum())
 
     # net changes
@@ -451,9 +438,7 @@ def plot_fp_to_tn(
     stats = {
         "feature": feature,
         "n_subset": int(mask.sum()),
-        # "fn_to_tp": fn_to_tp,
         "fp_to_tn": fp_to_tn,
-        # "delta_fn": delta_fn,
         "delta_fp": delta_fp,
         "net_alert_change": net_alert_change,
     }

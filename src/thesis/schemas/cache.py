@@ -21,8 +21,6 @@ class GroupCacheEntry:
     sorted_items: list[set[str]] = field(default_factory=list)
 
     alert_ips: set[str] = field(default_factory=set)
-    # group_features_summary: dict[str, set[str]] = field(default_factory=dict)
-    # embedding_centroid: Optional[list[float]] = None
 
     alert_labels: Optional[set[str]] = None
     group_label: Optional[str] = None

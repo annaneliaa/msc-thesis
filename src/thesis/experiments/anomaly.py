@@ -246,7 +246,6 @@ def run_anomaly_experiment(config: AnomalyExperimentConfig) -> ExperimentResult:
     alert_groups.sort(key=lambda t: t.start_ts or "")
 
     n_total = len(alert_groups)
-    # n_test_start = int((1 - config.test_frac) * n_total)
     n_mine = int(config.mine_frac * n_total) if config.mine_frac < 1.0 else n_total
 
     # 5. Mine symbolic schema if needed

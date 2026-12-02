@@ -137,7 +137,6 @@ def build_feature_tokens(alert: ParsedAlert) -> set[str]:
     if alert.signature:
         tokens |= tokenize_name_to_signature_substrings(alert.signature)
     # if alert.ip:
-    #     tokens.add(f"ip:{alert.ip}")
 
     return tokens
 
