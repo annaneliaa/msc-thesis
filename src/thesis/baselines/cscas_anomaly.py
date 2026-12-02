@@ -1,36 +1,23 @@
-"""
-Anomaly-detection counterpart to baselines/cscas_base.py: same raw CSV load,
-paper-parity asserts, fixed timestamp split, 5-column reduced FEATURE_COLS,
-and shared eval subsample -- but trains a one-class model (OneClassSVM, via
-training/model_factory.get_model_factory("ocsvm")) on benign-only rows
-instead of a RandomForestClassifier on a class-balanced pool.
+"""Anomaly-detection counterpart to cscas_base.py. It uses the same CSV load,
+paper-parity asserts, timestamp split, 5-column base schema and shared eval
+subsample, but fits a OneClassSVM (model_factory "ocsvm") on benign rows
+instead of a RandomForest on a balanced pool.
 
-This deliberately does not route through experiments/anomaly.py's
-AlertGroup/FeatureSchemaRegistry pipeline (a different feature
-representation entirely, and CSCAS isn't wired into it) -- it matches this
-project's own cscas_*.py baseline convention instead, the same way
-cscas_base.py/cscas_bert.py/cscas_zeroshot.py all do.
+It does not go through the AlertGroup pipeline in experiments/anomaly.py.
+Like the other cscas_*.py baselines it works on the raw CSV.
 
-No pool-condition loop, no seeds: anomaly detection doesn't need class
-balance (it's fit on benign rows only, natural count), and OneClassSVM
-(kernel='rbf', nu=0.05) is a deterministic convex fit with no random_state
--- there is genuinely nothing to average over, so its per-seed sd is
-exactly 0. The IsolationForest siblings (cscas_anomaly_iforest.py /
-cscas_mining_anomaly_iforest.py) DO run the 5-seed protocol the trainable
-baselines use, since tree bootstrapping is stochastic.
+There is no pool loop and no seeds. The fit is benign-only and
+OneClassSVM(kernel="rbf", nu=0.05) is deterministic, so the per-seed sd is
+exactly 0. The IsolationForest siblings run the 5-seed protocol instead.
 
-Scoring convention (matches experiments/anomaly.py::_compute_anomaly_metrics):
-  scores = -model.decision_function(X_test)   # higher = more anomalous
-  y_pred = (model.predict(X_test) == -1)      # 1 = anomaly = attack
-AUC is this method's headline metric (score-based, threshold-free); F1/P/R
-use the model's own -1/+1 decision boundary.
+Scoring matches experiments/anomaly.py.
+  scores = -model.decision_function(X_test)  (higher means more anomalous)
+  y_pred = (model.predict(X_test) == -1)     (1 means attack)
+AUC is the headline metric. F1, precision and recall use the model's own
+decision boundary.
 
-Run:
-    cd src/thesis/baselines
-    python cscas_anomaly.py
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
+Run from src/thesis/baselines with python cscas_anomaly.py. The data
+path is relative to the working directory.
 """
 
 import pandas as pd
@@ -76,11 +63,9 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# 4) Feature schema -- CSCAS_SCHEMA env var picks "base" (5 cols), or for
-# the full schema either "full_noscas" (40 cols, SignatureID + SCAS dropped)
-# or "full_scas" (41 cols, SCAS kept). Feeding a one-class detector CSCAS's
-# own precomputed outlier flag (SCAS) is circular, so "full_scas" is a
-# deliberately-circular diagnostic run. See _cscas_schema.py.
+# 4) Feature schema. CSCAS_SCHEMA picks "base" (5 cols), "full_noscas" (40
+# cols) or "full_scas" (41 cols). Feeding SCAS to a one-class detector is
+# circular, so full_scas is only a diagnostic. See _cscas_schema.py.
 SCHEMA = active_schema(SCHEMAS_ANOMALY)
 FEATURE_COLS = cscas_feature_cols(df, schema=SCHEMA)
 print(f"Schema: {SCHEMA} -- {len(FEATURE_COLS)} feature columns")
@@ -92,16 +77,14 @@ if grid_outputs_done(["cscas_anomaly_ocsvm"], SCHEMA):
     )
     raise SystemExit(0)
 
-# 4b) OneClassSVM is scale-sensitive (StandardScaler in the pipeline), so
-# the -1 "not applicable" sentinel is median-imputed inside the Pipeline
-# (sentinel_imputer, fit on the benign train rows only) -- same treatment as
-# cscas_logreg.py. See _cscas_schema.py.
+# 4b) OneClassSVM is scale sensitive, so the -1 sentinel is median-imputed
+# inside the Pipeline (fit on benign train rows only), as in cscas_logreg.py.
 
-# 5) Benign-only training data -- no pool conditions, no undersampling.
+# 5) Benign-only training data, with no pool conditions.
 train_benign = train[train["Label"] == 0]
 print(f"Training on {len(train_benign)} benign-only rows (natural count)")
 
-# 6) Eval sets -- both cells of the test-set axis.
+# 6) Eval sets for both test-set cells.
 eval_df = get_cscas_eval_subsample(test)
 EVAL_FRAMES = {"subsample": eval_df, "fulltest": test}
 X_train = train_benign[FEATURE_COLS].values
@@ -110,11 +93,10 @@ print(
     f"  +  full test ({len(test)} rows, {int(test['Label'].sum())} pos)"
 )
 
-# 7) Fit once. Same estimator as model_factory's "ocsvm" (StandardScaler +
-# OneClassSVM(kernel='rbf', nu=0.05)), plus a sentinel_imputer() first step
-# -- built inline so this script doesn't pull in the classifier factory's
-# heavier deps. Deterministic convex fit, no random_state: a genuine single
-# run.
+# 7) Fit once. This is the model_factory "ocsvm" estimator (StandardScaler and
+# OneClassSVM(kernel="rbf", nu=0.05)) with a sentinel_imputer first, built
+# inline to avoid the classifier factory's heavier dependencies. The fit is
+# deterministic, so it is a single run.
 model = Pipeline(
     [
         ("impute", sentinel_imputer()),

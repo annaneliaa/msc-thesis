@@ -1,45 +1,19 @@
-"""
-Second anomaly-detector model family alongside baselines/cscas_anomaly.py
-(OneClassSVM) -- IsolationForest (via
-training/model_factory.get_model_factory("iforest")) fit on benign-only
-rows of the same reduced base schema, same split, same shared eval
-subsample. Isolates model choice within the anomaly-detector family the
-same way cscas_logreg.py/cscas_xgboost.py isolate model choice within the
-classifier family, rather than treating "the anomaly baseline" as a single
-fixed model.
+"""Second anomaly-detector family next to cscas_anomaly.py. An IsolationForest
+(model_factory "iforest") is fit on benign rows of the same base schema,
+split and shared eval subsample. This isolates the detector choice the same
+way cscas_logreg.py and cscas_xgboost.py do for classifiers.
 
-Tree-based like RandomForestClassifier/XGBClassifier -- scale-invariant, so
-unlike OneClassSVM's model_factory entry, "iforest" isn't wrapped in a
-StandardScaler Pipeline (see model_factory.py's own comment on this).
+The model is tree based and scale invariant, so it is not wrapped in a
+StandardScaler pipeline. There are no pool conditions because the fit is
+benign-only. Tree bootstrapping is stochastic, so the 5-seed protocol is
+used and the seed mean and per-seed breakdown are reported.
 
-No pool conditions (fit is benign-only, natural count -- nothing to
-undersample). But unlike OneClassSVM (a deterministic convex fit, no
-random_state), IsolationForest's tree bootstrap sampling is genuinely
-stochastic, so this runs the same 5-seed protocol the trainable baselines
-use -- IsolationForest(random_state=seed) for seed in range(5), fit on the
-identical benign rows every seed -- and reports the seed mean plus the
-per-seed breakdown so the comparison notebook can show mean +/- sd. The
-OneClassSVM sibling (cscas_anomaly.py) stays a single run: its sd is
-exactly 0.
+Scoring is the same as cscas_anomaly.py.
+  scores = -model.decision_function(X_test)  (higher means more anomalous)
+  y_pred = (model.predict(X_test) == -1)     (1 means attack)
 
-Scoring convention identical to cscas_anomaly.py -- verified empirically
-that IsolationForest exposes the same fit/decision_function/predict(-1/+1)
-interface OneClassSVM does, so no scoring-logic changes were needed:
-  scores = -model.decision_function(X_test)   # higher = more anomalous
-  y_pred = (model.predict(X_test) == -1)      # 1 = anomaly = attack
-
-Scoring convention identical to cscas_anomaly.py -- verified empirically
-that IsolationForest exposes the same fit/decision_function/predict(-1/+1)
-interface OneClassSVM does, so no scoring-logic changes were needed:
-  scores = -model.decision_function(X_test)   # higher = more anomalous
-  y_pred = (model.predict(X_test) == -1)      # 1 = anomaly = attack
-
-Run:
-    cd src/thesis/baselines
-    python cscas_anomaly_iforest.py
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
+Run from src/thesis/baselines with python cscas_anomaly_iforest.py. The
+data path is relative to the working directory.
 """
 
 import pandas as pd
@@ -85,11 +59,10 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# 4) Feature schema -- CSCAS_SCHEMA env var picks "base" (5 cols),
-# "full_noscas" (40 cols) or "full_scas" (41 cols, SCAS kept -- a
-# deliberately-circular diagnostic for a one-class detector). IsolationForest
-# is tree-based / scale-invariant, so no sentinel imputation. See
-# _cscas_schema.py.
+# 4) Feature schema. CSCAS_SCHEMA picks "base" (5 cols), "full_noscas" (40
+# cols) or "full_scas" (41 cols). Keeping SCAS is circular for a one-class
+# detector, so full_scas is only a diagnostic. IsolationForest is scale
+# invariant, so there is no sentinel imputation. See _cscas_schema.py.
 SCHEMA = active_schema(SCHEMAS_ANOMALY)
 FEATURE_COLS = cscas_feature_cols(df, schema=SCHEMA)
 print(f"Schema: {SCHEMA} -- {len(FEATURE_COLS)} feature columns")
@@ -101,11 +74,11 @@ if grid_outputs_done(["cscas_anomaly_iforest"], SCHEMA):
     )
     raise SystemExit(0)
 
-# 5) Benign-only training data -- no pool conditions, no undersampling.
+# 5) Benign-only training data, with no pool conditions.
 train_benign = train[train["Label"] == 0]
 print(f"Training on {len(train_benign)} benign-only rows (natural count)")
 
-# 6) Eval sets -- both cells of the test-set axis.
+# 6) Eval sets for both test-set cells.
 eval_df = get_cscas_eval_subsample(test)
 EVAL_FRAMES = {"subsample": eval_df, "fulltest": test}
 X_train = train_benign[FEATURE_COLS].values
@@ -114,10 +87,9 @@ print(
     f"  +  full test ({len(test)} rows, {int(test['Label'].sum())} pos)"
 )
 
-# 7) Fit + score -- 5 seeds, IsolationForest(random_state=seed), identical
-# benign training rows every seed (nothing to resample -- benign-only fit).
-# Every seed's fitted model is scored on both eval sets; the tuned-
-# operating-point view is collected per seed and seed-averaged before saving.
+# 7) Fit and score over 5 seeds on identical benign rows. Each fitted model is
+# scored on both eval sets and the tuned operating point is averaged over
+# seeds before saving.
 for ek, frame in EVAL_FRAMES.items():
     X_ev = frame[FEATURE_COLS].values
     y_ev = frame["Label"].values

@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 #
-# Fresh thesis Table 5.9 on AIT-ADS (thesis.system_eval.ait_ads_table59):
+# Fresh baseline table on AIT-ADS (thesis.system_eval.ait_ads_table59):
 # mixed groups kept in the test set, alert-level + group-level scores with
 # flag-everything next to them, no hour_of_day. All 5 groupings x every
 # scenario x {rf, logreg, xgboost} x {random, class_weighted} x {none, mined}
 # x 5 seeds, into ONE run folder:
-#   1. fixed_window, time_delta, cscas_grouping, deepcase in the container's python;
-#   2. alertbert through the thesis-alertbert conda env (graph-tool), if present;
+#   1. fixed_window, time_delta, cscas_grouping, deepcase in the container's python.
+#   2. alertbert through the alertbert conda env (graph-tool), if present.
 #   3. the summary tables.
 #
-# Output: artifacts/experiments/ait_ads_table59/<ts>/ ; logs: artifacts/logs/ait_ads_table59/
+# Output: artifacts/experiments/ait_ads_table59/<ts>/ . Logs: artifacts/logs/ait_ads_table59/
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_ait_ads_table59.sh
-#   KEEP_HOUR=1 src/thesis/shell-scripts/paper/run_ait_ads_table59.sh   # thesis features
-# Smoke test:
+#   KEEP_HOUR=1 src/thesis/shell-scripts/paper/run_ait_ads_table59.sh   # baseline features
+# Smoke test
 #   SMOKE=1 src/thesis/shell-scripts/paper/run_ait_ads_table59.sh
 
 set -uo pipefail

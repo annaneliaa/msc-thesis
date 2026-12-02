@@ -3,15 +3,15 @@ In-Window Baseline (Screening Sweep).
 
 Purpose: determine which (mining_setting x granularity) configurations
 produce attribute-mined features that are discriminative between
-benign/attack at all, in the simplest possible setting -- train and test are
+benign/attack at all, in the simplest possible setting, train and test are
 always drawn from the *same* chronological window, so this experiment never
 tests cross-window generalization. It is a cheap filter pass meant to cut a
 full mining grid down to a shortlist before more expensive downstream
 experiments, not a final result.
 
 For each granularity g, the full (chronologically sorted) alert_group
-timeline is carved into windows W1..Wn(g) (n(g) depends on g -- finer
-granularity means more, smaller windows; see pipeline.compute_window_bounds).
+timeline is carved into windows W1..Wn(g) (n(g) depends on g, finer
+granularity means more, smaller windows, see pipeline.compute_window_bounds).
 Each window has its own internal 70/30 train/test split
 (pipeline.compute_window_train_end). For every (mining_setting, granularity,
 window):
@@ -29,16 +29,16 @@ the symbolic passes for direct comparison.
 
 Screening models deliberately skip permutation/SHAP importance computation
 (train_eval_holdout(..., compute_importances=False)) and are not persisted
-as model artifacts -- this experiment is called many times over
+as model artifacts, this experiment is called many times over
 (mining_setting x granularity x window x model), and importances/artifacts
 are not part of what this stage measures (see "Outputs to record" below).
 
 Outputs (per config, per window, per model): mining_setting, granularity,
-window_id, model, auc, f1 (both recorded -- the metric is fixed by this
+window_id, model, auc, f1 (both recorded, the metric is fixed by this
 column set before the sweep runs, not chosen after the fact), tp/fp/tn/fn,
 plus window context (n_alert_groups, n_attack, n_train, n_test,
-win_start_frac, win_end_frac) so per-window variance -- not just the
-aggregate -- is visible.
+win_start_frac, win_end_frac) so per-window variance, not just the
+aggregate, is visible.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ def _select_window_indices(n_windows: int, windows_per_gran: int | None) -> list
     """All windows by default. If windows_per_gran is set and smaller than
     n_windows, fall back to that many evenly-spaced window indices spanning
     [0, n_windows - 1] (documented sampling rule for when the full sweep is
-    computationally infeasible -- see module docstring)."""
+    computationally infeasible, see module docstring)."""
     if windows_per_gran is None or windows_per_gran >= n_windows:
         return list(range(n_windows))
     positions = np.linspace(0, n_windows - 1, windows_per_gran)
@@ -163,7 +163,7 @@ def _run_one_window(
     config: ScreeningSweepConfig,
 ) -> list[dict]:
     """Baseline pass + every mining setting's symbolic pass for one
-    (granularity, window) -- the unit of work run_screening_sweep_experiment
+    (granularity, window), the unit of work run_screening_sweep_experiment
     parallelizes across, since different windows never share state (each
     mines/encodes/fits/evaluates entirely on its own window's rows)."""
     win_start, win_end, _ = compute_window_bounds(n_total, gran, win_idx)
@@ -194,7 +194,7 @@ def _run_one_window(
 
     rows: list[dict] = []
 
-    # ---- Baseline pass (no symbolic features) ----
+    # Baseline pass (no symbolic features)
     try:
         baseline_encoded = encode_alert_groups_for_schema(window_rows, base_schema)
         X_train, X_test, y_train, y_test = _mask_and_split(
@@ -214,7 +214,7 @@ def _run_one_window(
         print(f"    [warn] baseline pass failed: {exc}")
         traceback.print_exc()
 
-    # ---- Symbolic pass, per mining setting ----
+    # Symbolic pass, per mining setting
     for spec in mining_settings:
         try:
             schema_result = get_or_mine_window_attribute_schema(
@@ -309,7 +309,7 @@ def run_screening_sweep_experiment(config: ScreeningSweepConfig) -> Path:
 
     print("[4/4] Running sweep...")
 
-    # (granularity, window) pairs are independent -- flatten the two nested
+    # (granularity, window) pairs are independent, flatten the two nested
     # loops into one task list and run it on a thread pool (see
     # ScreeningSweepConfig.n_jobs). Threads, not processes, for the same
     # reason as temporal_decay.py: the dominant per-window costs (mining's

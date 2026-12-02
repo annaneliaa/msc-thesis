@@ -60,13 +60,11 @@ class ContrastSetFilterConfig(BaseModel):
 
     min_attack_coverage: float = 0.05
     min_benign_coverage: float = 0.05
-    # min_growth_rate is the benign-facing threshold (its reciprocal gates
-    # benign-leaning candidates) -- kept as the plain field name, mirroring
-    # DecisionTreeRuleConfig.max_depth staying the benign-facing tree depth,
-    # so a caller that only cares about benign-leaning candidates (e.g. a
-    # future benign-only anomaly-detector mining pass) never needs to touch
-    # min_growth_rate_attack at all. None (default) means "same threshold as
-    # min_growth_rate for both directions" -- today's behavior, unchanged.
+    # min_growth_rate is the benign-facing threshold and its reciprocal gates
+    # benign-leaning candidates. It keeps the plain name, as max_depth does for the
+    # benign-facing tree depth, so callers that only want benign-leaning candidates
+    # never touch min_growth_rate_attack. None (default) uses the same threshold
+    # for both directions.
     min_growth_rate: float = 3.0
     min_growth_rate_attack: float | None = None
     max_p_value: float | None = None
@@ -76,73 +74,49 @@ class DecisionTreeRuleConfig(BaseModel):
     """Step 2 (decision-tree rule extraction) hyperparameters."""
 
     max_depth: int = 4
-    # None (default): single-tree mode -- one tree fit at max_depth, every
-    # leaf kept regardless of class, exactly as this pipeline has always
-    # worked. Set to fit a *second* tree at this depth for attack-leaning
-    # leaves specifically, while max_depth's own tree is kept for its
-    # benign-leaning leaves -- see decision_tree_rule_mining.fit_and_extract_
-    # rules for why (attribute_mining_sweep_eda.ipynb section 5.3: a single
-    # shared max_depth can't simultaneously maximize attack-leaf precision
-    # and benign-leaf recall, since they move in opposite directions as
-    # depth increases). max_depth is the benign-facing knob by default
-    # rather than max_depth_attack being the "normal" one, so a caller that
-    # only ever cares about benign leaves (e.g. a future benign-only
-    # anomaly-detector mining pass) never needs to touch this field at all.
+    # None (default) is single-tree mode, with one tree at max_depth and every
+    # leaf kept regardless of class. Set it to fit a second tree at this depth for
+    # attack-leaning leaves, while max_depth's tree is kept for benign-leaning
+    # leaves. A single shared depth cannot maximize attack-leaf precision and
+    # benign-leaf recall together, since they move in opposite directions as depth
+    # increases (see decision_tree_rule_mining.fit_and_extract_rules). max_depth
+    # stays the benign-facing knob so benign-only callers never touch this field.
     max_depth_attack: int | None = None
     min_samples_leaf: int = 20
     class_weight: str | None = "balanced"
     random_state: int = 0
-    # Guards against class_weight="balanced" floating-point noise: a node that
-    # is truly 100% pure can still show impurity ~1e-13 (rounding error from
-    # weighted Gini over many samples) instead of exactly 0, which sits above
-    # sklearn's internal near-zero cutoff (~2.22e-16) and so isn't auto-stopped
-    # -- the tree then "splits" a zero-information node just to shave that
-    # noise down to 0, producing a rule with no real discriminative content.
-    # 1e-9 is far above that noise floor but far below any real split's
-    # impurity decrease (see decision_tree_rule_mining.fit_rule_tree).
+    # Guards against class_weight="balanced" floating-point noise. A truly pure
+    # node can show impurity around 1e-13 instead of 0, above sklearn's internal
+    # cutoff, so the tree would split a zero-information node and produce a rule
+    # with no discriminative content. 1e-9 is far above that noise and far below
+    # any real split's impurity decrease (see decision_tree_rule_mining.fit_rule_tree).
     min_impurity_decrease: float = 1e-9
-    # Two-tree mode only (see decision_tree_rule_mining._fit_class_rounds).
-    # 1 (default): unchanged behavior -- one tree per class, exactly as
-    # before this field existed. >1: after the first tree is fit, its used
-    # feature column(s) are excluded and a second tree is fit on the same
-    # population to surface a genuinely different characterization of the
-    # same class, instead of one dominant feature (e.g. a near-pure root
-    # split) shadowing every other candidate at every depth. A later
-    # round's leaves are kept only if they're not mostly re-covering rows
-    # an earlier round's leaves already cover -- see
-    # redundancy_overlap_threshold.
+    # Two-tree mode only (see decision_tree_rule_mining._fit_class_rounds). 1
+    # (default) fits one tree per class. Above 1, each later round excludes the
+    # feature columns used by the earlier tree and refits on the same population, so
+    # one dominant feature cannot shadow every other candidate. A later round's
+    # leaves are kept only if they do not mostly re-cover rows of earlier leaves,
+    # see redundancy_overlap_threshold.
     max_diverse_rounds: int = 1
-    # A candidate leaf from round >= 2 is dropped as redundant if this
-    # fraction (or more) of its member rows are already covered by a kept
-    # leaf from an earlier round of the same class -- guards against a
-    # highly correlated proxy feature (e.g. one that fires on nearly the
-    # same rows as the first round's winner) producing a leaf that looks
-    # new but adds no real coverage.
+    # A leaf from round 2 or later is dropped as redundant if at least this
+    # fraction of its rows is already covered by a kept leaf from an earlier round
+    # of the same class. This guards against a correlated proxy feature producing
+    # a leaf that looks new but adds no coverage.
     redundancy_overlap_threshold: float = 0.8
-    # Two-tree mode only, applied to round >= 2 candidates ONLY -- round 1
-    # is always kept regardless, matching the original single-tree-per-
-    # class behavior exactly (see max_diverse_rounds above). Mirrors Step
-    # 1's own significance bar (ContrastSetFilterConfig.min_attack_coverage
-    # / min_growth_rate, same formula: confidence_attack / confidence_benign,
-    # or its reciprocal for benign-leaning candidates) so a later round
-    # isn't kept just because it happens not to re-cover earlier rounds'
-    # rows -- it also has to look like a real, non-trivial pattern rather
-    # than a leaf that's barely more attack/benign-leaning than the base
-    # rate (e.g. growth_rate ~1.2, not meaningfully different from chance).
+    # Two-tree mode only, applied to round 2 and later candidates. Round 1 is
+    # always kept. It mirrors Step 1's significance bar
+    # (ContrastSetFilterConfig.min_attack_coverage and min_growth_rate, using
+    # confidence_attack / confidence_benign or its reciprocal), so a later round is
+    # not kept merely because it avoids earlier rounds' rows. It must also be
+    # clearly more attack or benign leaning than the base rate.
     round_min_coverage: float = 0.05
     round_min_growth_rate: float = 3.0
-    # Only meaningful when max_depth_attack is None (single-tree mode) AND
-    # max_diverse_rounds > 1. Single-tree mode normally keeps every leaf
-    # regardless of class (e.g. cscas_mining.py's single_tree point,
-    # monitor_drift.py, dynamic_schema_service.py) -- diverse rounds need a
-    # leaf polarity to round on, which that all-leaves behavior doesn't
-    # have, so it's not inferred automatically. Set to "benign" or "attack"
-    # to opt a single-tree config into rounding on just that class (e.g.
-    # the anomaly-mining scripts, which only ever keep benign leaves --
-    # discard_attack_patterns drops the rest regardless -- so there's no
-    # point also fitting a whole second attack-facing tree the way
-    # two-tree mode does). None (default): unaffected, exactly today's
-    # single-tree behavior even if max_diverse_rounds > 1.
+    # Only meaningful when max_depth_attack is None (single-tree mode) and
+    # max_diverse_rounds > 1. Single-tree mode keeps every leaf regardless of
+    # class, so diverse rounds have no class to round on and it is not inferred.
+    # Set "benign" or "attack" to round on that class only. The anomaly mining
+    # scripts use "benign" because discard_attack_patterns drops the rest anyway.
+    # None (default) keeps plain single-tree behavior.
     diverse_rounds_class: str | None = None
 
 
@@ -154,8 +128,7 @@ class AttributeMiningConfig(BaseModel):
 
 
 class MiningSettingSpec(BaseModel):
-    """One named point in a (mining_setting x granularity) sweep grid --
-    see experiments/screening_sweep.py."""
+    """One named point in a (mining_setting x granularity) sweep, see experiments/screening_sweep.py."""
 
     name: str
     contrast: ContrastSetFilterConfig = ContrastSetFilterConfig()
@@ -192,12 +165,9 @@ class MiningMetadata(BaseModel):
 
 @dataclass(slots=True)
 class MiningAlertGroup:
-    """
-    Canonical input record for the mining module.
-
-    This is the alert_group-level representation consumed by itemset mining.
-    It is independent from preprocessing/cache schemas.
-    Mining requires a label for the alert_group (e.g. "benign" or "attack") and a set of items.
+    """Canonical input record for the mining module, an alert group with a label
+    (for example "benign" or "attack") and a set of items. It is independent of
+    the preprocessing and cache schemas.
     """
 
     alert_group_id: int | str

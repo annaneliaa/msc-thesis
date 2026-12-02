@@ -152,9 +152,8 @@ def run_prefixspan(
     ).reset_index(drop=True)
 
 
-# -----------------------------------------------------------------
 # Itemset PrefixSpan
-# Each pattern step is a frozenset; steps must match in different alerts.
+# Each pattern step is a frozenset. Steps must match in different alerts.
 # Within one step, items may be drawn from the same alert (i-extension).
 # Across steps, a later alert is required (s-extension).
 #
@@ -164,7 +163,6 @@ def run_prefixspan(
 # i-extensions correct: in <{a},{a,b}> the first alert holding {a} can't be
 # grown to {a,b}, but a later one can. The earlier version kept only the
 # first match and missed or undercounted such patterns.
-# -----------------------------------------------------------------
 
 
 def _prefixspan_itemset_recursive(
@@ -244,7 +242,7 @@ def run_itemset_prefixspan(
     Mine frequent sequential patterns where each step is an itemset.
 
     max_len limits the number of steps (i.e. the number of distinct alerts
-    spanned by a pattern); i-extensions that grow a step do not count against it.
+    spanned by a pattern). I-extensions that grow a step do not count against it.
 
     Returns one row per frequent pattern.
     """

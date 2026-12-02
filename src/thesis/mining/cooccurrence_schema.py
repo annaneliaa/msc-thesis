@@ -3,7 +3,7 @@
 Extracted from experiments/symbolic.py so that module only orchestrates the
 8-step symbolic experiment pipeline and doesn't also carry the ~400-line
 implementation of one of its two mining strategies. Behavior is unchanged
-from before the extraction; this is the "cooccurrence" counterpart to
+from before the extraction. This is the "cooccurrence" counterpart to
 mining/atemporal/contrast_tree/attribute_schema_cache.py's per-alert-group attribute mining path.
 """
 
@@ -16,7 +16,9 @@ import pandas as pd
 
 from thesis.config import load_mining_filter_config
 from thesis.features.service import build_persist_and_register_symbolic_schema
-from thesis.mining.atemporal.eclat.itemset_mining_job import run_alert_group_eclat_job
+from thesis.mining.atemporal.eclat.itemset_mining_job import (
+    run_alert_group_eclat_job,
+)
 from thesis.mining.temporal.prefixspan.sequence_mining_job import (
     run_alert_group_prefixspan_job,
 )
@@ -165,7 +167,7 @@ def mine_and_register_cooccurrence_schema(
     mining_stats["n_itemsets_benign_leaning"] = len(eclat_df)
     mining_stats["n_sequences_benign_leaning"] = len(item_seq_df)
 
-    # --- Attack mining pass (binary classifier only; skip for anomaly) ---
+    # Attack mining pass (binary classifier only, skip for anomaly)
     attack_eclat_df = pd.DataFrame()
     attack_seq_df = pd.DataFrame()
     attack_or_df: pd.DataFrame | None = None

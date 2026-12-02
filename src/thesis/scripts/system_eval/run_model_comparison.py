@@ -4,24 +4,24 @@ Compare models (logistic regression vs MLP) across scenarios (baseline + symboli
 This script covers the Eclat/PrefixSpan cross-signature co-occurrence mining
 strategy only. For the per-alert-group attribute mining strategy (contrast-set
 + decision-tree rules), see run_model_comparison_attribute.py, which reuses
-this script's Phase 2-4 plotting/analysis code.
+this script's plotting and analysis code.
 
 For each model (logreg, mlp), runs the full pipeline per scenario:
 each run under two conditions: baseline (base features only) and symbolic (base + mined features from Eclat/PrefixSpan).
 
-It then produces:
+It then produces
   - Performance comparison table and plots (AUC, F1, precision, recall, FP counts)
   - Per-model feature analysis: funnel, overlap heatmaps, SHAP plots (reuses run_scenario_feature_analysis functions)
   - Cross-model feature analysis (SHAP overlap, rank agreement, feature consistency)
 
-Usage:
-  python src/thesis/scripts/run_model_comparison.py fox wheeler harrison --filtered
-  python src/thesis/scripts/run_model_comparison.py --all --filtered naive50
-  python src/thesis/scripts/run_model_comparison.py --all --no-run --filtered
-  python src/thesis/scripts/run_model_comparison.py fox --models logreg
-  python src/thesis/scripts/run_model_comparison.py fox --models logreg mlp \
+Usage
+  python src/thesis/scripts/system_eval/run_model_comparison.py fox wheeler harrison --filtered
+  python src/thesis/scripts/system_eval/run_model_comparison.py --all --filtered naive50
+  python src/thesis/scripts/system_eval/run_model_comparison.py --all --no-run --filtered
+  python src/thesis/scripts/system_eval/run_model_comparison.py fox --models logreg
+  python src/thesis/scripts/system_eval/run_model_comparison.py fox --models logreg mlp \
     --filter-config src/thesis/configs/mining_filters_simple.yaml
-  python src/thesis/scripts/run_model_comparison.py cscas --models logreg mlp
+  python src/thesis/scripts/system_eval/run_model_comparison.py cscas --models logreg mlp
 
   cscas is pre-grouped (rows arrive already aggregated, not an alert-by-alert
   stream), so --filtered/--window-size don't apply to it and it's resolved to
@@ -38,12 +38,12 @@ Mining scope (--mine-frac / --no-overlap):
 
   --mine-frac 0.7
     Mine: [0%, 70%)    Train: [0%, 70%)   Test: [70%, 100%)
-    Mining and training cover the same window; no test-period data
+    Mining and training cover the same window. No test-period data
     leaks into the mined patterns.
 
   --mine-frac 0.5
     Mine: [0%, 50%)    Train: [0%, 70%)   Test: [70%, 100%)
-    Mining uses only the earliest 50%; training still uses [0%, 70%).
+    Mining uses only the earliest 50%. Training still uses [0%, 70%).
 
   --mine-frac 0.3 --no-overlap
     Mine: [0%, 30%)    Train: [30%, 70%)  Test: [70%, 100%)
@@ -152,7 +152,7 @@ _MODEL_COLORS = {
     "autoencoder_oc": "#17BECF",
     "ocsvm": "#E74C3C",
     # "rf" was already in run_model_comparison_attribute.py's own MODELS list
-    # before these entries existed -- a pre-existing gap here, not something
+    # before these entries existed, a pre-existing gap here, not something
     # specific to xgboost/torch_nn/rf_gpu (run_model_comparison_attribute.py's
     # newer models, see training/model_factory.py).
     "rf": "#8C564B",
@@ -195,9 +195,7 @@ def _dataset_scenario_path(base: Path, scenario: str) -> Path:
     return nested
 
 
-# ---------------------------------------------------------------------------
 # Tee logger
-# ---------------------------------------------------------------------------
 
 
 class _Tee:
@@ -221,9 +219,7 @@ class _Tee:
         self._file.close()
 
 
-# ---------------------------------------------------------------------------
-# Phase 1: Running experiments
-# ---------------------------------------------------------------------------
+# Running experiments
 
 
 def _run_for_model(
@@ -385,9 +381,7 @@ def _run_for_model(
     }
 
 
-# ---------------------------------------------------------------------------
 # Loading helpers
-# ---------------------------------------------------------------------------
 
 
 def _load_compare_json(model_dir: Path, scenario: str) -> dict | None:
@@ -426,7 +420,7 @@ def _collect_importances(
 ) -> dict[str, dict[str, dict[str, float]]]:
     """
     Returns {model: {scenario: {feature: importance}}}.
-    Prefers by_shap; falls back to by_permutation if empty.
+    Prefers by_shap. Falls back to by_permutation if empty.
     """
     if models is None:
         models = list(MODELS)
@@ -494,9 +488,7 @@ def _load_all_results(
     return all_results
 
 
-# ---------------------------------------------------------------------------
-# Phase 2: Performance comparison table & plots
-# ---------------------------------------------------------------------------
+# Performance comparison table & plots
 
 _PERF_METRICS = [
     "auc",
@@ -936,9 +928,7 @@ def plot_confusion_matrices(
         print(f"  Saved → {out}")
 
 
-# ---------------------------------------------------------------------------
-# Phase 3: Per-model feature analysis (reuses run_scenario_feature_analysis)
-# ---------------------------------------------------------------------------
+# Per-model feature analysis (reuses run_scenario_feature_analysis)
 
 
 def _load_sfa():
@@ -1029,9 +1019,7 @@ def run_per_model_feature_analysis(
             sfa.plot_sign_split_breakdown(present, sym_data, filtered, model_out)
 
 
-# ---------------------------------------------------------------------------
-# Phase 4: Cross-model feature analysis
-# ---------------------------------------------------------------------------
+# Cross-model feature analysis
 
 
 def _print_overlap_table(
@@ -1422,7 +1410,7 @@ def plot_distinctive_feature_importance(
     Shows features in the top-K of at most `max_freq` scenarios, grouped by their
     primary scenario (where they rank highest). Within each group features are sorted
     by |SHAP| in their primary scenario. Bars for other scenarios are shown for
-    contrast — they will be near-zero for truly distinctive features.
+    contrast, they will be near-zero for truly distinctive features.
 
     This is the complement of plot_common_feature_importance.
     Mined (symbolic) features are marked with '*' in their label.
@@ -1579,9 +1567,7 @@ def plot_distinctive_feature_importance(
     print(f"  Saved → {out}")
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
 
 def main() -> None:
@@ -1775,7 +1761,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path) -> None:
     else:
         method_tag = "fixed_window"
 
-    # ── Phase 1: Run ──────────────────────────────────────────────────────────
+    # Run
     if not args.no_run:
         # Shared cache of scenario → symbolic schema path, populated on first mine
         # and reused by subsequent models to skip redundant mining.
@@ -1832,7 +1818,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path) -> None:
                     traceback.print_exc()
 
     # ── Phase 2: Performance comparison ───────────────────────────────────────
-    print(f"\n{'=' * 60}\n  PHASE 2: PERFORMANCE COMPARISON\n{'=' * 60}")
+    print(f"\n{'=' * 60}\n  PERFORMANCE COMPARISON\n{'=' * 60}")
     all_results = _load_all_results(run_dir, scenarios, models=models)
     df = _build_comparison_df(all_results)
 
@@ -1866,7 +1852,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path) -> None:
         plot_confusion_matrices(df, model_plot_dir, filtered, method, models=[model])
 
     # ── Phase 3: Per-model feature analysis ───────────────────────────────────
-    print(f"\n{'=' * 60}\n  PHASE 3: PER-MODEL FEATURE ANALYSIS\n{'=' * 60}")
+    print(f"\n{'=' * 60}\n  PER-MODEL FEATURE ANALYSIS\n{'=' * 60}")
     for model in models:
         print(f"\n  [{model}]")
         try:
@@ -1882,7 +1868,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path) -> None:
             traceback.print_exc()
 
     # ── Phase 4: Cross-model feature analysis ─────────────────────────────────
-    print(f"\n{'=' * 60}\n  PHASE 4: CROSS-MODEL FEATURE ANALYSIS\n{'=' * 60}")
+    print(f"\n{'=' * 60}\n  CROSS-MODEL FEATURE ANALYSIS\n{'=' * 60}")
     all_imps = _collect_importances(
         run_dir, scenarios, experiment="baseline", models=models
     )
@@ -1890,7 +1876,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path) -> None:
         run_dir, scenarios, experiment="symbolic", models=models
     )
 
-    # Prefer symbolic importances (base + mined features) for all cross-model analysis; fall back to baseline
+    # Prefer symbolic importances (base + mined features) for all cross-model analysis. Fall back to baseline
     all_imps_combined: dict[str, dict[str, dict[str, float]]] = {}
     for model in models:
         all_imps_combined[model] = {}

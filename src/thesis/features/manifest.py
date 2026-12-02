@@ -10,7 +10,7 @@ def initialize_feature_manifest(
     """
     Create a default manifest.json for a scenario.
 
-    Includes:
+    Includes
     - base
     - symbolic (empty, to be filled by mining jobs)
     """

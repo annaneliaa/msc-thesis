@@ -1,7 +1,7 @@
 """
 Symbolic experiment: full pipeline for a given scenario, including mining.
 
-Steps:
+Steps
   1. Convert raw alerts CSV to JSON format
   2. Process alert batch (tokenise + ingest into cache)
   3. Ensure feature manifest (creates base schemas if missing)
@@ -13,7 +13,7 @@ Steps:
   8. Write full metrics to artifacts/experiments/<scenario>/
 
 The mining filter config is optional. Pass a path to a YAML file (see
-src/thesis/configs/) to apply quality filters after mining; omit to use
+src/thesis/configs/) to apply quality filters after mining. Omit to use
 all mined patterns as features.
 
 Mining scope (mine_frac) and train/test overlap
@@ -25,7 +25,7 @@ alert_groups feed the miner and which feed training:
 
   mine_frac=1.0 (default)
     Mine: [0%, 100%)   Train: [0%, 70%)   Test: [70%, 100%)
-    The miner sees all data; training and testing use the standard
+    The miner sees all data. Training and testing use the standard
     temporal holdout.
 
   mine_frac=0.7, no_overlap=False (default)
@@ -35,12 +35,12 @@ alert_groups feed the miner and which feed training:
 
   mine_frac=0.5, no_overlap=False (default)
     Mine: [0%, 50%)    Train: [0%, 70%)   Test: [70%, 100%)
-    Mining uses only the earliest 50%; training still uses the full
+    Mining uses only the earliest 50%. Training still uses the full
     [0%, 70%) window.
 
   mine_frac=0.3, no_overlap=True
     Mine: [0%, 30%)    Train: [30%, 70%)  Test: [70%, 100%)
-    Mining and training are strictly disjoint; patterns are discovered
+    Mining and training are strictly disjoint. Patterns are discovered
     on a held-out prefix and evaluated on subsequent unseen data.
 
   mine_frac=0.5, no_overlap=True
@@ -74,11 +74,15 @@ from thesis.pipeline.pipeline import (
     load_or_build_alert_groups,
     resolve_mining_alert_groups_path,
 )
-from thesis.pipeline.pipeline import is_single_class_split as _is_single_class_split
+from thesis.pipeline.pipeline import (
+    is_single_class_split as _is_single_class_split,
+)
 from thesis.mining.atemporal.contrast_tree.attribute_schema_cache import (
     mine_or_reuse_attribute_schema,
 )
-from thesis.mining.cooccurrence_schema import mine_and_register_cooccurrence_schema
+from thesis.mining.cooccurrence_schema import (
+    mine_and_register_cooccurrence_schema,
+)
 from thesis.paths import ensure_artifact_dirs
 from thesis.schemas.experiments import SymbolicExperimentConfig, ExperimentResult
 from thesis.registry.models import get_model_path, resolve_model_paths
@@ -86,9 +90,7 @@ from thesis.training.service import train_model_for_schema
 from thesis.training.util import effective_train_start
 
 
-# ---------------------------------------------------------------------------
 # Main entry point
-# ---------------------------------------------------------------------------
 
 
 def run_symbolic_experiment(
@@ -155,12 +157,12 @@ def run_symbolic_experiment(
             f"  [random-split] Shuffled {len(alert_groups)} alert_groups (seed={config.random_seed})"
         )
 
-    # AlertGroup.scas (CSCAS's own outlier-cluster flag; None for AIT-ADS)
-    # survives ingestion but is never a model feature -- captured here, in
+    # AlertGroup.scas (CSCAS's own outlier-cluster flag, None for AIT-ADS)
+    # survives ingestion but is never a model feature, captured here, in
     # alert_groups' current row order (post sort/shuffle above), only for the
     # "guided" pool-sampling condition below. See
     # training/pool_sampling.guided_by_scas_pool. None (not an all-NaN array)
-    # for non-CSCAS scenarios -- see experiments/baseline.py's identical
+    # for non-CSCAS scenarios, see experiments/baseline.py's identical
     # comment.
     scas_full = (
         np.array([tx.scas for tx in alert_groups])

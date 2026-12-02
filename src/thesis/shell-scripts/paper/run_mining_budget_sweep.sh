@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 #
-# Budget robustness sweep for the mining comparison (HANDOFF "Deferred" 1):
+# Budget robustness sweep for the mining comparison:
 # every method trained at K in {10, 25, 50, 60} per class and K = 60 pooled,
-# all from the same cached mining output; checks whether the ranking holds.
+# all from the same cached mining output. Checks whether the ranking holds.
 # One process (mine stage once, then a training run per variant), so memory is
 # one job's worth: a few GB, plus PrefixSpan's ~7 GB if AIT-ADS mining isn't
 # cached yet.
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   DATASET=cscas src/thesis/shell-scripts/paper/run_mining_budget_sweep.sh
 #   DATASET=ait_ads src/thesis/shell-scripts/paper/run_mining_budget_sweep.sh
 #     (after the full AIT-ADS comparison run, so its mining is cached)
 #   DATASET=ait_ads NO_HOUR=1 src/thesis/shell-scripts/paper/run_mining_budget_sweep.sh
 #     (the AIT-ADS main protocol: hour_of_day left out of the base features)
-# Smoke test:
+# Smoke test
 #   DATASET=cscas MAX_STEPS=2 SEEDS=0 KS="10 60" POOLED_AT="" \
 #     src/thesis/shell-scripts/paper/run_mining_budget_sweep.sh
 

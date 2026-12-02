@@ -1,30 +1,15 @@
-"""
-Same experimental setup as cscas_base.py (base schema, training-pool
-sampling, shared eval subsample, 5 seeds) -- swaps RandomForestClassifier
-for LogisticRegression, the "standard interpretable linear floor" in the
-project's baseline design (see Docs/Baselines.md).
+"""Same setup as cscas_base.py (base schema, pool sampling, shared eval
+subsample, 5 seeds) with LogisticRegression in place of the
+RandomForestClassifier. It serves as the linear floor.
 
-Unlike RF/XGBoost, LogisticRegression is NOT scale-invariant, so this
-script's sklearn Pipeline does two things the tree-based scripts don't,
-both fit on each seed's training pool only (never on an eval set -- that
-would leak eval statistics into training):
+LogisticRegression is not scale invariant, so the sklearn Pipeline adds two
+steps, both fit on each seed's training pool only so no eval statistics leak.
+The first is sentinel_imputer(), a median SimpleImputer for the -1 "not
+applicable" sentinel, which would otherwise skew the scaler. Trees do not
+need this. The second is a StandardScaler.
 
-  1. sentinel_imputer() -- SimpleImputer(strategy="median",
-     missing_values=-1). CSCAS's `-1` "not applicable" sentinel (ExtPort is
-     -1 for a portless protocol; a *Similarity column is -1 for an
-     attribute that protocol never populates) would otherwise sit far below
-     the real value range and skew StandardScaler's fitted mean/std. Median
-     imputation replaces it with a typical applicable value. (RF/XGBoost
-     don't need this -- a tree split just treats -1 as a low value.)
-
-  2. StandardScaler.
-
-Run:
-    cd src/thesis/baselines
-    python cscas_logreg.py
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
+Run from src/thesis/baselines with python cscas_logreg.py. The data
+path is relative to the working directory.
 """
 
 import pandas as pd
@@ -50,8 +35,8 @@ from thesis.baselines._sampling import (
     random_undersample_pool,
 )
 
-# LogisticRegression here is CPU-only -- no GPU/device selection in this
-# script -- printed for parity with the torch-based baselines' device line.
+# LogisticRegression is CPU only. The device line is printed for parity with
+# the torch baselines.
 print("Using device: cpu")
 
 # 1) Load and sort dataset
@@ -76,8 +61,8 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# 4) Feature schema -- CSCAS_SCHEMA env var picks "base" (5 cols, same as
-# cscas_base.py) or "full" (the paper's 42). See _cscas_schema.py.
+# 4) Feature schema. CSCAS_SCHEMA picks "base" (5 cols, as in cscas_base.py)
+# or "full" (the paper's 42). See _cscas_schema.py.
 SCHEMA = active_schema(SCHEMAS_CLASSIFIER)
 FEATURE_COLS = cscas_feature_cols(df, schema=SCHEMA)
 print(f"Schema: {SCHEMA} -- {len(FEATURE_COLS)} raw feature columns")
@@ -89,8 +74,7 @@ if grid_outputs_done(["cscas_logreg"], SCHEMA):
     )
     raise SystemExit(0)
 
-# 5) Verify training pools against Table IV (pool construction itself
-# lives in _sampling.py -- these are just the sanity-check counts).
+# 5) Verify the training pools against Table IV.
 important = train[train["Label"] == 1]
 irr_inliers = train[(train["Label"] == 0) & (train["SCAS"] == 0)]
 irr_outliers = train[(train["Label"] == 0) & (train["SCAS"] == 1)]
@@ -99,11 +83,9 @@ assert len(important) == 1_765, f"got {len(important)}"
 assert len(irr_inliers) == 133_614, f"got {len(irr_inliers)}"
 assert len(irr_outliers) == 4_153, f"got {len(irr_outliers)}"
 
-# 6) Prepare eval sets -- both cells of the test-set axis. The -1 sentinel is
-# handled inside each seed's Pipeline (sentinel_imputer, fit on the pool
-# only), so the raw FEATURE_COLS go through here untouched.
-#   subsample: shared, frozen 20k -- the grid every baseline lives in.
-#   fulltest:  all 1.26M test rows -- the CSCAS paper's own protocol.
+# 6) Eval sets for both test-set cells. The -1 sentinel is handled inside each
+# seed's Pipeline, so the raw FEATURE_COLS go through untouched.
+# subsample is the shared frozen 20k and fulltest is all 1.26M test rows.
 _eval_sub = get_cscas_eval_subsample(test)
 EVAL_SETS = {
     "subsample": (_eval_sub[FEATURE_COLS].values, _eval_sub["Label"].values),
@@ -114,7 +96,7 @@ print(
     f"  +  full test ({len(test)} rows, {int(test['Label'].sum())} pos)"
 )
 
-# 7) Three training-pool conditions
+# 7) The three training-pool conditions.
 POOL_BUILDERS = {
     "random": lambda seed: random_undersample_pool(train, important, seed),
     "class_weighted": lambda seed: class_weighted_pool(train, seed=seed),

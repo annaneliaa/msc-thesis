@@ -1,6 +1,5 @@
 """AIT-ADS alert-level helpers shared by the AIT-ADS experiments that score
-mixed groups: the DeepCASE head-to-head (deepcase_ait_ads) and the fresh
-Table 5.9 (ait_ads_table59).
+mixed groups: the DeepCASE head-to-head (deepcase_ait_ads) and the AIT-ADS grouping comparison (ait_ads_table59).
 
 Kept free of torch/DeepCASE imports on purpose: importing torch next to
 xgboost segfaults on macOS (OpenMP clash), and ait_ads_table59 trains xgboost.
@@ -44,7 +43,7 @@ def split_groups(
     groups: list[AlertGroup],
 ) -> tuple[list[AlertGroup], list[AlertGroup], int]:
     """(labelled training groups, test groups, cut ts). Training/test of the
-    labelled groups is exactly scenario_split; mixed / unlabelled groups
+    labelled groups is exactly scenario_split. Mixed / unlabelled groups
     starting at or after the cut join the test side, earlier ones are
     training-side context only (no group label to train on)."""
     groups = sorted(groups, key=lambda g: g.start_ts)
@@ -102,8 +101,8 @@ def attach_alerts(
     """Alert table in time order with the split columns (see ScenarioData).
 
     AIT-ADS has many exact duplicate alerts (same time, host and name), which
-    share one alert_id; a group lists such an id once per copy. So alerts and
-    group members are matched as (alert_id, k-th copy) -- the copies are
+    share one alert_id. A group lists such an id once per copy. So alerts and
+    group members are matched as (alert_id, k-th copy), the copies are
     identical, so which copy goes where doesn't matter."""
     df = alerts.sort_values("ts", kind="stable").reset_index(drop=True)
     members = [
@@ -150,7 +149,7 @@ def split_groups_overlapping(
     """Like split_groups, but a mixed / unlabelled group joins the test side
     when it *overlaps* the test period (ends at or after the cut), not only
     when it starts after it. Learned groupings (DeepCASE) build a few huge
-    mixed groups that span most of a scenario; split_groups would leave them
+    mixed groups that span most of a scenario. Split_groups would leave them
     out of the test set entirely. Callers score only the alerts at or after
     the cut, so every test-period alert counts exactly once."""
     groups = sorted(groups, key=lambda g: g.start_ts)

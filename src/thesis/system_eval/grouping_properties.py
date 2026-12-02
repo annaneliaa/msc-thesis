@@ -1,5 +1,5 @@
 """
-Grouping × mining, step 1 (GM_PLAN.md): describe what each grouping does to
+Grouping × mining, step 1: describe what each grouping does to
 the groups, without any mining, so the targeted runs can pick groupings that
 differ in one property at a time.
 
@@ -7,29 +7,29 @@ Per (scenario, grouping), over the labelled (attack / benign) groups:
 
   counts       n_groups, n_attack, base_rate (over the labelled groups)
   reduction    1 - groups / alerts (all groups), to place each grouping
-               setting on the thesis's reduction-vs-purity curve (Fig. 5.6)
+               setting on our reduction-vs-purity curve (Fig. 5.6)
   label purity mixed_group_share / mixed_alert_share: groups (and the alerts
                in them) whose alert labels mix benign ("false_positive") and
-               attack, over ALL groups -- these are labelled "mixed" and
+               attack, over ALL groups, these are labelled "mixed" and
                dropped from mining and training. Grouping can't remove the
                label noise already in the time-window alert labels, but it
-               decides how many mixed groups that noise produces; coarser
-               groupings (higher reduction) produce more (thesis §5.2).
+               decides how many mixed groups that noise produces. Coarser
+               groupings (higher reduction) produce more.
   content      ambiguous_attack_share: attack groups whose alert codes all
-  ambiguity    also occur in benign groups of the same scenario -- the
+  ambiguity    also occur in benign groups of the same scenario, the
                attack groups no content-based feature can separate (the
                label noise the comparison runs into).
   composition  alerts_per_group (mean / median), codes_per_group (mean),
                single_code_share, multi_host_share
   order        ordered_share: groups with >= 2 time-ordered alert steps
-               (sorted_items) -- what a within-group sequence miner needs;
-               duration_median_s
+               (sorted_items), what a within-group sequence miner needs.
+               Duration_median_s
   unseen       unseen_attack_share (LOSO view): attack groups with an alert
                code never seen in an attack group of another scenario, under
                the same grouping.
 
-Codes are the `short:` items (one per alert name; see
-mining_mini_experiment._ait_short_codes); hosts the `host:` items.
+Codes are the `short:` items (one per alert name, see
+mining_mini_experiment._ait_short_codes). Hosts the `host:` items.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ def group_properties(
     groups: list[AlertGroup], other_attack_codes: set[str] | None = None
 ) -> dict:
     """The properties above for one (scenario, grouping). `other_attack_codes`:
-    codes seen in attack groups of the other scenarios (for unseen_attack_share);
+    codes seen in attack groups of the other scenarios (for unseen_attack_share).
     None skips it."""
     gs = labelled_groups(groups)
     if not gs:

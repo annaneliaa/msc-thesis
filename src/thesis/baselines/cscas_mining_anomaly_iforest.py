@@ -1,33 +1,27 @@
-"""IsolationForest variant of cscas_mining_anomaly.py: the 5-feature reduced
-base schema extended with symbolic features mined from the train split
-(contrast sets plus decision-tree rules), fit as a one-class IsolationForest
-on benign-only rows. The model is not wrapped in a StandardScaler.
+"""IsolationForest variant of cscas_mining_anomaly.py. The 5-feature reduced base
+schema is extended with symbolic features mined from the train split (contrast
+sets and decision-tree rules) and fit as a one-class IsolationForest on benign
+rows. The model is not wrapped in a StandardScaler.
 
-Mining uses the full train split (both classes), since attack rows are
-needed to find contrast predicates; only the model fit is benign-only. It
-shares the train split, LEAKY_ATTRIBUTE_FIELDS exclusion, in-memory schema
-and cache namespace with cscas_mining_anomaly.py, so mined predicates are
-shared. There are no pool conditions or seeds (random_state=42 in
-model_factory.py).
+Mining uses the full train split because attack rows are needed to find
+contrast predicates. Only the model fit is benign-only. It shares the train
+split, LEAKY_ATTRIBUTE_FIELDS exclusion, in-memory schema and cache namespace
+with cscas_mining_anomaly.py, so mined predicates are shared. There are no
+pool conditions or seeds (random_state=42 in model_factory.py).
 
-Scoring (as in cscas_anomaly.py):
-  scores = -model.decision_function(X_test)   # higher = more anomalous
-  y_pred = (model.predict(X_test) == -1)      # 1 = anomaly = attack
+Scoring is as in cscas_anomaly.py.
+  scores = -model.decision_function(X_test)  (higher means more anomalous)
+  y_pred = (model.predict(X_test) == -1)     (1 means attack)
 
-CSCAS_MINING_MODE selects the mining tree mode. "single_tree" (default) uses
-AttributeMiningConfig() defaults and keeps all mined patterns. "two_tree"
-uses mining_attribute_config_anomaly (see _mining_modes.py) and calls
+CSCAS_MINING_MODE selects the mining tree. "single_tree" (default) uses the
+AttributeMiningConfig defaults and keeps all mined patterns. "two_tree" uses
+mining_attribute_config_anomaly (see _mining_modes.py) and calls
 discard_attack_patterns() before the schema is built, so the training matrix
-carries no attack-derived information. Its results are written with a
-"_twotree" suffix.
+carries no attack-derived information. Its results get a "_twotree" suffix.
 
-Run:
-    cd src/thesis/baselines
-    python cscas_mining_anomaly_iforest.py
-    CSCAS_MINING_MODE=two_tree python cscas_mining_anomaly_iforest.py
-
-The data path is relative to the working directory, so run from
-src/thesis/baselines/.
+Run from src/thesis/baselines with python
+cscas_mining_anomaly_iforest.py, optionally with CSCAS_MINING_MODE=two_tree.
+The data path is relative to the working directory.
 """
 
 import pandas as pd
@@ -55,7 +49,10 @@ from thesis.mining.atemporal.contrast_tree.attribute_mining_job import (
     run_alert_group_attribute_mining_job,
 )
 from thesis.paths import CACHE_DIR
-from thesis.pipeline.pipeline import rows_to_cscas_alert_groups, save_alert_groups_json
+from thesis.pipeline.pipeline import (
+    rows_to_cscas_alert_groups,
+    save_alert_groups_json,
+)
 from thesis.training.workload import (
     average_workload_at_recall,
     compute_workload_at_recall,
@@ -63,19 +60,18 @@ from thesis.training.workload import (
 
 print("Using device: cpu")
 
-# 1) Load and sort dataset
+# 1) Load and sort the dataset.
 
 df = pd.read_csv("../../../data/cscas/dataset-labeled-anon-ip.csv")
 df["Timestamp"] = pd.to_datetime(df["Timestamp"])
 df = df.sort_values("Timestamp").reset_index(drop=True)
 
-# 2) Verify dataset against papers numbers
+# 2) Verify the dataset against the paper's numbers.
 assert len(df) == 1_395_324, f"got {len(df)}"
 assert df["Label"].sum() == 20_952, f"got {df['Label'].sum()}"
 assert df["SCAS"].sum() == 72_672, f"got {df['SCAS'].sum()}"
 
-# 3) Split into train and test sets based on timestamp -- identical to
-# cscas_mining.py/cscas_base.py's split.
+# 3) Split by timestamp, as in cscas_mining.py and cscas_base.py.
 split_time = pd.Timestamp("2022-01-26 06:23:21+02:00")
 
 train = df[df["Timestamp"] <= split_time].copy()
@@ -86,16 +82,13 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# train is an unbroken 0-based prefix slice of df's own 0..N-1 RangeIndex
-# (post reset_index(drop=True) above), so its index labels equal positional
-# row order -- train_benign.index below gives positions into
-# symbolic_train_df because of this invariant.
+# The train index is an unbroken 0-based prefix of df, so its labels equal row
+# positions. train_benign.index gives positions into symbolic_train_df.
 assert list(train.index) == list(range(len(train)))
 
-# 4) Feature schema -- CSCAS_SCHEMA env var picks "base" (5 cols),
-# "full_noscas" (40) or "full_scas" (41, SCAS kept -- deliberately-circular
-# diagnostic). IsolationForest is tree-based, no sentinel imputation. Mined
-# symbolic features added on top. See _cscas_schema.py.
+# 4) Feature schema. CSCAS_SCHEMA picks "base" (5 columns), "full_noscas" (40)
+# or "full_scas" (41). IsolationForest is tree-based, so there is no sentinel
+# imputation. Mined features are added on top.
 SCHEMA = active_schema(SCHEMAS_ANOMALY)
 FEATURE_COLS = cscas_feature_cols(df, schema=SCHEMA)
 print(
@@ -103,22 +96,20 @@ print(
 )
 print(FEATURE_COLS)
 
-# 4c) Mining tree mode -- CSCAS_MINING_MODE env var picks "single_tree"
-# (default, unchanged result files) or "two_tree" (add-on, "_twotree"-suffixed
-# result files). See _cscas_schema.py.
+# 4c) Mining tree mode. CSCAS_MINING_MODE picks "single_tree" (default) or
+# "two_tree", which writes "_twotree"-suffixed result files.
 MINING_MODE = active_mining_mode()
 MODE_SUFFIX = MINING_MODE_SUFFIX[MINING_MODE]
 print(f"Mining tree mode: {MINING_MODE}")
 
-# 4d) Skip early (before the minutes-long mining pass) if both result files
-# for this schema already exist.
+# 4d) Skip early if both result files for this schema already exist.
 STEM = f"cscas_mining_anomaly_iforest{MODE_SUFFIX}"
 NEEDED = {ek: result_name(STEM, SCHEMA, ek) for ek in ("subsample", "fulltest")}
 if grid_outputs_done([STEM], SCHEMA):
     print(f"[skip] {list(NEEDED.values())} already exist (CSCAS_FORCE=1 to re-run).")
     raise SystemExit(0)
 
-# 5) Eval sets -- both cells of the test-set axis.
+# 5) Eval sets. Both cells of the test-set axis.
 eval_df = get_cscas_eval_subsample(test)
 EVAL_FRAMES = {"subsample": eval_df, "fulltest": test}
 print(
@@ -126,8 +117,8 @@ print(
     f"  +  full test ({len(test)} rows, {int(test['Label'].sum())} pos)"
 )
 
-# 6) Build AlertGroups for train and eval -- same per-row parser
-# cscas_mining.py uses. The full-test parse+encode is the slow step.
+# 6) Build AlertGroups for train and eval with the parser cscas_mining.py uses.
+# The full-test parse and encode is the slow step.
 print("Building AlertGroups for train/eval splits...")
 train_groups = rows_to_cscas_alert_groups(train.to_dict("records"))
 eval_groups = {
@@ -149,16 +140,10 @@ train_alert_groups_path = (
 train_alert_groups_path.parent.mkdir(parents=True, exist_ok=True)
 save_alert_groups_json(train_groups, train_alert_groups_path)
 
-# 7) Mine symbolic features on the FULL train split (both classes -- attack
-# rows are needed to mine informative contrast predicates even though the
-# model below only ever fits on the benign subset), excluding SCAS/
-# Similarity-derived candidate fields -- same reasoning as cscas_mining.py.
-# Same run_name/config/exclude_fields as cscas_mining_anomaly.py, so the
-# mined predicates are cache-shared between the two scripts. Delegates to
-# the same shared set attribute_schema_cache's mine_or_reuse_attribute_schema
-# now applies by default for scenario="cscas" (added 2026-09-13), so
-# there's one definition of "which fields are CSCAS's own non-deployable
-# oracle" instead of four.
+# 7) Mine symbolic features on the full train split, since attack rows are
+# needed to find contrast predicates. SCAS and the Similarity-derived fields
+# are excluded. The run name, config and exclusions match
+# cscas_mining_anomaly.py, so mined predicates are cache-shared.
 LEAKY_ATTRIBUTE_FIELDS = default_leaky_attribute_fields("cscas")
 
 print(f"Mining attribute schema on train split ({MINING_MODE} mode)...")
@@ -171,12 +156,9 @@ mining_result = run_alert_group_attribute_mining_job(
 )
 print(f"  Mined {len(mining_result.predicates)} predicates from train split.")
 
-# 7b) two_tree mode only: discard every attack-leaning mined pattern before
-# building the symbolic schema -- the anomaly detector's own training is
-# benign-only, so it should never be handed attack-derived features either,
-# even though mining itself needed both classes' labels to find them.
-# single_tree mode keeps mining_result as-is (byte-reproducible with the
-# original, pre-two-tree result files). See discard_attack_patterns.
+# 7b) In two_tree mode, discard every attack-leaning mined pattern before the
+# schema is built, so the benign-only detector gets no attack-derived features.
+# Single-tree mode keeps the mining result as is.
 if MINING_MODE == "two_tree":
     mined_df, mined_predicates = discard_attack_patterns(
         mining_result.mined_df, mining_result.predicates
@@ -197,7 +179,7 @@ encoder = SymbolicFeatureEncoder(feature_schema=symbolic_schema)
 symbolic_train_df = encoder.transform(train_groups)
 symbolic_eval_df = {ek: encoder.transform(groups) for ek, groups in eval_groups.items()}
 
-# 8) Benign-only training data -- no pool conditions, no undersampling.
+# 8) Benign-only training data, with no pool conditions.
 train_benign = train[train["Label"] == 0]
 print(f"Training on {len(train_benign)} benign-only rows (natural count)")
 
@@ -212,14 +194,12 @@ def _matrix(base_frame, symbolic_df):
     ).values
 
 
-# train_benign.index gives positions into symbolic_train_df (see step 3's
-# invariant).
+# train_benign.index gives positions into symbolic_train_df.
 X_train = _matrix(train_benign, symbolic_train_df.iloc[train_benign.index])
 
-# 9) Fit + score -- 5 seeds, IsolationForest(random_state=seed), identical
-# (base + mined) benign training rows every seed. Each fitted model is scored
-# on both eval sets; the tuned-operating-point view is collected per seed and
-# seed-averaged before saving.
+# 9) Fit and score with 5 seeds, IsolationForest(random_state=seed), on the same
+# benign training rows each time. Each model is scored on both eval sets, and
+# the tuned-operating-point view is averaged over seeds before saving.
 for ek, frame in EVAL_FRAMES.items():
     X_ev = _matrix(frame, symbolic_eval_df[ek])
     y_ev = frame["Label"].values

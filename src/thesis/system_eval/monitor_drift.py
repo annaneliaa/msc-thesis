@@ -4,9 +4,9 @@ Experiment 4: Drift-Monitor Evaluation (observe-only).
 Purpose: for a shortlisted (feature_set, mining_setting, granularity, model)
 config, mine a schema and fit a model once on the source window's (W_src)
 train split (same freeze-and-decay design as experiments/temporal_decay.py,
-including its source_split_mode choice of W_src -- "window0" (default) or
-"baseline_split", see temporal_decay.WindowScheme -- with its own internal
-70/30 train/test split), and additionally -- for symbolic configs -- build a
+including its source_split_mode choice of W_src, "window0" (default) or
+"baseline_split", see temporal_decay.WindowScheme, with its own internal
+70/30 train/test split), and additionally, for symbolic configs, build a
 deployment-scoped DynamicSchema (Vk) from that same mining pass. Freeze
 schema, model, threshold, and Vk. Walk forward one window at a time from h=0
 (W_src's own held-out test split) to h=n_windows-1, scoring the frozen model
@@ -19,9 +19,9 @@ signal it computes and every alarm it raises (which predicate/rule, which
 field/value, which class, how far past threshold).
 
 This is observe-only: the monitor's action (NO_ACTION/SOFT_ALERT/
-RETRAIN_ONLY/REMINE_AND_RETRAIN) is recorded but never acted on -- nothing
+RETRAIN_ONLY/REMINE_AND_RETRAIN) is recorded but never acted on, nothing
 is ever re-mined or retrained within this experiment. A future, separate
-"reactive" experiment could do that; this one answers "what would the
+"reactive" experiment could do that. This one answers "what would the
 monitor have said, and when, watching one frozen schema drift?"
 
 The monitor must see the RAW, unmasked window/horizon AlertGroup slice, not
@@ -35,11 +35,9 @@ won't have confirmed labels yet).
 
 fit_source_window_and_dynamic_schema and the horizon walk below duplicate
 (rather than extend) experiments/temporal_decay.py's fit_source_window /
-encode_target_window: those functions are also used by
-experiments/instance_explain.py for on-demand SHAP/LIME case studies, and
-this experiment's mining strategy for symbolic configs differs entirely
+encode_target_window: this experiment's mining strategy for symbolic configs differs entirely
 (bypasses the cached mining wrapper to also retain the raw contrast/leaf
-stats a DynamicSchema needs) -- branching that into the shared functions
+stats a DynamicSchema needs), branching that into the shared functions
 would bloat them for consumers that never touch this path.
 
 Outputs: per_horizon_results.csv (model decay metrics, same shape as
@@ -126,16 +124,16 @@ def mine_symbolic_and_dynamic_schema(
     """Mine a symbolic FeatureSchema + a deployment-scoped DynamicSchema (Vk)
     from one set of labeled AlertGroup rows, via the direct two-stage
     contrast-set + decision-tree mining building blocks (not the cached
-    get_or_mine_*_attribute_schema wrapper -- its return chain only keeps
+    get_or_mine_*_attribute_schema wrapper, its return chain only keeps
     the post-concatenation mined_df, losing the attack/benign split
     build_dynamic_schema needs). Shared by the observe-only frozen-schema
     fit below (fit_source_window_and_dynamic_schema, always version=1) and
     monitor_attached.py's on-trigger remines (version bumped each time a
     REMINE_AND_RETRAIN actually fires). Caller must ensure
-    train_rows_labeled is non-empty and two-class first -- this function
+    train_rows_labeled is non-empty and two-class first, this function
     does not re-check.
 
-    exclude_fields: candidate fields dropped from mining -- pass
+    exclude_fields: candidate fields dropped from mining, pass
     default_leaky_attribute_fields(scenario) (CSCAS oracle fields: scas,
     similarity, signature_id_similarity, attr_populated/applicable_layer).
     Required, because this path bypasses the cached mining wrapper that
@@ -161,7 +159,7 @@ def mine_symbolic_and_dynamic_schema(
     )
     # Same Step 2 as attribute_mining_job.py (the cached miner temporal_decay /
     # rolling_walk_forward use): fit_and_extract_rules honours the full tree
-    # config -- two-tree mode (max_depth_attack) and diverse rounds
+    # config, two-tree mode (max_depth_attack) and diverse rounds
     # (max_diverse_rounds). Until 2026-12-01 this called fit_rule_tree once at
     # max_depth, so e.g. gr3_md1_mda4_rounds2 ran as a single depth-1 tree here.
     leaf_rules_df, predicate_alphabet = fit_and_extract_rules(
@@ -178,7 +176,7 @@ def mine_symbolic_and_dynamic_schema(
     )
 
     # Build the DynamicSchema first, from the untagged survivors/leaf
-    # frames -- build_dynamic_schema doesn't read source_label, but
+    # frames, build_dynamic_schema doesn't read source_label, but
     # keeping this ordering explicit avoids any future coupling surprise.
     dynamic_schema = build_dynamic_schema(
         contrast_stats_df=survivors_df,
@@ -255,7 +253,7 @@ class MonitorSourceWindowFit:
     dynamic_schema: DynamicSchema | None
     test_groups_raw: list[AlertGroup]
     # W_src's train split, all rows (labeled or not): the novelty signal's
-    # reference -- the traffic the schema was mined on.
+    # reference, the traffic the schema was mined on.
     train_groups_raw: list[AlertGroup]
 
 
@@ -276,12 +274,12 @@ def fit_source_window_and_dynamic_schema(
 ) -> MonitorSourceWindowFit | None:
     """Mine (if cfg.feature_set == "symbolic") on W_src's train split via
     the direct two-stage mining building blocks (not the cached wrapper
-    temporal_decay.py uses -- that wrapper's return chain only keeps the
+    temporal_decay.py uses, that wrapper's return chain only keeps the
     post-concatenation mined_df, losing the attack/benign split
     build_dynamic_schema needs), fit cfg.model on that same train split, and
     decide a frozen threshold from its own scores. `scheme` picks what W_src
     is (window 0, or the CSCAS baseline's fixed train/test boundary --
-    see temporal_decay.WindowScheme); its source_bounds are independent of
+    see temporal_decay.WindowScheme). Its source_bounds are independent of
     granularity, so W_src never changes when only the horizon-walk
     granularity does. Returns None (warns, never raises) for the same
     non-fatal "this config can't run" conditions fit_source_window does.
@@ -289,7 +287,7 @@ def fit_source_window_and_dynamic_schema(
     allow_full: also accept "cscas_full" (the CSCAS paper's full columns,
     nothing mined) and "cscas_full_symbolic" (mined on top of those columns),
     built as in temporal_decay. Off by default, so monitor_drift's own runs
-    keep skipping them; monitor_attached turns it on."""
+    keep skipping them. Monitor_attached turns it on."""
     if cfg.feature_set in ("cscas_full", "cscas_full_symbolic") and not allow_full:
         print(
             f"  [warn] feature_set={cfg.feature_set!r} is only supported by the "
@@ -534,14 +532,14 @@ def _run_one_monitor_config(
 
     def _scores_for(X: pd.DataFrame, raw: list[AlertGroup]) -> np.ndarray | None:
         # Score drift needs a score for every incoming group. X is the
-        # label-masked encoding; on CSCAS every group is labelled so the two
-        # line up -- otherwise score drift is skipped (logged as NaN).
+        # label-masked encoding. On CSCAS every group is labelled so the two
+        # line up, otherwise score drift is skipped (logged as NaN).
         if len(X) == 0 or len(X) != len(raw):
             return None
         return fit.model.predict_proba(X)[:, 1]
 
     # Every signal ever considered (novelty + noise-aware statistics),
-    # logged per horizon, never fed into classify_action -- see
+    # logged per horizon, never fed into classify_action, see
     # thesis.monitor.signal_log.
     signal_log = None
     if fit.dynamic_schema is not None:
@@ -698,7 +696,7 @@ def _run_one_monitor_config(
                 "n_alert_groups": n_alert_groups_h,
                 "n_attack": n_attack_h,
                 # pi_h: true attack rate among this horizon's *labeled*
-                # groups (len(y_h)), not n_alert_groups_h -- the latter
+                # groups (len(y_h)), not n_alert_groups_h, the latter
                 # includes unlabeled incoming groups Signal 1 sees but
                 # Signal 2 / this decay metric never does.
                 "attack_rate_h": n_attack_h / len(y_h) if len(y_h) else None,
@@ -707,7 +705,7 @@ def _run_one_monitor_config(
             }
         )
 
-    # h=0: W_src's own held-out test split -- never seen by mining or fitting.
+    # h=0: W_src's own held-out test split, never seen by mining or fitting.
     _record_horizon(0, fit.X_test, fit.y_test, len(fit.X_test), fit.test_groups_raw)
 
     for k in range(1, fit.n_windows):

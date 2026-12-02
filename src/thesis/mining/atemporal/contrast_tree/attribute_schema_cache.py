@@ -27,7 +27,7 @@ from thesis.mining.common.attribute_features import default_leaky_attribute_fiel
 from thesis.paths import FEATURE_DIR
 from thesis.schemas.mining import AttributeMiningConfig
 
-# Guards the index file's read-modify-write in record() -- now that experiments
+# Guards the index file's read-modify-write in record(), now that experiments
 # (e.g. temporal_decay.py) can mine concurrently from a thread pool, two
 # threads both reading the index before either writes back would otherwise
 # race, and whichever writes last would silently drop the other's new entry
@@ -72,9 +72,9 @@ def compute_fingerprint(
     exclude_fields: set[str] | None = None,
 ) -> str:
     """Fingerprint the inputs that fully determine an attribute-mined schema:
-    the alert_groups file being mined -- identified by path + size + mtime,
+    the alert_groups file being mined, identified by path + size + mtime,
     so a regenerated file invalidates the cache without hashing its full
-    content -- the mining thresholds (contrast-set + decision-tree), and
+    content, the mining thresholds (contrast-set + decision-tree), and
     which candidate fields are excluded from mining entirely."""
     stat = alert_groups_path.stat()
     identity = {
@@ -98,12 +98,12 @@ def compute_fingerprint_from_identity(
     Used by window_schema_cache.py: a window's mining input is a
     deterministic slice of the raw (unsliced) alert_groups file, so its
     identity can be expressed as that raw file's stat plus the slicing
-    parameters (gran, win_idx, split bounds) -- without ever requiring the
+    parameters (gran, win_idx, split bounds), without ever requiring the
     sliced file itself to exist on disk just to answer a cache lookup.
 
     `exclude_fields` (candidate attribute fields dropped from mining
     entirely, see attribute_features.default_leaky_attribute_fields) is
-    folded into the hash too -- deliberately, so that fixing which fields
+    folded into the hash too, deliberately, so that fixing which fields
     get excluded (as happened 2026-09-13, when CSCAS_ORACLE_FIELDS turned
     out to be leaking through this cache unexcluded) automatically produces
     a new fingerprint instead of `lookup()` handing back a schema that was
@@ -164,7 +164,7 @@ def mine_or_reuse_attribute_schema(
     `fingerprint`, if given, is used as-is instead of being computed from
     `alert_groups_path` (which requires that file to exist on disk). Pass
     one when the caller already has a cheaper way to establish cache
-    identity -- see compute_fingerprint_from_identity and
+    identity, see compute_fingerprint_from_identity and
     window_schema_cache.py. `alert_groups_path` must still point to real
     data on a cache miss, since mining reads from it. A caller that
     precomputes its own fingerprint must fold in the SAME effective
@@ -177,7 +177,7 @@ def mine_or_reuse_attribute_schema(
     when left as None, so a caller can't silently forget to exclude a
     scenario's non-deployable oracle fields (e.g. CSCAS's own SCAS outlier
     flag / Similarity scores) the way every caller of this function did
-    until 2026-09-13 -- pass an explicit set (including an empty one) to
+    until 2026-09-13, pass an explicit set (including an empty one) to
     override.
 
     Returns (schema_path, mining_run_dir, mining_stats). mining_run_dir is
@@ -214,7 +214,7 @@ def mine_or_reuse_attribute_schema(
 
     print("--- Building and saving symbolic schema (attribute mining) ---")
     # source_label="attack" here is only a fallback for rows missing their own
-    # label; result.mined_df always carries a real per-row source_label
+    # label. Result.mined_df always carries a real per-row source_label
     # (attribute_mining_job.py tags each survivor/leaf by its own
     # confidence_attack vs confidence_benign), so this never actually fires.
     schema_path, schema_build_stats = build_persist_and_register_symbolic_schema(

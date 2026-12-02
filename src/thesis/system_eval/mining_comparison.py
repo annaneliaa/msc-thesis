@@ -3,11 +3,11 @@ Mining comparison (paper plan 7.6): walk-forward comparison of the mining
 methods, every method under the same treatment. Two datasets:
 
 CSCAS (atemporal arm: eclat, contrast_tree, ripper):
-Per walk-forward step i (the thesis's always-retrain protocol, baseline_split
+Per walk-forward step i (our always-retrain protocol, baseline_split
 scheme at the paper's granularity, identical windows to Checks 1-3): mine on
 the labelled groups of training window Wi, train on Wi, test on W(i+1).
 
-Arms:
+Arms
   - "none": Base(5) only, no mining (the reference for helps/hurts).
   - one arm per method (eclat, contrast_tree, ripper): Base(5) + that
     method's features.
@@ -16,12 +16,12 @@ Shared treatment, the same for every method (plan section 3):
   - the same item table, built on Wi (numerics as quantile bins, the
     scenario's leaky fields excluded),
   - the precision gate (g = 2 on Wi), condition dedupe, near-duplicate firing
-    dedupe (Jaccard >= 0.95) and budget K -- `mine_candidates` + `apply_budget`, the same code
+    dedupe (Jaccard >= 0.95) and budget K, `mine_candidates` + `apply_budget`, the same code
     path as the mini experiment,
   - class-weighted RF at a fixed 0.5 threshold, one fit per seed.
 
 Seeds: every RF is fit once per seed. Stochastic miners (RIPPER, MCTSExtent)
-are also re-mined per seed when `reseed_stochastic_miners` is on; Eclat and
+are also re-mined per seed when `reseed_stochastic_miners` is on. Eclat and
 the contrast tree are deterministic and mined once per step.
 
 Per (arm, seed, step) it records: F1, precision, recall, PR-AUC, ROC-AUC,
@@ -41,26 +41,26 @@ AIT-ADS (temporal arm: prefixspan, mctsextent, plus the atemporal methods on
 the same steps, so Eclat vs. PrefixSpan isolates order): cscas_grouping, token
 arm T2 for every method. Three protocols:
 
-  - "split" (default, decided 2026-11-21): within each scenario, the thesis's
+  - "split" (default, decided 2026-11-21): within each scenario, our
     chronological 70/30 split (baselines/_ait_ads_data.py: labelled groups in
     time order, the first int(0.7 n) train, the rest test). One step per
-    scenario; scenarios with no attack in their training part are skipped
-    (thesis: harrison, santos, russellmitchell -- their attacks all fall in
+    scenario. Scenarios with no attack in their training part are skipped
+    (baseline: harrison, santos, russellmitchell, their attacks all fall in
     the last 30%). Same kind of test as the CSCAS walk-forward (train on the
     past of the same network), unlike LOSO.
   - "loso" (decided 2026-11-16, replaced 2026-11-21 as the harder test the
-    thesis never ran): leave-one-scenario-out. Fold i
+    the baselines never ran): leave-one-scenario-out. Fold i
     trains on the other scenarios' labelled groups and tests on scenario i's
     whole timeline. The scenarios run the same multi-step attack chain on
     different networks, so every stage of the held-out chain has been seen as
     an attack elsewhere. Look-back steps come from each group's own scenario.
   - "phase": within one scenario, one step per attack phase after the first
-    (train on everything before the phase, test up to the next phase; cut
+    (train on everything before the phase, test up to the next phase, cut
     halfway between phases). Kept for reference: later phases are different
     attack stages, so this tests transfer between stages, not between methods
-    (FINDINGS.md). A rolling 5% walk-forward is not an option on AIT-ADS: the
+   . A rolling 5% walk-forward is not an option on AIT-ADS: the
     1-3 attack phases per scenario are < ~4 h each, so its windows almost
-    never hold attacks on both sides (the collapsed cells of thesis §5.6).
+    never hold attacks on both sides (the collapsed cells).
 
 Two stages (optional, with a mining cache dir): mining is split from
 training. Stage 1 ("mine") runs mine -> gate -> condition dedupe -> firing
@@ -73,7 +73,7 @@ default) does both, mining only what isn't cached. On AIT-ADS the per-scenario
 look-back steps are cached on disk as well (CACHE_DIR/<scenario>/lookback/).
 
 Method settings are the mini experiment's documented defaults, not tuned
-(the tuning criterion is still open, see FINDINGS.md).
+(the tuning criterion is still open).
 """
 
 from __future__ import annotations
@@ -152,7 +152,7 @@ STOCHASTIC_MINERS = {"ripper", "mctsextent"}
 NO_MINING = "none"
 # Budget K for the comparison (decided 2026-11-11): about what the contrast
 # tree keeps after gate + dedupe on CSCAS (55-58 on the first two steps), so
-# the cap doesn't cut the thesis method down. Robustness: K in {10, 25, 50}.
+# the cap doesn't cut our method down. Robustness: K in {10, 25, 50}.
 COMPARISON_K = 60
 
 
@@ -170,12 +170,12 @@ class ComparisonConfig:
     # items, for the "no signature items" condition of Check 3).
     extra_exclude_fields: frozenset[str] = frozenset()
     # Base features left out of the base schema, for every arm incl. "none"
-    # (AIT-ADS shortcut check: hour_of_day, FINDINGS.md 2026-11-22).
+    # (AIT-ADS shortcut check: hour_of_day).
     base_exclude_features: frozenset[str] = frozenset()
     model: str = "rf"
     threshold_mode: str = "fixed"
     calibrated_recall_target: float = 0.9
-    # None = every step; an int caps the walk (smoke tests).
+    # None = every step. An int caps the walk (smoke tests).
     max_steps: int | None = None
     out_dir: Path | None = None
     experiment: str = "mining_comparison"
@@ -187,11 +187,11 @@ class ComparisonConfig:
     ait_ads_protocol: str = "split"  # "split" | "loso" | "phase"
     # split: the scenarios to run (None = every scenario in `scenarios`).
     # LOSO: the held-out scenarios to run folds for (None = every scenario in
-    # `scenarios`); training always pools all the other `scenarios`.
+    # `scenarios`). Training always pools all the other `scenarios`.
     test_scenarios: tuple[str, ...] | None = None
     # Two-stage runs (see run_comparison): "all" mines what isn't cached and
-    # trains; "mine" only mines and caches; "train" only loads cached mining
-    # output (error if missing) and trains; "prepare" only builds the
+    # trains. "mine" only mines and caches. "train" only loads cached mining
+    # output (error if missing) and trains. "prepare" only builds the
     # look-back cache (AIT-ADS).
     stage: str = "all"
     # Cache of each (step, method, mining seed)'s gated + deduped candidates,
@@ -200,12 +200,12 @@ class ComparisonConfig:
     # AIT-ADS: load look-back steps from CACHE_DIR/<scenario>/lookback/.
     use_lookback_cache: bool = True
     # AIT-ADS: label groups that mix benign and attack alerts as attack (any
-    # attack alert -> attack; GM_PLAN.md, decided 2026-11-20) instead of
+    # attack alert -> attack) instead of
     # dropping them from mining, training and evaluation. For the label-purity
-    # (H1) runs; off for the main comparison.
+    # (H1) runs. Off for the main comparison.
     mixed_as_attack: bool = False
     # Save every (arm, seed)'s per-group test scores (test_scores.csv.gz) and
-    # run the paired bootstrap over test groups (bootstrap.csv; see
+    # run the paired bootstrap over test groups (bootstrap.csv, see
     # score_bootstrap.py). On for AIT-ADS runs: 5 steps are too few for a
     # test across steps.
     save_test_scores: bool = False
@@ -235,11 +235,11 @@ class DatasetSpec:
     exclude_fields: set[str] = field(default_factory=set)
     include_fields: set[str] = field(default_factory=set)
     benign_gate_g: float | None = None
-    # Sets context_steps on groups (temporal methods); None = not available.
+    # Sets context_steps on groups (temporal methods). None = not available.
     attach_steps: Callable[[list[AlertGroup]], None] | None = None
 
 
-# --- Per-step pieces ------------------------------------------------------
+# Per-step pieces
 
 
 def _window_days(rows: list[AlertGroup]) -> float:
@@ -325,7 +325,7 @@ class MinedArm:
 
 
 # Bump when anything that changes a method's mined candidates changes in code
-# (miners, gate, dedupes, item table, look-back steps) -- the key below only
+# (miners, gate, dedupes, item table, look-back steps), the key below only
 # covers data and settings.
 MINING_CACHE_VERSION = 2  # 2: mine_seconds covers mine + gate + dedupes
 # Budget-only settings: the cached candidates come before the budget, so these
@@ -667,7 +667,7 @@ def run_step(
     return rows, feats
 
 
-# --- CSCAS walk-forward ---------------------------------------------------
+# CSCAS walk-forward
 
 
 def cscas_steps(
@@ -734,7 +734,7 @@ def cscas_steps(
     return steps, windows
 
 
-# --- AIT-ADS attack-phase walk --------------------------------------------
+# AIT-ADS attack-phase walk
 
 
 def attack_phases(groups: list[AlertGroup], gap_seconds: int) -> list[tuple[int, int]]:
@@ -794,7 +794,7 @@ def _ait_ads_spec(config: ComparisonConfig, scenarios, attach_steps) -> DatasetS
         dataset="ait_ads",
         base_schema=ait_ads_base_schema(config.base_exclude_features),
         # cscas_grouping groups hold one alert name, like a CSCAS
-        # SignatureID; other groupings fall back to the group id.
+        # SignatureID. Other groupings fall back to the group id.
         signature_of=_ait_signature,
         exclude_fields=leaky | set(exclude) | set(config.extra_exclude_fields),
         include_fields=set(include),
@@ -902,8 +902,8 @@ SPLIT_TEST_FRAC = 0.3
 def scenario_split(
     groups: list[AlertGroup], test_frac: float = SPLIT_TEST_FRAC
 ) -> tuple[list[AlertGroup], list[AlertGroup]]:
-    """The thesis's within-scenario split (baselines/_ait_ads_data.py):
-    `groups` are one scenario's labelled groups in time order; the first
+    """Our within-scenario split (baselines/_ait_ads_data.py):
+    `groups` are one scenario's labelled groups in time order. The first
     int((1 - test_frac) * n) train, the rest test."""
     cut = int(len(groups) * (1 - test_frac))
     return groups[:cut], groups[cut:]
@@ -917,7 +917,7 @@ def ait_ads_split_steps(
     """One step per scenario (config.test_scenarios, else config.scenarios):
     train on its first 70%, test on its last 30% (scenario_split). Scenarios
     with no attack in the training part are skipped (no rule or model can
-    learn the attack class); they're returned in the third frame with the
+    learn the attack class). They're returned in the third frame with the
     reason, the steps' window table in the second."""
     selected = config.test_scenarios or config.scenarios
     plan: list[dict] = []
@@ -952,7 +952,7 @@ def ait_ads_split_steps(
             groups, tr, te = data[s]
             if any(m in TEMPORAL for m in config.methods):
                 attach_lookback(config, s, groups)
-            # Steps are already on the groups; run_step's attach is a no-op.
+            # Steps are already on the groups. Run_step's attach is a no-op.
             spec = _ait_ads_spec(config, [s], lambda groups: None)
             yield Step(r["step_i"], tr, te, _window_days(te), scenario=s), spec
 
@@ -963,7 +963,7 @@ def ait_ads_loso_steps(
     config: ComparisonConfig,
 ) -> tuple[Callable[[], Iterator[tuple[Step, DatasetSpec]]], pd.DataFrame]:
     """Leave-one-scenario-out folds over config.scenarios. Every scenario's
-    groups stay in memory; their look-back steps are attached once up front,
+    groups stay in memory. Their look-back steps are attached once up front,
     one scenario's raw alerts at a time, so folds share them."""
     groups_by_scenario = {s: _load_ait_ads_groups(config, s) for s in config.scenarios}
     folds = loso_folds(groups_by_scenario, config.test_scenarios)
@@ -989,7 +989,7 @@ def ait_ads_loso_steps(
         if any(m in TEMPORAL for m in config.methods):
             for s, groups in groups_by_scenario.items():
                 attach_lookback(config, s, groups)
-        # Steps are already on every group; run_step's attach call is a no-op.
+        # Steps are already on every group. Run_step's attach call is a no-op.
         spec = _ait_ads_spec(config, groups_by_scenario, lambda groups: None)
         for i, (s, tr, te) in enumerate(folds):
             yield Step(i, tr, te, _window_days(te), scenario=s), spec
@@ -1124,7 +1124,7 @@ def run_comparison(config: ComparisonConfig) -> Path:
         skipped.to_csv(out_dir / "skipped.csv", index=False)
     if windows.empty:
         # Every selected scenario skipped (e.g. one split job per scenario):
-        # no results, only windows.csv / skipped.csv; merge_runs lists it.
+        # no results, only windows.csv / skipped.csv. Merge_runs lists it.
         print(f"No steps to run → {out_dir}")
         return out_dir
     print(
@@ -1168,7 +1168,7 @@ def run_comparison(config: ComparisonConfig) -> Path:
     return out_dir
 
 
-# --- Summary --------------------------------------------------------------
+# Summary
 
 SUMMARY_METRICS = (
     "f1",
@@ -1343,7 +1343,7 @@ def write_bootstrap_summary(out_dir: Path, scores: pd.DataFrame) -> None:
     print(f"Bootstrap ({time.perf_counter() - t0:.0f}s) → {out_dir / 'bootstrap.csv'}")
 
 
-# --- Merging per-fold runs --------------------------------------------------
+# Merging per-fold runs
 
 
 def merge_runs(run_dirs: list[Path], out_dir: Path) -> Path:

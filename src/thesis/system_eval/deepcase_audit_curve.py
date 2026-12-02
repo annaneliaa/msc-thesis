@@ -5,8 +5,8 @@ smallest rate at which the monitor still works.
 
 Runs: run_deepcase_ours.sh with VARIANTS=stratified_b0 and
 * POLICY=schedule AUDIT=on (retrain every window, audit labels in the pool),
-* POLICY=combined AUDIT=auto (our monitor; pattern validity needs the audit),
-at AUDIT_RATE in {0.01, 0.02, 0.05, 0.1}; the 5% runs are the B6 ones
+* POLICY=combined AUDIT=auto (our monitor, pattern validity needs the audit),
+at AUDIT_RATE in {0.01, 0.02, 0.05, 0.1}. The 5% runs are the B6 ones
 (folder without a _rate- suffix). The frozen run and the schedule run
 without audit are included as reference points (0 audit labels).
 

@@ -1,4 +1,4 @@
-"""Noise-aware monitor signals with a day-by-day baseline (observe-only; not
+"""Noise-aware monitor signals with a day-by-day baseline (observe-only, not
 wired into classify_action).
 
 The fixed-cutoff signals (PSI > 0.10, calibration drift > 0.05) have two
@@ -10,8 +10,8 @@ so every signal fires in every window.
 
 So "normal" is measured from real time blocks of the training week:
 1. Each statistic has a reference period cut into chronological blocks:
-   * input statistics (s1_max_psi): all of W_src (train + held-out split;
-     predicate firing rates are not fitted), in 24h blocks;
+   * input statistics (s1_max_psi): all of W_src (train + held-out split,
+     predicate firing rates are not fitted), in 24h blocks.
    * output statistics (score, s2, novelty): only W_src's held-out split
      (the model and mined patterns have seen the train split), in 12h blocks.
    Blocks smaller than MIN_BLOCK_FRACTION of the median block are dropped.
@@ -29,7 +29,7 @@ Statistics (all label-free except s2):
 * s1_max_psi:      max over single predicates of the two-bucket PSI of the
                    firing rate vs the reference rate (Signal 1).
 * s2_max_drift:    max over compound rules with >= min_samples labelled
-                   matches of |precision - reference precision| (Signal 2;
+                   matches of |precision - reference precision| (Signal 2,
                    needs labels).
 * score_psi:       10-bin PSI of the model's predicted attack probability.
 * flag_rate_shift: |share of groups at/above the model threshold - ref|.
@@ -50,7 +50,10 @@ from typing import Any, Sequence
 
 import numpy as np
 
-from thesis.monitor.predicate_eval import evaluate_all_conditions, evaluate_condition
+from thesis.monitor.predicate_eval import (
+    evaluate_all_conditions,
+    evaluate_condition,
+)
 from thesis.schemas.dynamic_schema import DynamicSchema
 from thesis.schemas.groups import AlertGroup
 
@@ -305,7 +308,7 @@ class NoiseAwareMonitor:
 
     def evaluate(self, rows: WindowRows) -> dict[str, float | bool | None]:
         """Per statistic: value (window vs the whole reference period),
-        threshold, elevated flag -- flat na_* columns."""
+        threshold, elevated flag, flat na_* columns."""
         if len(rows) == 0:
             return {}
         obs = _aggregate(rows, np.ones(len(rows), dtype=np.float32))

@@ -66,9 +66,7 @@ _DEFAULT_OUT_DIR = ARTIFACTS_DIR / "experiments" / "window_sweep"
 _BENIGN_LABEL = "false_positive"
 
 
-# ---------------------------------------------------------------------------
 # Data loading
-# ---------------------------------------------------------------------------
 
 
 def _alerts_source_path(scenario: str, filter_method: str | None) -> Path:
@@ -166,9 +164,7 @@ def load_and_tokenize(
     return tokenized
 
 
-# ---------------------------------------------------------------------------
 # In-memory snapshot builder (avoids disk I/O)
-# ---------------------------------------------------------------------------
 
 
 def _group_label_from_labels(alert_labels: set[str]) -> str:
@@ -248,9 +244,7 @@ def build_snapshots_in_memory(
     return snapshots
 
 
-# ---------------------------------------------------------------------------
 # Statistics
-# ---------------------------------------------------------------------------
 
 
 def compute_stats(snapshots: list[GroupSnapshot]) -> dict[str, Any]:
@@ -340,7 +334,7 @@ def compute_stats(snapshots: list[GroupSnapshot]) -> dict[str, Any]:
         # Recurring alert profiles within window.
         # profile_ratio = n_alerts / n_distinct_token_profiles:
         #   ratio > 1 means the same alert type (token combination) fires multiple
-        #   times within the window — the signal is diluted by repetition.
+        #   times within the window, the signal is diluted by repetition.
         "mean_profile_ratio": float(profile_ratios.mean()),
         "pct_profile_repeated": pct_profile_repeated,
         "mean_profiles": float(profile_counts.mean()),
@@ -358,9 +352,7 @@ def compute_stats(snapshots: list[GroupSnapshot]) -> dict[str, Any]:
     }
 
 
-# ---------------------------------------------------------------------------
 # Train/test split quality
-# ---------------------------------------------------------------------------
 
 
 def compute_split_stats(
@@ -420,9 +412,7 @@ def compute_split_stats(
     }
 
 
-# ---------------------------------------------------------------------------
 # Table printing
-# ---------------------------------------------------------------------------
 
 
 def _fmt(v: Any, precision: int = 1) -> str:
@@ -543,9 +533,7 @@ def print_all_tables(results: list[dict], train_frac: float = 0.7) -> None:
     print_split_table(results, train_frac)
 
 
-# ---------------------------------------------------------------------------
 # Plotting
-# ---------------------------------------------------------------------------
 
 _C_METHOD = {
     "fixed_window": "#4C72B0",
@@ -595,7 +583,7 @@ def plot_sweep(
     fig, axes = plt.subplots(2, 2, figsize=(12, 8))
     fig.suptitle(f"Fixed-window sweep — {scenario}", fontsize=12)
 
-    # ── (0,0) AlertGroup count vs window size ─────────────────────────────
+    # (0,0) AlertGroup count vs window size
     ax = axes[0, 0]
     for m in methods:
         ws, rows = _method_data(results, m)
@@ -616,7 +604,7 @@ def plot_sweep(
     ax.legend(fontsize=8)
     ax.grid(alpha=0.3, linewidth=0.5)
 
-    # ── (0,1) Mean alert_group size by label ───────────────────────────────
+    # (0,1) Mean alert_group size by label
     ax = axes[0, 1]
     for m in methods:
         ws, rows = _method_data(results, m)
@@ -652,7 +640,7 @@ def plot_sweep(
     ax.legend(fontsize=7, ncol=2)
     ax.grid(alpha=0.3, linewidth=0.5, which="both")
 
-    # ── (1,0) Token diversity ─────────────────────────────────────────────
+    # (1,0) Token diversity
     ax = axes[1, 0]
     for m in methods:
         ws, rows = _method_data(results, m)
@@ -687,7 +675,7 @@ def plot_sweep(
     ax.legend(fontsize=7, ncol=2)
     ax.grid(alpha=0.3, linewidth=0.5)
 
-    # ── (1,1) Profile recurrence ──────────────────────────────────────────
+    # (1,1) Profile recurrence
     ax = axes[1, 1]
     ax2 = ax.twinx()
     legend_handles: list = []
@@ -873,7 +861,7 @@ def plot_cross_scenario(
     fig.suptitle("Cross-scenario summary — fixed-window sweep", fontsize=13)
     gs = fig.add_gridspec(2, 2, hspace=0.45, wspace=0.38)
 
-    # ── A: heatmap ──────────────────────────────────────────────────────────
+    # A: heatmap
     ax = fig.add_subplot(gs[0, :])
 
     im = ax.imshow(mat, aspect="auto", cmap="RdYlGn", vmin=0, vmax=max(vmax, 1))
@@ -913,7 +901,7 @@ def plot_cross_scenario(
 
     colors = _SCENARIO_PALETTE[:n_scen]
 
-    # ── B: train attack % per scenario (fixed_window) ─────────────────────────
+    # B: train attack % per scenario (fixed_window)
     ax_c = fig.add_subplot(gs[1, 0])
     for i, scen in enumerate(scenarios):
         rows = [r for r in scenario_results[scen] if r["method"] == "fixed_window"]
@@ -936,7 +924,7 @@ def plot_cross_scenario(
     ax_c.legend(fontsize=7, ncol=2)
     ax_c.grid(alpha=0.3, linewidth=0.5)
 
-    # ── C: attack / benign size ratio per scenario (fixed_window) ─────────────
+    # C: attack / benign size ratio per scenario (fixed_window)
     ax_d = fig.add_subplot(gs[1, 1])
     for i, scen in enumerate(scenarios):
         rows = [r for r in scenario_results[scen] if r["method"] == "fixed_window"]
@@ -985,7 +973,7 @@ def plot_scenario_window_overview(
     filter_method: str | None = None,
 ) -> None:
     """
-    Matplotlib table — one row per (scenario, window), grouped by scenario.
+    Matplotlib table, one row per (scenario, window), grouped by scenario.
 
     Columns: Scenario | Window | [per method: Total, Benign, Attack, Att%]
     Attack count = n_attack + n_mixed (all non-benign alert_groups).
@@ -1077,10 +1065,10 @@ def plot_metrics_heatmap(
     filter_method: str | None = None,
 ) -> None:
     """
-    2×3 grid of (scenario × window) heatmaps — one metric per panel.
+    2×3 grid of (scenario × window) heatmaps, one metric per panel.
 
-      A  Attack %             (attack+mixed)/n_tx — class imbalance
-      B  Purity %              (benign+attack)/n_tx — no mixed-label tx
+      A  Attack %             (attack+mixed)/n_tx, class imbalance
+      B  Purity %              (benign+attack)/n_tx, no mixed-label tx
       C  Mean alerts/tx        alert_group richness
       D  Single-alert tx %     degenerate alert_groups (window too small?)
       E  Recurring profiles %  same alert type fires multiple times (window too large?)
@@ -1230,9 +1218,7 @@ def plot_metrics_heatmap(
     print(f"Metrics heatmap ({method}) saved → {out_path}")
 
 
-# ---------------------------------------------------------------------------
 # Orchestration
-# ---------------------------------------------------------------------------
 
 
 def _run_method(
@@ -1242,7 +1228,7 @@ def _run_method(
     window_s: float,
     train_frac: float = 0.7,
 ) -> dict[str, Any]:
-    # Pass float directly; Python's // operator handles floats fine (ts // 0.5 works).
+    # Pass float directly. Python's // operator handles floats fine (ts // 0.5 works).
     records = method_fn(alerts, window_size=window_s)
     snapshots = build_snapshots_in_memory(alerts, records)
     stats = compute_stats(snapshots)

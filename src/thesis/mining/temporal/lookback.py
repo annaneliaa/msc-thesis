@@ -4,7 +4,7 @@ shared by every temporal miner (PrefixSpan, MCTSExtent).
 One sequence per alert group: the alerts on the group's host from
 `window_minutes` before the group's start up to and including its end,
 bucketed into fixed time buckets (1 minute by default). Each bucket is one
-step, holding the set of items of its alerts; empty buckets are skipped. The
+step, holding the set of items of its alerts. Empty buckets are skipped. The
 sequence carries the group's label.
 
 Items per alert follow the token arm (`token_fields`): `short:<code>` (T0)
@@ -94,7 +94,7 @@ def alert_tokens(
 def load_ait_ads_raw_alerts(scenario: str, path: Path | None = None) -> pd.DataFrame:
     """Raw per-alert time/host/short/signature for one AIT-ADS scenario, from
     the canonical alerts.json pipeline.convert_ait_alerts_to_json writes.
-    Falls back to the raw CSV (data/alerts_csv/<scenario>_alerts.txt; the alert
+    Falls back to the raw CSV (data/alerts_csv/<scenario>_alerts.txt, the alert
     name is its `name` column) when that JSON hasn't been generated. Cached:
     treat the returned frame as read-only."""
     path = path or ARTIFACTS_DIR / "processed-data" / scenario / "alerts.json"
@@ -210,7 +210,7 @@ def attach_lookback_steps(
         tx.context_steps = lookback_steps(tx, index, window_minutes, bucket_seconds)
 
 
-# --- On-disk cache ------------------------------------------------------------
+# On-disk cache
 
 # Bump when lookback_steps / alert_tokens change what a step holds.
 LOOKBACK_CACHE_VERSION = 1

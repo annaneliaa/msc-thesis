@@ -14,7 +14,11 @@ from thesis.monitor.signals import (
     compute_signal_2,
 )
 from thesis.monitor.state import MonitorState
-from thesis.monitor.triggers import DEFAULT_CONSECUTIVE_WINDOWS, Action, classify_action
+from thesis.monitor.triggers import (
+    DEFAULT_CONSECUTIVE_WINDOWS,
+    Action,
+    classify_action,
+)
 from thesis.schemas.dynamic_schema import DynamicSchema
 from thesis.schemas.groups import AlertGroup
 
@@ -51,15 +55,15 @@ def run_monitor_window(
     """
     Pure decision function: computes both signals, advances `state` in
     place, classifies the action, returns a full snapshot. Never calls
-    DynamicSchemaRegistry.deploy() or any mining job -- system_eval/
+    DynamicSchemaRegistry.deploy() or any mining job, system_eval/
     monitor_attached.py calls this once per rolling window (same
     compute_window_bounds walk pattern as system_eval/rolling_walk_forward.py)
-    and decides, externally, whether to act on `action`; system_eval/
-    monitor_drift.py calls this too but only to observe -- it never acts.
+    and decides, externally, whether to act on `action`. System_eval/
+    monitor_drift.py calls this too but only to observe, it never acts.
 
     psi_threshold/cal_threshold default to the signals module's own
     placeholder constants (the values the monitor started with, never
-    confirmed against real data) -- pass the values selected by the
+    confirmed against real data), pass the values selected by the
     threshold sweep (Drift Signal EDA, Analysis 3) to deploy a tuned
     monitor instead.
     """

@@ -51,7 +51,7 @@ def _lock_for_fingerprint(fingerprint: str) -> threading.Lock:
     """One lock per fingerprint, so concurrent get_or_mine_* calls for
     *different* schemas never block each other, but two threads racing on
     the *same* fingerprint (e.g. the run_rolling_walk_forward.sh grid
-    firing rf and xgboost configs -- or both granularities under
+    firing rf and xgboost configs, or both granularities under
     baseline_split, where the source window is granularity-independent --
     concurrently via ThreadPoolExecutor) serialize instead of both writing
     /mining/deleting the same shared window-slice file. Without this, one
@@ -59,7 +59,7 @@ def _lock_for_fingerprint(fingerprint: str) -> threading.Lock:
     had just decided (via _resolve_window_slice_alert_groups_path's
     exists-check) it didn't need to write the file itself, producing either
     a FileNotFoundError or a truncated/empty-JSON read on the second
-    thread -- exactly the failure mode that silently dropped whole configs
+    thread, exactly the failure mode that silently dropped whole configs
     from a rolling_walk_forward run."""
     with _fingerprint_locks_guard:
         return _fingerprint_locks.setdefault(fingerprint, threading.Lock())
@@ -88,7 +88,7 @@ def _resolve_window_slice_alert_groups_path(
     """Serialize alert_groups[slice_start:slice_end] to its own file, named
     by (gran, win_idx, tag).
 
-    Only writes if the file doesn't already exist -- content is a
+    Only writes if the file doesn't already exist, content is a
     deterministic function of (alert_groups, gran, win_idx, tag), and
     mine_or_reuse_attribute_schema's cache fingerprint is sensitive to this
     file's mtime (see resolve_window_alert_groups_path for the same issue).
@@ -105,7 +105,7 @@ def _resolve_window_slice_alert_groups_path(
         # Write to a sibling temp file then atomically rename into place, so
         # a concurrent reader (e.g. another process not covered by this
         # module's in-process _lock_for_fingerprint) never observes a
-        # partially-written/empty file at win_path -- os.replace is atomic
+        # partially-written/empty file at win_path, os.replace is atomic
         # on POSIX and Windows.
         tmp_path = win_path.with_suffix(f".{os.getpid()}.{id(alert_groups)}.tmp")
         tmp_path.write_text(
@@ -127,7 +127,7 @@ def _resolve_window_train_alert_groups_path(
     train_frac: float,
 ) -> Path:
     """Serialize alert_groups[win_start:win_train_end] (the window's train
-    split) to its own file -- see _resolve_window_slice_alert_groups_path."""
+    split) to its own file, see _resolve_window_slice_alert_groups_path."""
     tf_tag = f"{train_frac:.6f}".rstrip("0").rstrip(".")
     return _resolve_window_slice_alert_groups_path(
         alert_groups,
@@ -177,7 +177,7 @@ def _mine_and_discard_slice(
     exclude_fields: set[str],
 ) -> tuple[Path, Path | None, dict]:
     """Mine using `slice_path` (already materialized by the caller because
-    the cache lookup missed), then delete it -- the mining job only ever
+    the cache lookup missed), then delete it, the mining job only ever
     reads it once, and the cache no longer needs it to exist. Deletes on
     failure too, so a crashed sweep doesn't leave the slice behind either."""
     try:
@@ -210,12 +210,12 @@ def get_or_mine_window_attribute_schema(
     granularity `gran`, using only that window's train split.
 
     `alert_groups` must already be the full scenario, chronologically
-    sorted; `alert_groups_path` is the base alert_groups_raw.json path used
+    sorted. `alert_groups_path` is the base alert_groups_raw.json path used
     to derive a sibling filename for the window's train-split file.
 
     Candidate fields excluded from mining default to
     attribute_features.default_leaky_attribute_fields(scenario) (e.g.
-    CSCAS's own SCAS/Similarity oracle fields) -- see
+    CSCAS's own SCAS/Similarity oracle fields), see
     attribute_schema_cache.mine_or_reuse_attribute_schema's docstring.
     """
     win_start, win_end, _ = compute_window_bounds(len(alert_groups), gran, win_idx)
@@ -306,11 +306,11 @@ def get_or_mine_slice_attribute_schema(
     fraction of one granularity window. The cache identity uses (gran=-1,
     win_idx=-1, slice bounds, tag) so these entries never collide with the
     windowed ones. win_start/win_end/win_train_end in the result all take
-    the slice bounds (win_train_end == slice_end -- no further held-out
-    split here; the caller already carved this slice as its train side).
+    the slice bounds (win_train_end == slice_end, no further held-out
+    split here, the caller already carved this slice as its train side).
 
     Candidate fields excluded from mining default to
-    attribute_features.default_leaky_attribute_fields(scenario) -- see
+    attribute_features.default_leaky_attribute_fields(scenario), see
     get_or_mine_window_attribute_schema's docstring.
     `extra_exclude_fields` are excluded on top of that default (e.g. the
     paper's Check 3 arm (c), attribute_features.CSCAS_SIGNATURE_DERIVED_FIELDS).
@@ -392,7 +392,7 @@ def get_or_mine_full_window_attribute_schema(
     extra_exclude_fields: set[str] | frozenset[str] | None = None,
 ) -> WindowSchemaResult:
     """Mine (or reuse a cached) attribute schema using the *entire* window
-    `win_idx` at granularity `gran` -- no train/test split within the window.
+    `win_idx` at granularity `gran`, no train/test split within the window.
 
     Sibling to get_or_mine_window_attribute_schema, for experiments (e.g.
     temporal_decay.py) that mine and train on a source window in full, then
@@ -401,7 +401,7 @@ def get_or_mine_full_window_attribute_schema(
     self-documenting "no held-out split" sentinel.
 
     Candidate fields excluded from mining default to
-    attribute_features.default_leaky_attribute_fields(scenario) -- see
+    attribute_features.default_leaky_attribute_fields(scenario), see
     get_or_mine_window_attribute_schema's docstring.
     `extra_exclude_fields` are excluded on top of that default (e.g. the
     paper's Check 3 arm (c), attribute_features.CSCAS_SIGNATURE_DERIVED_FIELDS).

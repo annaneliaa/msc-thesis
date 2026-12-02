@@ -1,5 +1,5 @@
 """
-Paper Check 2: precision gate on mined rules -- walk-forward gate off vs. on.
+Paper Check 2: precision gate on mined rules, walk-forward gate off vs. on.
 
 Arms (same mined schema per step, RF x seeds, baseline_split windows at
 gran 0.05): b (gate off) and b_g1.5 / b_g2 / b_g3 (rules failing
@@ -8,9 +8,9 @@ Writes per_step_results.csv, rules.csv (every mined rule per step with its
 attack rate on Wi and Wi+1 and the gate verdicts), predictions.csv.gz,
 ablation_summary.csv under artifacts/experiments/rule_precision_gate/<ts>/
 (mirrored to results/paper/rule-precision-gate/<ts>/ for a full run).
-Analysis: notebooks/paper/02_rule_precision_gate.ipynb.
+Analysis: notebooks/02_rule_precision_gate.ipynb.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_rule_precision_gate.py
     python src/thesis/scripts/system_eval/run_rule_precision_gate.py --max-steps 1 --seeds 0   # smoke test
 """

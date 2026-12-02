@@ -8,7 +8,7 @@ CSCAS: mines once into the mining cache (the main CSCAS run predates the
 cache), then trains each variant. AIT-ADS: the full comparison run already
 cached every fold's candidates, so the mine stage is a quick no-op.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_mining_budget_sweep.py --dataset cscas
     python src/thesis/scripts/system_eval/run_mining_budget_sweep.py --dataset ait_ads
     # AIT-ADS main protocol (without hour_of_day in the base features)

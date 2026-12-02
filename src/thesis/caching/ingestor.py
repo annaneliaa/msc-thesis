@@ -19,9 +19,7 @@ class CacheIngestor:
     def __init__(self, cache: TokenCache) -> None:
         self.cache = cache
 
-    # -------------------------
     # group ingestion
-    # -------------------------
     def ingest_groups(
         self,
         alerts: list[TokenizedAlert],

@@ -1,10 +1,10 @@
 """
-Settings sensitivity for the mining comparison (HANDOFF "Deferred" item 2):
-instead of tuning, every method -- the contrast tree included -- runs at three
+Settings sensitivity for the mining comparison:
+instead of tuning, every method, the contrast tree included, runs at three
 fixed settings of its main knob, with its default in the middle, and we check
 whether the paper's conclusions hold across all of them.
 
-Variants (SETTINGS_GRID): "default" is the main comparison; "low" / "high"
+Variants (SETTINGS_GRID): "default" is the main comparison. "low" / "high"
 move every method's knob down / up at once (each method's mining is
 independent, so one run per variant covers all five):
 
@@ -20,10 +20,10 @@ independent, so one run per variant covers all five):
   which floors the support at that value too, so lowering the min support
   alone below 0.05 changes nothing (found 2026-11-20: identical output).
 
-Scores: the comparison's own metric (PR-AUC; F1 alongside), seed-averaged per
+Scores: the comparison's own metric (PR-AUC, F1 alongside), seed-averaged per
 step / fold, then averaged. Per method, its worst and best variant are picked
-by that mean -- with test knowledge, so they are never reported as a method's
-score; the headline stays at the default.
+by that mean, with test knowledge, so they are never reported as a method's
+score. The headline stays at the default.
 
 Stress test per contrast (A vs. B): pair, fold by fold, one method at its
 best variant against the other at its worst, in both directions. A
@@ -100,7 +100,7 @@ def knob_value(method: str, variant: str) -> object:
     return SETTINGS_GRID[variant].get(field, getattr(MiniConfig(), field))
 
 
-# --- Summary ----------------------------------------------------------------
+# Summary
 
 
 def _seed_means(run_dirs: dict[str, Path], metric: str) -> pd.DataFrame:

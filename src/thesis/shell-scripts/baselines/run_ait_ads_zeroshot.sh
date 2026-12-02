@@ -1,34 +1,19 @@
 #!/usr/bin/env bash
-# Zero-shot AIT-ADS baseline sweep: runs ait_ads_zeroshot.py once per model
-# listed in MODELS below, each as its own OLLAMA_MODEL-scoped run --
-# ait_ads_zeroshot.py already loops every AIT-ADS scenario x grouping
-# method internally (AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS below to
-# run a subset of either), so this script only needs to loop MODELS, not
-# scenarios/grouping methods. Mirrors run_zeroshot.sh's conventions
-# (timestamped log under logs/, run_step wrapper, no `set -e` so one
-# model's failure doesn't abort the sweep).
+# Zero-shot LLM baseline on AIT-ADS: runs ait_ads_zeroshot.py once per model in
+# MODELS. The script loops over every scenario and grouping method itself.
+# alertbert grouping needs the `alertbert` conda env (graph-tool) and runs
+# separately via `conda run`.
 #
-# Like run_ait_ads_bert_securebert.sh, alertbert grouping needs the
-# `thesis-alertbert` conda env (graph-tool -- see _ait_ads_grouping.py's
-# module docstring); ait_ads_zeroshot.py's own deps (requests, sklearn) are
-# light enough to usually already be present there too, but this script
-# still runs alertbert separately via `conda run` for correctness rather
-# than assuming that.
+# ait_ads_zeroshot.py has QUICK_SANITY_CHECK = False. Set it to True for a
+# smoke run on a few rows per scenario.
 #
-# Before running for real: ait_ads_zeroshot.py has QUICK_SANITY_CHECK = False
-# hardcoded near the top already (unlike cscas_zeroshot.py, which defaults
-# True) -- flip it to True there first if you want a cheap smoke check on a
-# handful of rows per scenario before committing to a full run.
+# Requires a running Ollama server reachable from this machine. Each model in
+# MODELS is pulled through Ollama's HTTP API (POST /api/pull) before its run.
+# A failing model does not stop the sweep.
 #
-# Requires (see ait_ads_zeroshot.py's own docstring for details, same as
-# cscas_zeroshot.py's):
-#   - Ollama running on the DGX host (not in this container)
-#   - This container launched with --network host
-#   - Each model in MODELS gets pulled automatically via Ollama's HTTP API
-#     (POST /api/pull) before its eval run.
+# Environment: AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict the run.
 #
-# Run:
-#   nohup src/thesis/shell-scripts/baselines/run_ait_ads_zeroshot.sh > /dev/null 2>&1 &
+# Usage: src/thesis/shell-scripts/baselines/run_ait_ads_zeroshot.sh
 
 set -uo pipefail
 

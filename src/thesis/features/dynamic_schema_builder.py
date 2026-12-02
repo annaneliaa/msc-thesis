@@ -35,7 +35,7 @@ def _assign_numeric_predicate_ids(
 ) -> dict[str, str]:
     """
     token -> predicate_id for numeric-threshold predicates, keyed on
-    (field, operator) with the mined threshold value dropped -- so the same
+    (field, operator) with the mined threshold value dropped, so the same
     conceptual predicate is trackable across Vk versions for Signal-1 PSI
     purposes. A decision tree can independently split on the same
     (field, operator) in more than one leaf path (each leaf path only dedups
@@ -79,7 +79,7 @@ def build_dynamic_schema(
 ) -> DynamicSchema:
     """
     Build a deployment-scoped DynamicSchema (Vk) from one mining run's raw
-    stats -- the pre-concatenation frames attribute_mining_job.py produces
+    stats, the pre-concatenation frames attribute_mining_job.py produces
     internally, not its already-merged mined_df, since the split
     attack/benign counts needed here don't survive that concatenation.
 
@@ -91,7 +91,7 @@ def build_dynamic_schema(
 
     single_predicates: list[DynamicSinglePredicate] = []
 
-    # --- categorical/binary single predicates (contrast-set survivors) ---
+    # categorical/binary single predicates (contrast-set survivors)
     singles_df = contrast_stats_df[
         contrast_stats_df["itemset"].apply(lambda itemset: len(itemset) == 1)
     ]
@@ -122,7 +122,7 @@ def build_dynamic_schema(
             )
         )
 
-    # --- numeric-threshold single predicates (from decision-tree splits) ---
+    # numeric-threshold single predicates (from decision-tree splits)
     numeric_preds = [p for p in predicate_alphabet if p.operator in (">", "<=")]
     numeric_id_map = _assign_numeric_predicate_ids(numeric_preds)
 
@@ -159,7 +159,7 @@ def build_dynamic_schema(
             )
         )
 
-    # --- compound rules (decision-tree leaves) ---
+    # compound rules (decision-tree leaves)
     alphabet_by_token = {p.token: p for p in predicate_alphabet}
     compound_rules: list[DynamicCompoundRule] = []
     for _, row in leaf_rules_df.iterrows():
@@ -176,7 +176,7 @@ def build_dynamic_schema(
         confidence_benign = float(row["confidence_benign"])
         prediction = _direction(confidence_attack, confidence_benign)
         # Mined confidence = the leaf's PRECISION in its predicted class (share
-        # of the leaf's own groups with that label) -- the same quantity
+        # of the leaf's own groups with that label), the same quantity
         # monitor.signals.compute_signal_2 observes on incoming groups.
         # confidence_attack/_benign above are per-class RECALL (n_class_in_leaf
         # / n_class_total), so the old max(recall_attack, recall_benign) made

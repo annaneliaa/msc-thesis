@@ -1,8 +1,7 @@
-"""
-Fixed-window grouping baseline: linear sweep over an absolute group-size
-parameter (not a gap threshold, so no log-scale sweep here -- see
-time_delta.py for why that distinction matters), both host-split variants,
-every TEST_SCENARIOS entry. Writes results/fixed_window.json (+ _sizes.npz).
+"""Fixed-window grouping baseline. A linear sweep over an absolute group size,
+which is not a gap threshold, so there is no log-scale sweep (see
+time_delta.py). Both host-split variants and every TEST_SCENARIOS entry are
+run. Writes results/fixed_window.json and a _sizes.npz file.
 """
 
 from __future__ import annotations

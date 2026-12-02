@@ -5,20 +5,20 @@ Runs system_eval.monitor_attached.run_monitor_attached_experiment for one
 scenario: for each shortlisted symbolic config, mines a schema + Vk and
 fits a model once on window 0's train split (identical setup to
 run_monitor_drift.py), then walks the schema/model/Vk forward one window
-at a time -- but here the monitor's decision is actually acted on: a
+at a time, but here the monitor's decision is actually acted on: a
 sustained covariate-drift signal retrains the current model in place, a
 sustained calibration-drift signal remines a new schema+Vk and retrains
 against it. Every horizon is timed (fast-route encode+predict cost,
 workload-funnel escalation/suppression) and every retrain/remine event is
-timed and diffed against the schema it replaced -- see
+timed and diffed against the schema it replaced, see
 system_eval/monitor_attached.py's module docstring for the full design.
 
 --psi-threshold/--cal-threshold should be the values selected by Drift
-Signal EDA's threshold sweep (03_monitor_signal_drift.ipynb, Analysis 3),
+Signal EDA's threshold sweep,
 not the untuned module defaults run_monitor_drift.py's logged `elevated`
-column used -- pass them explicitly for a real run.
+column used, pass them explicitly for a real run.
 
-Usage:
+Usage
   # The parameter grid (configs/screening_mining_settings.yaml) x granularities,
   # with tuned thresholds from the Drift Signal EDA sweep
   python src/thesis/scripts/system_eval/run_monitor_attached.py cscas \\
@@ -55,7 +55,7 @@ _DEFAULT_MINING_SETTINGS = (
 )
 
 # CSCAS baseline's own train/test boundary (baselines/cscas_base.py's
-# split_time) -- mirrors run_temporal_decay.py / run_monitor_drift.py's own
+# split_time), mirrors run_temporal_decay.py / run_monitor_drift.py's own
 # constant of the same name/value.
 _CSCAS_BASELINE_SPLIT_TIME = "2022-01-26 06:23:21+02:00"
 

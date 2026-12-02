@@ -4,7 +4,7 @@ miner, via the `wittgenstein` library (MIT).
 Input is the shared item table:
   - categorical items stay 0/1 columns, so a rule condition is either the
     item (col=1) or its negation (col=0, written as a "!=" predicate with the
-    NOT_<col> token the decision-tree rules already use);
+    NOT_<col> token the decision-tree rules already use).
   - each numeric field becomes ONE categorical column whose value is the
     name of its quantile-bin item, so a condition picks one bin.
 wittgenstein's own numeric handling is the same mechanism (equal-frequency
@@ -71,7 +71,7 @@ def mine_ripper(
     classes: tuple[str, ...] = ("attack", "benign"),
     **ripper_params: Any,
 ) -> pd.DataFrame:
-    """One RIPPER fit per class in `classes`; extra keyword arguments go to
+    """One RIPPER fit per class in `classes`. Extra keyword arguments go to
     wittgenstein.RIPPER (defaults otherwise)."""
     frame = ripper_input(table)
     y = table.y.to_numpy()

@@ -2,7 +2,7 @@
 Experiment 3: Rolling / Walk-Forward Evaluation.
 
 Purpose: for a shortlisted (feature_set, mining_setting, granularity, model)
-config -- the output of Experiment 1 (screening_sweep.py +
+config, the output of Experiment 1 (screening_sweep.py +
 thesis.metrics.config_selection), the same shortlist Experiment 2 uses --
 give an aggregate, low-noise "how good is this config in general use"
 estimate by sliding across the entire timeline and retraining at every
@@ -13,39 +13,39 @@ improvement a perfect always-retrain policy buys, which is what Experiment
 4's drift monitor gets compared against.
 
 feature_set is one of "baseline", "symbolic", "cscas_full", or
-"cscas_full_symbolic" -- see temporal_decay.py's module docstring for what
-each means; the cscas_full base-column logic (incl. dropping `scas` for a
+"cscas_full_symbolic", see temporal_decay.py's module docstring for what
+each means. The cscas_full base-column logic (incl. dropping `scas` for a
 one-class model) is imported from there rather than duplicated.
 
-config.source_split_mode picks what step 0's window (W_src) is -- identical
+config.source_split_mode picks what step 0's window (W_src) is, identical
 semantics and WindowScheme machinery to temporal_decay.py's own
 source_split_mode: "window0" (default) walks the whole timeline, windows
-0..n(g)-1; "baseline_split" fixes step 0 to the CSCAS baseline's own
+0..n(g)-1. "baseline_split" fixes step 0 to the CSCAS baseline's own
 train/test boundary (independent of g), and every subsequent step walks
-only the post-split remainder at granularity g -- so this experiment's
+only the post-split remainder at granularity g, so this experiment's
 step sequence lines up 1:1 with a temporal_decay.py/monitor_drift.py run
 using the same source_split_mode, letting all three be overlaid on the
 same horizon axis. For a given granularity g, walking i = 0 .. n(g)-2
 (n(g)-1 steps total):
 
-  1. Mine a schema on the *full* step window Wi -- no held-out split within
+  1. Mine a schema on the *full* step window Wi, no held-out split within
      Wi, unlike screening_sweep/temporal_decay's train-split-only mining
      (mining.window_schema_cache.get_or_mine_full_window_attribute_schema,
      or its slice-based sibling get_or_mine_slice_attribute_schema under
      "baseline_split"). Those experiments hold back part of a window
-     because they evaluate on that same window; here the held-out
+     because they evaluate on that same window. Here the held-out
      evaluation set is the disjoint window Wi+1, so all of Wi is available
      to mine and train on.
   2. Fit the config's model on all of Wi's encoding.
-  3. Decide a threshold from Wi's own (in-sample) scores -- same method
+  3. Decide a threshold from Wi's own (in-sample) scores, same method
      (flat 0.5, or calibrated-recall) at every step, per the experiment
      spec's requirement that the threshold-decision rule be locked in once
-     and applied consistently; only the *value* varies step to step, since
+     and applied consistently. Only the *value* varies step to step, since
      it's recomputed from that step's own freshly-fit model.
   4. Encode W(i+1) under Wi's schema, evaluate the model at that threshold.
   5. Also compute SHAP and LIME signed importances (thesis.training.explain)
-     for *every* schema feature, on a sample of W(i+1) -- the same window
-     the metrics are scored on -- against a background sample drawn from Wi
+     for *every* schema feature, on a sample of W(i+1), the same window
+     the metrics are scored on, against a background sample drawn from Wi
      (the data the model was just mined+fit on). Unlike Experiment 2, there
      is no frozen W_src here: both the background and the explained sample
      are step-local, redrawn fresh every step since the model itself is
@@ -58,11 +58,11 @@ same horizon axis. For a given granularity g, walking i = 0 .. n(g)-2
      same reasoning: no analytic SHAP explainer, PermutationExplainer
      dominates the run's cost).
   6. Discard the schema and model. The next step re-mines and retrains from
-     scratch on W(i+1) -- no accumulation, no state carried forward.
+     scratch on W(i+1), no accumulation, no state carried forward.
 
 Outputs: per_step_results.csv (one row per config x step), a
 walk_forward_summary.csv (mean/std of auc/f1/fpr per config across all
-steps -- the headline "how good is this in general" number),
+steps, the headline "how good is this in general" number),
 explanations.csv (long format: one row per config x step x
 method[shap|lime] x feature), lime_fidelity.csv (one row per config x step:
 LIME's own local-surrogate R^2, averaged over that step's explained
@@ -121,7 +121,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 _EXPERIMENTS_DIR = _ROOT / "artifacts" / "experiments" / "rolling_walk_forward"
 # A default run's output dir is also copied here, verbatim, as the curated,
 # human-facing home for rolling-walk-forward results (see temporal_decay.py's
-# _RESULTS_MIRROR_DIR -- same pattern). Skipped when the caller passes an
+# _RESULTS_MIRROR_DIR, same pattern). Skipped when the caller passes an
 # explicit results_dir.
 _RESULTS_MIRROR_DIR = RESULTS_DIR / "sys-eval" / "rolling-walk-forward"
 
@@ -132,10 +132,10 @@ SUMMARY_METRICS = ["auc", "f1", "fpr"]
 class WindowFit:
     """Everything produced by mining+fitting one step's training window Wi:
     the schema, the fitted model, the decision threshold, and Wi's own
-    encoding (X_fit) -- the SHAP/LIME background sample for this step is
+    encoding (X_fit), the SHAP/LIME background sample for this step is
     drawn from X_fit, since there's no frozen W_src to draw it from once
-    the way Exp2 does; every step redraws its own. Unlike Exp2's
-    SourceWindowFit there's no held-out X_test -- Wi has no internal split,
+    the way Exp2 does. Every step redraws its own. Unlike Exp2's
+    SourceWindowFit there's no held-out X_test, Wi has no internal split,
     the held-out evaluation set is the disjoint window Wi+1."""
 
     schema: FeatureSchema
@@ -146,7 +146,7 @@ class WindowFit:
     X_fit: pd.DataFrame
     # Every-step adaptation cost (system-operationality instrumentation):
     # unlike temporal_decay.py's SourceWindowFit (paid once, at h=0), this
-    # is the "always retrain" anchor -- every step pays it again.
+    # is the "always retrain" anchor, every step pays it again.
     # mining_wall_s/mining_cpu_s are None for feature_set in
     # {"baseline", "cscas_full"} (no mining call that step).
     mining_wall_s: float | None = None
@@ -164,9 +164,9 @@ def _exclude_tag(fields) -> str:
 
 def _step_bounds(scheme: WindowScheme, gran: float, step_idx: int) -> tuple[int, int]:
     """Row bounds of walk step `step_idx`'s training window Wi. step_idx=0 is
-    W_src (scheme.source_bounds -- window 0 under "window0", or the CSCAS
+    W_src (scheme.source_bounds, window 0 under "window0", or the CSCAS
     baseline's fixed train/test boundary under "baseline_split", independent
-    of gran); step_idx>=1 is the step_idx'th horizon window
+    of gran). Step_idx>=1 is the step_idx'th horizon window
     (scheme.target_bounds), which walks only the post-split remainder under
     "baseline_split". Under "window0" this reproduces the pre-WindowScheme
     behavior exactly: step i trains on window i, evaluates on window i+1."""
@@ -196,12 +196,12 @@ def fit_window(
     the *full* step window `win_idx` (see _step_bounds), fit `cfg.model` on
     all of it, and decide a threshold from its own in-sample scores. Returns
     None (with a warning printed, never raises) if the mining setting can't
-    be resolved or the window turns out to be single-class -- both
+    be resolved or the window turns out to be single-class, both
     non-fatal, "this step can't run" conditions the caller is expected to
     skip past.
 
     `extra_exclude_fields` drops further candidate fields from mining on top
-    of the scenario's default leaky set (paper Check 3, arm (c)); the slice
+    of the scenario's default leaky set (paper Check 3, arm (c)). The slice
     tag gets a suffix so its temp slice/run name never collides with the
     default arm's. `model_seed` overrides the model's random_state (None =
     the factory default)."""
@@ -247,7 +247,7 @@ def fit_window(
         _t0_mine = time.perf_counter()
         _tc0_mine = time.process_time()
         if scheme.mode == "baseline_split":
-            # win_idx==0 is W_src -- the CSCAS baseline's fixed train/test
+            # win_idx==0 is W_src, the CSCAS baseline's fixed train/test
             # boundary, independent of gran (see _step_bounds), so its tag
             # excludes gran too, unlike step>=1's post-split horizon
             # windows, which do depend on it.
@@ -312,7 +312,7 @@ def fit_window(
 
     # fit_scored_model, not a bare get_model_factory(cfg.model)().fit(X, y):
     # it hands every supervised model class-imbalance-aware kwargs
-    # (class_weight="balanced" / scale_pos_weight -- see its docstring),
+    # (class_weight="balanced" / scale_pos_weight, see its docstring),
     # which matters for xgboost in particular (unweighted, it sits at a
     # low-recall corner at a flat 0.5 on this scenario's imbalance). logreg
     # and rf hardcode "balanced" in their own factory entry either way, so
@@ -355,16 +355,16 @@ def _explanation_rows(
     config: RollingWalkForwardConfig,
 ) -> tuple[list[dict], list[dict]]:
     """SHAP + LIME signed importances for one step, long format (one row per
-    method x feature) -- explains this step's freshly-fit model on a sample
+    method x feature), explains this step's freshly-fit model on a sample
     of W(i+1) (the same window the metrics are scored on), against a
     background sample drawn from Wi (what the model was just fit on). Both
-    are step-local and redrawn every step -- unlike temporal_decay.py, there
+    are step-local and redrawn every step, unlike temporal_decay.py, there
     is no frozen W_src background to reuse across steps. Every schema
     feature is recorded (top_n = full width): together with
     per_step_results.csv, this answers both "what did this step's schema
     mine" (every feature gets a row here) and "which of those moved the
     model's output on the held-out window" (the importance/rank columns).
-    Each method's failure is independent -- a LIME crash shouldn't drop the
+    Each method's failure is independent, a LIME crash shouldn't drop the
     SHAP rows already computed, and vice versa."""
     rows: list[dict] = []
     fidelity_rows: list[dict] = []
@@ -425,7 +425,7 @@ def _explanation_rows(
 
 def _build_walk_forward_summary(per_step_df: pd.DataFrame) -> pd.DataFrame:
     """One row per config: mean/std of auc, f1, and fpr across every step
-    actually run -- the headline "how good is this in general" number,
+    actually run, the headline "how good is this in general" number,
     directly comparable across configs and against Experiment 2's
     fixed-source-window results."""
     if per_step_df.empty:
@@ -468,7 +468,7 @@ def run_rolling_walk_forward_experiment(config: RollingWalkForwardConfig) -> Pat
     fidelity_rows: list[dict] = []
 
     # Shortlisted configs are independent (each mines/fits/evaluates entirely
-    # on its own windows) -- run them concurrently instead of one at a time.
+    # on its own windows), run them concurrently instead of one at a time.
     # See TemporalDecayConfig.n_jobs for why this is a thread pool, not
     # processes.
     print(
@@ -561,7 +561,7 @@ def run_rolling_walk_forward_experiment(config: RollingWalkForwardConfig) -> Pat
     write_hardware_info(out_dir)
 
     # Mirror the finished run into the curated results/ tree (unless the
-    # caller chose their own output location). Best-effort -- a copy failure
+    # caller chose their own output location). Best-effort, a copy failure
     # must not lose the primary run under out_dir.
     if config.results_dir is None:
         mirror_dir = _RESULTS_MIRROR_DIR / scenario / ts

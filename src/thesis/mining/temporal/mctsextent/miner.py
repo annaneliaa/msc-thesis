@@ -7,13 +7,13 @@ non-redundant patterns by WRAcc (theta = non-redundancy threshold). It runs
 once per class to get attack- and benign-leaning patterns.
 
 Patterns are sequences of itemsets, so they're written as itemset_sequence
-features (steps joined with STEP_ITEM_SEP); the encoder checks them in order
+features (steps joined with STEP_ITEM_SEP). The encoder checks them in order
 with the same subset-in-later-step rule upstream's is_subsequence uses, and
 n_attack / n_benign are counted with that rule here.
 
 Reproducibility: upstream stops on a wall-clock budget or an iteration cap.
 `iterations` is the cap and `time_budget` defaults to effectively unlimited,
-so a seeded run does the same work on any machine; pass a time_budget to
+so a seeded run does the same work on any machine. Pass a time_budget to
 bound runtime instead (then results depend on machine speed).
 """
 

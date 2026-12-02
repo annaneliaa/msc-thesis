@@ -1,27 +1,15 @@
-"""
-Same experimental setup as ait_ads_rf.py (data loading, split, per-
-(grouping_method, scenario) loop, two training-pool conditions) -- swaps
-RandomForestClassifier for LogisticRegression, matching cscas_logreg.py's
-relationship to cscas_base.py.
+"""Same setup as ait_ads_rf.py (data loading, split, per-(grouping method,
+scenario) loop, two pool conditions) with LogisticRegression in place of the
+RandomForest, as cscas_logreg.py does for cscas_base.py.
 
-Unlike cscas_logreg.py, no `-1`-sentinel imputation is needed here: CSCAS's
-base schema has a `-1` "not applicable" sentinel in 3 of its 5 columns (see
-cscas_logreg.py's module docstring); AIT-ADS's base schema
-(hour_of_day/n_alerts/n_sigs/n_hosts/n_shorts, from
-encoders/baseline.py's compute_ait_ads_baseline_features) has no such
-sentinel -- every value is a real count or hour, so a plain StandardScaler
-on all 5 columns is sufficient.
+No sentinel imputation is needed here. The AIT-ADS base schema (hour_of_day,
+n_alerts, n_sigs, n_hosts, n_shorts) has no -1 sentinel, so a plain
+StandardScaler on all 5 columns is enough.
 
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
+Existing results are skipped. Set AIT_ADS_FORCE=1 to rerun everything.
+AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict the run.
 
-Resumable: skips a (grouping_method, scenario) combo whose results/*.json
-already exists, so a partial run followed by a restart doesn't redo
-everything from scratch. Set AIT_ADS_FORCE=1 to force a full re-run.
-
-Run:
-    cd src/thesis/baselines
-    python ait_ads_logreg.py
+Run from src/thesis/baselines with python ait_ads_logreg.py.
 """
 
 import os
@@ -39,7 +27,10 @@ from thesis.baselines._ait_ads_data import (
 )
 from thesis.baselines._ait_ads_grouping import LEAKAGE_SCENARIOS, LEARNED_METHODS
 from thesis.baselines._results import results_exist, save_baseline_results
-from thesis.baselines._sampling import class_weighted_pool, random_undersample_pool
+from thesis.baselines._sampling import (
+    class_weighted_pool,
+    random_undersample_pool,
+)
 from thesis.configs import load_scenarios
 
 FEATURE_COLS = ["hour_of_day", "n_alerts", "n_sigs", "n_hosts", "n_shorts"]

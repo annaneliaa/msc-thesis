@@ -5,8 +5,13 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from thesis.experiments._shared import LABEL_MAP
-from thesis.mining.common.attribute_features import compute_candidate_attribute_features
-from thesis.monitor.predicate_eval import evaluate_all_conditions, evaluate_condition
+from thesis.mining.common.attribute_features import (
+    compute_candidate_attribute_features,
+)
+from thesis.monitor.predicate_eval import (
+    evaluate_all_conditions,
+    evaluate_condition,
+)
 from thesis.schemas.dynamic_schema import DynamicSchema
 from thesis.schemas.groups import AlertGroup
 
@@ -14,7 +19,7 @@ PSI_ELEVATED_THRESHOLD = 0.1
 PSI_SIGNIFICANT_THRESHOLD = 0.2
 # Re-derived 2026-11-23 from the fixed-code monitor_drift rerun
 # (20261123_204614) with notebook 03's Analysis 3 sweep: 0.05 is the highest
-# value that still detects decay in all 4 configs; >= 0.06 never triggers at
+# value that still detects decay in all 4 configs. >= 0.06 never triggers at
 # gran 0.1. The old 0.10 predates the Signal 2 recall->precision fix.
 CALIBRATION_DRIFT_THRESHOLD = 0.05
 DEFAULT_MIN_SAMPLES_SIGNAL_2 = 30
@@ -63,20 +68,20 @@ def compute_signal_1(
 ) -> list[PredicateSignal]:
     """
     p_expected = attack_support*base_attack_rate +
-    benign_support*(1-base_attack_rate) (spec formula); p_observed =
+    benign_support*(1-base_attack_rate) (spec formula). P_observed =
     fraction of incoming_groups where the predicate's condition holds.
 
     compute_candidate_attribute_features(tx) is called once per group (it
-    does real per-group computation, not a cheap lookup -- see
+    does real per-group computation, not a cheap lookup, see
     mining/common/attribute_features.py), not once per predicate.
 
     psi_threshold overrides the module-default PSI_ELEVATED_THRESHOLD for
-    `elevated` -- the observe-only monitor_drift.py experiment leaves this
+    `elevated`, the observe-only monitor_drift.py experiment leaves this
     at the default and lets the notebook re-simulate elevation post-hoc at
-    swept thresholds; monitor_attached.py passes the value selected by that
+    swept thresholds. Monitor_attached.py passes the value selected by that
     sweep so the reactive policy actually acts on it. `significant` always
-    uses the fixed PSI_SIGNIFICANT_THRESHOLD -- only the elevation cutoff is
-    swept in the thesis's threshold-selection step.
+    uses the fixed PSI_SIGNIFICANT_THRESHOLD, only the elevation cutoff is
+    swept in our threshold-selection step.
     """
     feats_by_group = [
         compute_candidate_attribute_features(tx) for tx in incoming_groups
@@ -122,7 +127,7 @@ def compute_signal_2(
 ) -> list[RuleSignal]:
     """
     For every compound rule, filter labeled_incoming_groups (group_label in
-    {"benign","attack"}) to those matching all of the rule's conditions; if
+    {"benign","attack"}) to those matching all of the rule's conditions. If
     fewer than min_samples match, emit a RuleSignal with
     observed_confidence=None/drift=None/elevated=False. Otherwise
     observed_confidence is the fraction of matching rows whose true label
@@ -130,7 +135,7 @@ def compute_signal_2(
     mined confidence.
 
     cal_threshold overrides the module-default CALIBRATION_DRIFT_THRESHOLD
-    for `elevated` -- see compute_signal_1's psi_threshold for why this is
+    for `elevated`, see compute_signal_1's psi_threshold for why this is
     a parameter rather than always the module constant.
     """
     feats_by_group = [

@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 #
-# Settings-sensitivity check for the mining comparison, CSCAS (HANDOFF
-# "Deferred" 2): Eclat / contrast tree / RIPPER at the low, default and high
+# Settings-sensitivity check for the mining comparison, CSCAS: Eclat / contrast tree / RIPPER at the low, default and high
 # value of their main knob (mining_settings_sweep.SETTINGS_GRID), walk-forward
 # as in the main comparison, then the spread and the best-vs-worst stress test.
-# One process; mining is cached per setting.
+# One process. Mining is cached per setting.
 #
 # AIT-ADS uses the parallel launcher instead:
 #   SETTINGS_VARIANT=low  src/thesis/shell-scripts/paper/run_mining_comparison_ait_ads.sh
 #   SETTINGS_VARIANT=high src/thesis/shell-scripts/paper/run_mining_comparison_ait_ads.sh
 # then run_mining_settings_sweep.py --summarize (see its docstring).
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_mining_settings_sweep.sh
-# Smoke test:
+# Smoke test
 #   MAX_STEPS=2 SEEDS=0 src/thesis/shell-scripts/paper/run_mining_settings_sweep.sh
 
 set -uo pipefail

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 
-# Files written during mining as debug/intermediate artifacts — not read by any downstream code.
+# Files written during mining as debug/intermediate artifacts, not read by any downstream code.
 _INTERMEDIATE_FILES = [
     "prepared_alert_groups.csv",
     "tidsets.json",
@@ -52,7 +52,7 @@ def iter_pattern_matches(
 ):
     """Lazy indexed_pattern_matches: yields one pattern's match set at a time,
     so a caller that only needs counts (or one block of columns) never holds
-    every pattern's matches at once -- ~30k patterns x ~120k fixed_window
+    every pattern's matches at once, ~30k patterns x ~120k fixed_window
     sequences ran a PrefixSpan job to ~100 GB (2026-11-21)."""
     needed = [set(tokens_of(p)) for p in patterns]
     index = token_index(sequences, set().union(*needed) if needed else set())
@@ -82,7 +82,7 @@ def indexed_pattern_matches(
     `contains` only runs on the intersection of the patterns' tokens' posting
     sets (usually a small fraction). Replaced a process pool that gave each of
     os.cpu_count() workers its own copy of the sequences (~54 GB on the
-    20-core DGX for one fold, 2026-11-17)."""
+    20-core server for one fold, 2026-11-17)."""
     return list(iter_pattern_matches(sequences, patterns, contains, tokens_of))
 
 
@@ -393,15 +393,15 @@ def filter_mined_itemsets(
     """
     Apply quality filters to a mined itemsets DataFrame.
 
-    Applied in order:
-      1. Size bounds    — min_k <= k <= max_k
-      2. Occurrence     — support_count >= min_support_count
-      3. Discriminative — |support_diff| >= min_abs_support_diff,
+    Applied in order
+      1. Size bounds, min_k <= k <= max_k
+      2. Occurrence, support_count >= min_support_count
+      3. Discriminative, |support_diff| >= min_abs_support_diff,
                           confidence_attack >= min_confidence_attack,
                           confidence_attack <= max_confidence_attack,
                           confidence_benign >= min_confidence_benign,
                           overlap <= max_overlap
-      4. Non-redundancy — drop itemsets that are a proper subset of a larger
+      4. Non-redundancy, drop itemsets that are a proper subset of a larger
                           itemset that already passed filters 1-3
 
     Parameters
@@ -413,13 +413,13 @@ def filter_mined_itemsets(
     min_support_count : minimum absolute occurrence count.
     min_abs_support_diff : minimum |support_target - support_other|.
     min_confidence_attack : minimum confidence_attack.
-    max_confidence_attack : maximum confidence_attack; drop patterns that appear
+    max_confidence_attack : maximum confidence_attack. Drop patterns that appear
         too frequently in attacks (useful when mining benign-only features).
         None disables this filter.
     min_confidence_benign : minimum confidence_benign.
     max_overlap : maximum allowed class overlap, defined as
         min(support_benign, support_attack) / max(support_benign, support_attack).
-        0.0 keeps only class-pure itemsets; 1.0 applies no overlap filtering.
+        0.0 keeps only class-pure itemsets. 1.0 applies no overlap filtering.
         None disables this filter.
     remove_subsumed : if True, remove proper-subset duplicates after filtering.
     """
@@ -458,7 +458,7 @@ def filter_mined_itemsets(
 
     out = out.loc[mask].reset_index(drop=True)
 
-    # 4. Non-redundancy — applied last so smaller itemsets survive when their
+    # 4. Non-redundancy, applied last so smaller itemsets survive when their
     #    supersets failed the quality filters above.
     if remove_subsumed:
         out = remove_subset_subsumed(out)
@@ -511,9 +511,7 @@ def filter_or_patterns(
     return out.loc[mask].reset_index(drop=True)
 
 
-# ---------------------------------------------------------------------
 # Sequence mining utilities
-# ---------------------------------------------------------------------
 
 
 def sequence_contains_pattern(
@@ -702,9 +700,7 @@ def select_top_sequences_per_class(
     return out
 
 
-# -----------------------------------------------------------------
 # Itemset sequence mining utilities
-# -----------------------------------------------------------------
 
 
 def itemset_sequence_contains_pattern(
@@ -871,9 +867,7 @@ def save_filtered_sequence_views(
     features.to_csv(output_dir / "feature_sequences.csv", index=False)
 
 
-# -----------------------------------------------------------------
 # Advanced sequence quality filtering
-# -----------------------------------------------------------------
 
 
 def _compute_item_supports(df: pd.DataFrame, support_col: str) -> dict[str, float]:
@@ -900,7 +894,7 @@ def add_lift_scores(
 
     lift > 1 means the sequence co-occurs more than expected by independence.
     Rows where any item has no k=1 entry (e.g., filtered out as infrequent)
-    receive NaN — they will fail a min_lift filter if one is applied.
+    receive NaN, they will fail a min_lift filter if one is applied.
     Works for both item sequences (tuple[str]) and itemset sequences
     (tuple[frozenset[str]]): items in each step are flattened for the product.
     """
@@ -970,18 +964,18 @@ def filter_mined_sequences(
     """
     Apply quality filters to a mined sequences DataFrame.
 
-    Applied in order:
-      1. Length         — k >= min_k  (k=1 rarely informative, k=2 weak signal)
-      2. Occurrence     — support_count >= min_support_count
-      3. Discriminative — |support_diff| >= min_abs_support_diff,
+    Applied in order
+      1. Length, k >= min_k  (k=1 rarely informative, k=2 weak signal)
+      2. Occurrence, support_count >= min_support_count
+      3. Discriminative, |support_diff| >= min_abs_support_diff,
                           confidence_attack >= min_confidence_attack,
                           confidence_attack <= max_confidence_attack,
                           confidence_benign >= min_confidence_benign,
                           overlap <= max_overlap
-      4. Novelty        — lift >= min_lift  (skipped when min_lift is None)
-                          lift = support / prod(k=1 item supports); items
+      4. Novelty, lift >= min_lift  (skipped when min_lift is None)
+                          lift = support / prod(k=1 item supports). Items
                           below min_support have no k=1 entry and yield NaN
-      5. Non-redundancy — drop sequences that are a proper prefix of another
+      5. Non-redundancy, drop sequences that are a proper prefix of another
                           sequence that already passed filters 1-4
 
     Parameters
@@ -992,14 +986,14 @@ def filter_mined_sequences(
     min_support_count : minimum absolute occurrence count in the target group.
     min_abs_support_diff : minimum |support_target - support_other|.
     min_confidence_attack : minimum confidence_attack.
-    max_confidence_attack : maximum confidence_attack; drop patterns that appear
+    max_confidence_attack : maximum confidence_attack. Drop patterns that appear
         too frequently in attacks (useful when mining benign-only features).
         None disables this filter.
     min_confidence_benign : minimum confidence_benign.
     min_lift : if given, require lift >= min_lift.
     max_overlap : maximum allowed class overlap, defined as
         min(support_benign, support_attack) / max(support_benign, support_attack).
-        0.0 keeps only class-pure sequences; 1.0 applies no overlap filtering.
+        0.0 keeps only class-pure sequences. 1.0 applies no overlap filtering.
         None disables this filter.
     remove_subsumed : if True, remove proper-prefix duplicates after filtering.
     support_col : support column used for lift computation.
@@ -1047,7 +1041,7 @@ def filter_mined_sequences(
 
     out = out.loc[mask].reset_index(drop=True)
 
-    # 5. Non-redundancy — applied last so short sequences survive when their
+    # 5. Non-redundancy, applied last so short sequences survive when their
     #    extensions failed the quality filters above.
     if remove_subsumed:
         out = remove_prefix_subsumed(out)

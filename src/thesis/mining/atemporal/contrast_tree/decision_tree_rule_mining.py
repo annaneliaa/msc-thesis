@@ -21,10 +21,10 @@ def build_training_matrix(
     """
     Select only the categorical columns that survived Step 1 and concatenate
     with all numeric base columns (Similarity, SignatureMatchesPerDay, etc.,
-    kept regardless of Step 1's outcome -- the tree does its own numeric
+    kept regardless of Step 1's outcome, the tree does its own numeric
     feature selection via its split criterion). X_cat/X_num/column_predicate_map
     come from Step 1's single pass over alert_groups
-    (attribute_contrast_mining.build_categorical_predicate_matrix) -- this is
+    (attribute_contrast_mining.build_categorical_predicate_matrix), this is
     pure column selection, no per-group recomputation.
     """
     keep_cols = [c for c in surviving_categorical_columns if c in X_cat.columns]
@@ -54,7 +54,7 @@ def fit_rule_tree(
     That's above sklearn's internal near-zero cutoff (~2.22e-16) that would
     otherwise auto-stop a pure node, so without this the tree "splits" that
     residual noise down to 0 and reports it as a rule with two children that
-    are both actually just the same pure class -- zero real discriminative
+    are both actually just the same pure class, zero real discriminative
     content, despite looking like a legitimate leaf pair. 1e-9 sits far above
     that float-noise floor but far below any real split's impurity decrease
     (a genuine split here typically drops impurity by multiple orders of
@@ -105,8 +105,8 @@ def _merge_predicate_into_path(
     A root-to-leaf path can split on the same continuous attribute more than
     once (CART re-selects whichever feature locally maximises impurity
     reduction at each node independently), e.g. "x <= 173.7" near the root and
-    "x <= 143.7" further down. Keeping both is redundant -- the tighter bound
-    already implies the looser one -- and reads like the rule fit an exact
+    "x <= 143.7" further down. Keeping both is redundant, the tighter bound
+    already implies the looser one, and reads like the rule fit an exact
     value rather than a threshold. Keep only the tightest bound per
     (attribute, operator).
     """
@@ -141,7 +141,7 @@ def extract_leaf_rules(
     Walk the fitted tree's structure, decode each leaf's root-to-leaf path
     into AttributePredicate conditions, and compute each leaf's real
     support/confidence from actual sample assignment (tree.apply), not the
-    tree's internal node values -- those are class-weighted sums when
+    tree's internal node values, those are class-weighted sums when
     class_weight is set, not raw counts.
     """
     tree_ = tree.tree_
@@ -237,7 +237,7 @@ def _passes_round_significance_floor(
     Round >= 2 gate, mirroring Step 1's own significance bar
     (attribute_contrast_mining.filter_contrast_survivors /
     ContrastSetFilterConfig) so a later round can't be kept purely for not
-    re-covering earlier rounds' rows -- it also has to be a non-trivial
+    re-covering earlier rounds' rows, it also has to be a non-trivial
     pattern. Same growth_rate formula as Step 1's predicate_support_stats:
     confidence_attack / confidence_benign (both already computed by
     extract_leaf_rules the same way Step 1 computes them), reciprocal for
@@ -277,7 +277,7 @@ def _fit_class_rounds(
     earlier kept round covers (redundancy_overlap_threshold). A rejected
     candidate's features are still excluded and the next candidate is tried
     immediately. Rounds >= 2 must also clear round_min_coverage and
-    round_min_growth_rate (_passes_round_significance_floor); round 1 is exempt.
+    round_min_growth_rate (_passes_round_significance_floor). Round 1 is exempt.
 
     The search stops early only when every column is excluded or a tree cannot
     split. max_diverse_rounds=1 (default) fits one tree and returns its leaves
@@ -374,30 +374,28 @@ def fit_and_extract_rules(
 ) -> tuple[pd.DataFrame, list[AttributePredicate]]:
     """
     Fit Step 2's decision tree(s) and return leaf rules, already tagged with
-    source_label -- the caller doesn't need to re-derive it the way it still
+    source_label, the caller doesn't need to re-derive it the way it still
     must for Step 1's survivors_df.
 
     Single-tree mode (tree_config.max_depth_attack is None): one tree fit at
     max_depth, every leaf kept regardless of class. Identical to calling
     fit_rule_tree + extract_leaf_rules directly, the behavior every existing
-    caller (attribute_mining_job.py, monitor_drift.py,
-    dynamic_schema_service.py) already relies on -- those callers are
+    caller (attribute_mining_job.py, monitor_drift.py) already relies on, those callers are
     unaffected by this function existing since they never set
     max_depth_attack. Exception: if tree_config.diverse_rounds_class is
     also set (e.g. "benign"), diverse-round search (_fit_class_rounds) runs
-    for just that polarity instead -- for a caller like the anomaly-mining
+    for just that polarity instead, for a caller like the anomaly-mining
     scripts that only ever keeps one class's leaves anyway (their own
     discard_attack_patterns step drops the rest), so there's no reason to
     also fit a whole second, unused attack-facing tree the way two-tree
     mode's benign+attack split does.
 
     Two-tree mode (tree_config.max_depth_attack is not None): two trees are
-    fit on the same (X, y) -- one at max_depth (kept for its benign-leaning
+    fit on the same (X, y), one at max_depth (kept for its benign-leaning
     leaves), one at max_depth_attack (kept for its attack-leaning leaves) --
     so the two classes' leaf quality can be tuned independently instead of
-    one shared depth trying to serve both at once. See
-    attribute_mining_sweep_eda.ipynb section 5.3 for why a shared max_depth
-    can't do this: mean_tree_precision_attack and mean_tree_recall_benign
+    one shared depth trying to serve both at once. A shared max_depth
+    cannot do this because mean_tree_precision_attack and mean_tree_recall_benign
     move in opposite directions as depth increases, so no single depth
     clears both a precision floor and a recall floor simultaneously. The
     returned predicate alphabet is the union of both trees' alphabets

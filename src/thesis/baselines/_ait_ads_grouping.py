@@ -1,25 +1,21 @@
-"""Materialize alertbert and deepcase groupings into the on-disk cache format
-that the standard pipeline produces for fixed_window, time_delta and
-cscas_grouping, so nothing downstream depends on the grouping method.
+"""Writes alertbert and deepcase groupings to the on-disk cache format used for
+fixed_window, time_delta and cscas_grouping, so nothing downstream depends on
+the grouping method.
 
-The standard pipeline cannot do this itself: GroupingConfig has no fields
-for AlertBERT's delta/theta or DeepCASE's train_alerts/train_id. The grouping
-sweeps call group_alerts_alertbert/group_alerts_deepcase directly but only
-persist quality metrics, so this module runs the same calls and feeds the
-result through CacheIngestor/TokenCache.
+The standard pipeline cannot do this because GroupingConfig has no fields for
+AlertBERT's delta and theta or DeepCASE's train_alerts and train_id. The
+sweeps only persist quality metrics, so this module runs the same calls and
+feeds the result through CacheIngestor and TokenCache.
 
-Operating points are the lowest mean `mixed_frac` rows (best purity) in
+The operating points are the rows with the lowest mean mixed_frac in
 baselines/grouping/results/{alertbert,deepcase}.json, hardcoded below.
 
-Leakage guard: the pretrained AlertBERT checkpoint and the DeepCASE
-ContextBuilder were trained on shaw, wardbeck, wheeler and wilson, so
-baseline results for these methods are only valid for fox, harrison,
-russellmitchell and santos.
+Both the pretrained AlertBERT checkpoint and the DeepCASE ContextBuilder were
+trained on shaw, wardbeck, wheeler and wilson, so results for these methods
+are only valid for fox, harrison, russellmitchell and santos.
 
-DeepCASE limitation: the ContextBuilder has a closed event vocabulary. A
-scenario with an unseen event type (santos) makes context_builder.forward()
-raise ValueError on every retry. Retraining on a broader corpus would be a
-separate decision.
+The DeepCASE ContextBuilder has a closed event vocabulary. A scenario with an
+unseen event type (santos) makes context_builder.forward() raise ValueError.
 """
 
 from __future__ import annotations
@@ -33,19 +29,18 @@ from thesis.grouping.window_sweep import load_and_tokenize
 ALERTBERT_BEST = {"delta": 1.5, "theta": 1024.0}  # mean mixed_frac ~= 0.000039
 DEEPCASE_BEST = {"context_length": 2, "eps": 1.0}  # mean mixed_frac ~= 0.010367
 
-# Both the AlertBERT checkpoint and the DeepCASE ContextBuilder were trained
-# on these 4 -- grouping them with either method here would be leakage.
+# Both the AlertBERT checkpoint and the DeepCASE ContextBuilder were trained on
+# these 4, so grouping them with either method would leak.
 LEAKAGE_SCENARIOS = {"shaw", "wardbeck", "wheeler", "wilson"}
 
 LEARNED_METHODS = {"alertbert", "deepcase"}
 
 
 def materialize_learned_grouping(scenario: str, method: str, cache_dir: Path) -> None:
-    """Populate cache_dir with an alertbert/deepcase grouping for `scenario`,
-    in the same TokenCache format the standard ingestion pipeline uses.
-    Raises on a leakage scenario rather than silently producing a
-    misleading result. Skips (like ingest_ait_alert_batch does) if the
-    cache is already populated."""
+    """Populate cache_dir with an alertbert or deepcase grouping for scenario, in the
+    standard TokenCache format. Raises on a leakage scenario and skips if the
+    cache is already populated.
+    """
     if method not in LEARNED_METHODS:
         raise ValueError(
             f"materialize_learned_grouping only handles {LEARNED_METHODS}, got {method!r}"

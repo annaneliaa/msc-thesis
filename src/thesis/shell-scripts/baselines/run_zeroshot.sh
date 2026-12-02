@@ -1,25 +1,16 @@
 #!/usr/bin/env bash
-# Zero-shot baseline sweep: runs cscas_zeroshot.py once per model listed in
-# MODELS below, each as its own OLLAMA_MODEL-scoped run. Mirrors
-# run_overnight.sh's conventions (timestamped log under logs/, run_step
-# wrapper, no `set -e` so one model's failure doesn't abort the sweep).
+# Zero-shot LLM baseline on CSCAS: runs cscas_zeroshot.py once per model in
+# MODELS.
 #
-# Before running for real: cscas_zeroshot.py has QUICK_SANITY_CHECK = True
-# hardcoded near the top -- flip it to False there once you've smoke-tested
-# each model works end-to-end, otherwise every run below is a 50-row smoke
-# check, not the full 20,000-row eval subsample.
+# cscas_zeroshot.py has QUICK_SANITY_CHECK = True, which evaluates only 50
+# rows. Set it to False for the full 20,000-row eval subsample.
 #
-# Requires (see cscas_zeroshot.py's own docstring for details):
-#   - Ollama running on the DGX host (not in this container)
-#   - This container launched with --network host
-#   - Each model in MODELS gets pulled automatically via Ollama's HTTP API
-#     (POST /api/pull) before its eval run -- NOT the `ollama` CLI, which
-#     only exists on the host, not inside this container. The API call
-#     blocks (stream:false) until the pull finishes, so this doubles as a
-#     fail-fast check if Ollama itself isn't reachable.
+# Requires a running Ollama server reachable from this machine. Each model in
+# MODELS is pulled through Ollama's HTTP API (POST /api/pull), which blocks
+# until the pull finishes and so also checks that Ollama is reachable. A
+# failing model does not stop the sweep.
 #
-# Run:
-#   nohup src/thesis/shell-scripts/baselines/run_zeroshot.sh > /dev/null 2>&1 &
+# Usage: src/thesis/shell-scripts/baselines/run_zeroshot.sh
 
 set -uo pipefail
 

@@ -8,9 +8,9 @@ system (system_eval.synthetic_drift), we inject controlled drift into the
 test events from window `inject_from_h` on, keep every label unchanged, run
 frozen DeepCASE (cached W0 ContextBuilder, the 5.2 run's tuned settings) and
 log every monitor signal per window: the mapped ones (feedback precision,
-per-cluster precision, coverage; escalated + audit labels) and the
+per-cluster precision, coverage, escalated + audit labels) and the
 DeepCASE-native ones (manual-queue reason shares). False alarms = windows
-2..inject_from_h-1 (window 1 is the reference); detection = windows
+2..inject_from_h-1 (window 1 is the reference). Detection = windows
 inject_from_h..N.
 
 DeepCASE only sees an event's signature and its host's earlier events, so
@@ -18,17 +18,17 @@ the injections change those (labels never change):
 
 * attack_mimics_benign: an attack event takes the signature AND host of a
   random W0 benign event, so its context looks benign too (harmful: attacks
-  auto-labelled benign);
+  auto-labelled benign).
 * benign_mimics_attack: a benign event takes an attack event's signature and
-  host (harmful: false alarms);
+  host (harmful: false alarms).
 * new_signature: an event gets one of a few never-seen signature ids
-  (unknown event type -> manual queue);
+  (unknown event type -> manual queue).
 * context_shift: an event gets a random host from the W0 pool, so its context
-  sequence is unfamiliar (low confidence -> manual queue);
+  sequence is unfamiliar (low confidence -> manual queue).
 * benign_mix_shift: a benign event takes the signature and host of a
   minority benign signature's event (meant to be harmless).
 Changing an event's host also changes the context of that host's later
-events -- a side effect DeepCASE's sequencing makes unavoidable.
+events, a side effect DeepCASE's sequencing makes unavoidable.
 """
 
 from __future__ import annotations
@@ -120,7 +120,7 @@ def _donor_rows(ev: CscasEvents, cls: int, minority: bool = False) -> np.ndarray
 def inject(
     ev: CscasEvents, injection: Injection, start_row: int, seed: int = 0
 ) -> CscasEvents:
-    """Copy of `ev` with rows >= start_row perturbed per `injection`; labels,
+    """Copy of `ev` with rows >= start_row perturbed per `injection`. Labels,
     timestamps, group ids and every earlier row unchanged."""
     if injection.kind == "none":
         return ev
@@ -181,7 +181,7 @@ def run_injection(
     audit_rate: float,
     correction: str = "none",
 ) -> pd.DataFrame:
-    """Frozen DeepCASE on the injected events; per-window metrics + every
+    """Frozen DeepCASE on the injected events. Per-window metrics + every
     monitor signal. `provider_factory(ev) -> AttentionProvider`."""
     start = inject_start_row(ev, gran, inject_from_h)
     ev_i = inject(ev, injection, start, seed)

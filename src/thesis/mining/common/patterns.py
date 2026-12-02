@@ -10,14 +10,14 @@ Every miner emits a *pattern frame*, one row per pattern:
     n_attack      int              mining-window attack groups it fires on
     n_benign      int              mining-window benign groups it fires on
 
-Optional column:
+Optional column
     predicates    tuple[AttributePredicate, ...]  the AND the pattern means,
                   for atemporal patterns whose conditions aren't plain item-table
                   items (a RIPPER negation, a decision-tree split threshold).
                   When present and non-empty it overrides the item lookup.
 
 add_pattern_stats() derives support and precision from the counts the same
-way for every method; select_budget() keeps the top K; patterns_to_schema()
+way for every method. Select_budget() keeps the top K. Patterns_to_schema()
 writes the result into the existing SymbolicFeatureSchema, so the encoder,
 the precision gate (system_eval/rule_precision_gate.py) and the model treat
 every method identically.
@@ -48,7 +48,7 @@ def add_pattern_stats(
 
     support          share of all mining-window groups the pattern fires on
     support_<class>  share of that class's groups it fires on (per-class
-                     coverage; stored as confidence_<class> in the schema,
+                     coverage, stored as confidence_<class> in the schema,
                      the same meaning the contrast-tree rows have there)
     precision_attack attack rate among groups where it fires
     lean_precision   precision in its own leaning class
@@ -85,7 +85,7 @@ def select_budget(df: pd.DataFrame, k: int, per_class: bool = False) -> pd.DataF
     """Keep the top-k patterns by score (lean_precision * support).
 
     per_class=False: one pool. per_class=True: ceil(k/2) attack-leaning and
-    the rest benign-leaning; if one class has fewer patterns than its share,
+    the rest benign-leaning. If one class has fewer patterns than its share,
     the other fills the remainder, so every method still gets k features when
     it has k. Which variant the paper uses is an open decision.
     Requires add_pattern_stats() first.
@@ -182,7 +182,7 @@ def patterns_to_schema(
 
     Atemporal patterns (items from the item table) become an AND of the
     items' AttributePredicate tokens, evaluated by the encoder's predicate
-    path; their predicates go into the schema's alphabet. A row's own
+    path. Their predicates go into the schema's alphabet. A row's own
     `predicates` (when the column exists and is non-empty) is used instead
     of looking its items up in the item table. Sequence patterns
     (mining_type in SEQUENCE_MINING_TYPES) keep their ordered items and are

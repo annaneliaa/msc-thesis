@@ -33,7 +33,7 @@ train_id: it only names the disk cache entry and is not derived from
 train_alerts' content, so a stale model is reused if the same train_id is
 passed with different alerts. Build it with train_id_for_scenarios() from
 the scenario list, which is order-independent. Changes to the underlying
-alert data are not detected; delete artifacts/cache/deepcase/<key>/ in that
+alert data are not detected. Delete artifacts/cache/deepcase/<key>/ in that
 case.
 """
 
@@ -73,7 +73,7 @@ DEFAULT_MIN_SAMPLES = 5
 DEFAULT_THRESHOLD = 0.2
 DEFAULT_CLUSTER_ITERATIONS = 100
 DEFAULT_CLUSTER_BATCH_SIZE = 1024
-# Fixed single seed per training config (not multi-seed averaging) -- SGD
+# Fixed single seed per training config (not multi-seed averaging), SGD
 # training is otherwise non-deterministic run to run.
 DEFAULT_SEED = 0
 
@@ -84,7 +84,7 @@ def train_id_for_scenarios(scenarios: list[str]) -> str:
     e.g. train_id_for_scenarios(["wilson", "shaw", "wardbeck", "wheeler"])
     == train_id_for_scenarios(["shaw", "wardbeck", "wheeler", "wilson"])
     == "shaw+wardbeck+wheeler+wilson". Use this instead of hand-writing a
-    train_id string -- see the "train_id stability" note in the module
+    train_id string, see the "train_id stability" note in the module
     docstring for why an ad hoc string risks either silently reusing a
     stale cache entry or fragmenting the cache with redundant entries for
     what is actually the same training set.
@@ -97,8 +97,8 @@ def train_id_for_scenarios(scenarios: list[str]) -> str:
 class DeepCaseGroupableAlert(Protocol):
     """
     Structural type for alerts this method can run on. DeepCASE was designed
-    around an "event type" + "machine" pair, so -- like AlertBERT's protocol
-    variant -- this needs `.short` in addition to the generic GroupableAlert
+    around an "event type" + "machine" pair, so, like AlertBERT's protocol
+    variant, this needs `.short` in addition to the generic GroupableAlert
     protocol in thesis.grouping.group_alerts. TokenizedAlert satisfies this
     already.
     """
@@ -143,11 +143,11 @@ def _build_tensors(
     Preprocessor.sequence() once over train_alerts + target_alerts combined,
     so both share one event-id vocabulary, then splitting the result back
     into train/target halves using the known split index (safe because
-    Preprocessor.sequence() preserves input row order -- see module
+    Preprocessor.sequence() preserves input row order, see module
     docstring).
 
     Preprocessor.sequence() always returns CPU tensors, so every split is
-    moved to `device` here -- the one choke point both halves pass through.
+    moved to `device` here, the one choke point both halves pass through.
     train_X/train_y would technically work uncopied too (ContextBuilder.fit()
     moves its inputs internally), but target_X/target_y genuinely need this:
     Interpreter.attended_context() -> ContextBuilder.query()/.predict() never
@@ -233,7 +233,7 @@ def _fit_or_load_context_builder(
         return context_builder
 
     # Seeded before construction (not just .fit()) so weight initialisation
-    # is reproducible too -- fixed single seed per config, per the project's
+    # is reproducible too, fixed single seed per config, per the project's
     # choice not to average multiple SGD training runs.
     torch.manual_seed(seed)
 
@@ -287,7 +287,7 @@ def _cluster_ids_to_records(
     via the anchor-id convention used across group_alerts.py (first alert_id
     seen for a cluster becomes its anchor). Cluster id -1 (DBSCAN noise or
     below-confidence-threshold, both folded into -1 by DeepCASE) gets no
-    such anchor -- each -1 alert becomes its own singleton group, since
+    such anchor, each -1 alert becomes its own singleton group, since
     folding every -1 alert into one group would misrepresent purity. These
     records also get is_outlier=True, so metrics that need to distinguish a
     genuine rejection from an ordinary one-alert group (e.g. coverage) can.
@@ -296,7 +296,7 @@ def _cluster_ids_to_records(
     lets the two -1 causes be told apart for `reason`, since cluster_ids
     alone collapses both to the same value: an alert absent from `mask`
     never cleared the confidence threshold and was never even handed to
-    DBSCAN ("deepcase_low_confidence"); an alert present in `mask` but
+    DBSCAN ("deepcase_low_confidence"). An alert present in `mask` but
     still clustered -1 was scored by DBSCAN and called noise
     ("deepcase_dbscan_noise").
     """
@@ -366,7 +366,7 @@ def _cluster_from_vectors(
     Replicates Interpreter.cluster()'s post-attended_context logic (DBSCAN
     per target-event group, offsetting labels to stay globally unique,
     scattering back through mask) starting from precomputed vectors/mask
-    instead of recomputing them -- Interpreter.cluster() itself always
+    instead of recomputing them, Interpreter.cluster() itself always
     recomputes attention internally and has no way to accept precomputed
     vectors, so this is necessary to make an eps sweep cheap.
     """
@@ -413,12 +413,12 @@ def group_alerts_deepcase_many_eps(
     against ONE trained ContextBuilder and ONE attention-query pass, instead
     of recomputing the (expensive) attention-query optimization once per
     eps. Use this instead of calling group_alerts_deepcase in a loop over
-    eps -- context_length/hidden_size/num_layers/LSTM still require
+    eps, context_length/hidden_size/num_layers/LSTM still require
     retraining (a fresh entry in artifacts/cache/deepcase/), but eps is a
     DBSCAN-only parameter applied on top of the same precomputed vectors.
 
     `device` (None/"auto"/"cpu"/"cuda"/"mps"/...) is resolved once via
-    thesis.grouping._device.resolve_device -- see that module for the
+    thesis.grouping._device.resolve_device, see that module for the
     mps->cuda->cpu auto-detect order.
 
     Returns a dict keyed by each value in eps_values (not deduplicated --
@@ -505,7 +505,7 @@ def group_alerts_deepcase(
     artifacts/cache/deepcase/.
 
     context_length/hidden_size/num_layers/LSTM are ContextBuilder
-    architecture parameters -- changing any of them requires retraining
+    architecture parameters, changing any of them requires retraining
     (a fresh cache entry). eps/min_samples/threshold are Interpreter-only
     clustering parameters applied on top of whatever ContextBuilder is
     already cached, so sweeping just those is cheap.

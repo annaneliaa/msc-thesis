@@ -11,14 +11,14 @@ for the full experiment design, and thesis.metrics.shortlist for the
 shortlist file format (feature_set,mining_setting,granularity,model columns).
 
 By default the shortlist is built on the fly as every entry in the
-mining-settings YAML (configs/screening_mining_settings.yaml -- the curated
+mining-settings YAML (configs/screening_mining_settings.yaml, the curated
 downstream parameter grid) crossed with --granularities x --models, plus a
 baseline row per (granularity, model). That YAML is the single input: no
 feasible-config CSV, no notebook export step, no real-evaluation ranking.
 To change what runs, edit the YAML. --shortlist overrides this with a
 pre-built CSV.
 
-Usage:
+Usage
   # The parameter grid (configs/screening_mining_settings.yaml) x granularities
   python src/thesis/scripts/system_eval/run_temporal_decay.py cscas \\
       --granularities 0.1 0.25 0.5
@@ -68,7 +68,7 @@ _DEFAULT_MINING_SETTINGS = (
     _REPO / "src" / "thesis" / "configs" / "screening_mining_settings.yaml"
 )
 
-# The CSCAS baseline's chronological train/test boundary -- mirrors
+# The CSCAS baseline's chronological train/test boundary, mirrors
 # baselines/cscas_base.py's split_time. Used as the default
 # --source-split-time when --source-split-mode baseline_split is requested
 # for cscas without an explicit instant.

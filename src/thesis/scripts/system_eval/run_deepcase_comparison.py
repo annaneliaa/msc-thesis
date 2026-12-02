@@ -1,5 +1,5 @@
 """
-DeepCASE on CSCAS, frozen (DeepCASE comparison plan, step 5.2) -- see
+DeepCASE on CSCAS, frozen (DeepCASE comparison plan, step 5.2), see
 thesis.system_eval.deepcase_comparison.
 
 Tunes context length x tau_confidence x eps on W0 (paper App. D), trains the
@@ -11,7 +11,7 @@ Writes config.json, tuning.csv, windows.csv, horizon_metrics.csv, budget.csv,
 summary.txt and seed<k>/{test_predictions,analyst_items}.parquet +
 train_clusters.csv under artifacts/experiments/deepcase_comparison/cscas/<ts>/.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_deepcase_comparison.py
     # paper defaults, no tuning:
     python src/thesis/scripts/system_eval/run_deepcase_comparison.py --no-tune

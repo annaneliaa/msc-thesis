@@ -4,14 +4,14 @@ Paper Check 1: re-select the two-tree mining settings on W0 only.
 Splits W0 (CSCAS baseline train period) 80/20 in time order, sweeps
 max_depth x max_depth_attack x min_samples_leaf x max_diverse_rounds
 (2 x 3 x 3 x 3 = 54 mines on tuning-train, RF x 5 seeds each), scores every
-point on tuning-val, and compares the thesis-rule and PR-AUC picks with
+point on tuning-val, and compares our rule and PR-AUC picks with
 Table E.13. Writes stage1_survivors.csv, stage2_grid.csv (checkpointed per
-grid point), selection.csv, thesis_rule_trace.csv under
+grid point), selection.csv, ref_rule_trace.csv under
 artifacts/experiments/mining_setting_selection/<ts>/ (mirrored to
 results/paper/mining-setting-selection/<ts>/ for a full run). Analysis:
-notebooks/paper/01_mining_setting_selection.ipynb.
+notebooks/01_mining_setting_selection.ipynb.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_mining_setting_selection.py
     python src/thesis/scripts/system_eval/run_mining_setting_selection.py --smoke   # 2 grid points, 1 seed
 """

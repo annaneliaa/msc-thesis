@@ -1,36 +1,20 @@
-"""
-CSCAS sensitivity sweep (secondary): a robustness check, not a search for a
-better operating point. cscas_grouping.py's SessionLength=300s/
-SessionTimeout=60s are the authors' own validated production settings,
-tuned for Suricata's alert density specifically -- CSCAS-style grouping has
-since been generalized here to all three IDS sources, so it's a fair
-question whether 60s/300s still makes sense once the input population has
-changed.
+"""CSCAS sensitivity sweep. This is a robustness check, not a search for a
+better operating point. The SessionLength=300s and SessionTimeout=60s of
+cscas_grouping.py are the authors' validated settings, tuned for Suricata.
+Grouping is applied here to all three IDS sources, so it is fair to ask
+whether they still make sense.
 
-Varies each parameter one at a time rather than a full factorial --
-session_timeout in {30, 60, 120} with session_length held at its primary
-value (300), and session_length in {150, 300, 600} with session_timeout
-held at its primary value (60). The two grids share the 60/300 primary
-point, so this is 5 real group_alerts_cscas/evaluate calls per scenario,
-not 3x3=9 -- a full factorial would answer "what's the best CSCAS-shaped
-grouping we can find," which is deliberately not the question here, and
-would require interpreting interaction effects nobody asked about. Each
-row is tagged `varied` ("session_timeout"/"session_length") and
-`varied_value` (the swept value), so the two grids can be filtered and
-plotted independently.
+Each parameter is varied one at a time. session_timeout takes 30, 60 and 120
+with session_length at 300, and session_length takes 150, 300 and 600 with
+session_timeout at 60. The grids share the 60/300 point, so each scenario
+needs 5 grouping calls instead of the 9 of a full factorial. Rows are tagged
+with `varied` and `varied_value` so the grids can be filtered separately.
 
-Deliberately its own script/artifact (results/cscas_grouping_sensitivity.json,
-no _sizes.npz -- not needed by any plot here), recomputing the 60/300
-primary point independently rather than reading cscas_grouping.py's
-artifact, to avoid a run-order dependency between the two scripts (cheap,
-no training either way). This isolation from the primary result is now
-structural -- separate process, separate file, separate artifact -- not
-just a DataFrame-naming convention: mixing these rows into
-cscas_grouping.json would let a sensitivity setting compete with the
-primary config for CSCAS's "best-reduction setting" slot in the combined
-cross-method comparison, which would misrepresent CSCAS's operating point
-since the primary config is a validated default, not something to
-cherry-pick against.
+Results go to results/cscas_grouping_sensitivity.json. The primary point is
+recomputed here instead of read from cscas_grouping.py, which avoids a
+run-order dependency. Keeping these rows out of cscas_grouping.json also stops
+a sensitivity setting from competing with the validated default for CSCAS's
+best-reduction slot in the cross-method comparison.
 """
 
 from __future__ import annotations
@@ -74,10 +58,8 @@ def main() -> None:
     for scenario, alerts in alerts_by_scenario.items():
         alert_index = alert_index_by_scenario[scenario]
 
-        # The authors' validated config -- computed once, then reused (not
-        # recomputed) for whichever grid below reaches its own primary
-        # value, since it's the shared point where both one-at-a-time
-        # grids meet.
+        # The authors' validated config. It is computed once and reused by both grids,
+        # since it is the point where they meet.
         primary_row = _run_cscas_sensitivity_point(
             alerts,
             alert_index,
@@ -86,7 +68,7 @@ def main() -> None:
             CSCAS_SESSION_LENGTH_SECONDS,
         )
 
-        # Grid 1: session_timeout varies, session_length held at its primary value.
+        # Grid 1 varies session_timeout with session_length at its primary value.
         for session_timeout in CSCAS_SENSITIVITY_TIMEOUTS:
             if session_timeout == CSCAS_SESSION_TIMEOUT_SECONDS:
                 row = dict(primary_row)
@@ -102,7 +84,7 @@ def main() -> None:
             row["varied_value"] = session_timeout
             rows.append(row)
 
-        # Grid 2: session_length varies, session_timeout held at its primary value.
+        # Grid 2 varies session_length with session_timeout at its primary value.
         for session_length in CSCAS_SENSITIVITY_LENGTHS:
             if session_length == CSCAS_SESSION_LENGTH_SECONDS:
                 row = dict(primary_row)
@@ -118,10 +100,8 @@ def main() -> None:
             row["varied_value"] = session_length
             rows.append(row)
 
-    # 5 real group_alerts_cscas/evaluate calls per scenario (1 primary + 2
-    # timeout-only + 2 length-only), producing 6 tagged rows per scenario
-    # (3 for each one-at-a-time grid, sharing the primary point) -- not the
-    # 9 a full factorial would need.
+    # 5 group_alerts_cscas calls per scenario (1 primary, 2 timeout only, 2 length
+    # only) give 6 tagged rows, since the grids share the primary point.
     save_grouping_results(
         "cscas_grouping_sensitivity",
         "CSCAS sensitivity sweep (secondary): one-at-a-time robustness check on "

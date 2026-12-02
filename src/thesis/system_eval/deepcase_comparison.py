@@ -9,7 +9,7 @@ Setup
 ----------------------
 * One CSCAS row = one DeepCASE event. Event type = SignatureID, machine =
   IntIP. Rows without an IntIP (IntIP "-1", ~24% of CSCAS) get no context by
-  default (`missing_host="none"`); `missing_host="extip"` uses ExtIP instead.
+  default (`missing_host="none"`). `missing_host="extip"` uses ExtIP instead.
 * Context = the machine's previous `context_length` events, each at most
   `timeout` seconds older (DeepCASE's own Preprocessor.sequence rule).
 * Split = the CSCAS baseline split (2022-01-26 06:23:21+02:00): W0 = the
@@ -18,18 +18,18 @@ Setup
   temporal_decay's "baseline_split" mode, so horizon h here is horizon h
   there.
 * Vocabulary = SignatureIDs seen in the training rows only. A SignatureID
-  first seen later maps to one UNKNOWN token (in context and as the event);
-  an UNKNOWN event is always sent to the analyst (code -2). This replaces
+  first seen later maps to one UNKNOWN token (in context and as the event).
+  An UNKNOWN event is always sent to the analyst (code -2). This replaces
   the shared train+test vocabulary of thesis.grouping.deepcase_grouping,
   which leaks the test vocabulary and crashed on santos.
 * Tuning on W0 only (paper App. D): W0 split 50:50 by time, grid over
   context length x tau_confidence x eps, best by `tune_objective`.
 * Simulated analyst (paper §V-B3/B4): per cluster, sample
   `samples_per_cluster` (10) members and label the cluster with the highest
-  label seen (conservative rule); every outlier (low confidence or DBSCAN
+  label seen (conservative rule). Every outlier (low confidence or DBSCAN
   noise) is inspected individually. B0 = cluster samples + outliers.
 * Test-time decisions follow Interpreter.predict: a score >= 0 is an
-  automatic decision; -1 (not confident), -2 (event not in training) and -3
+  automatic decision. -1 (not confident), -2 (event not in training) and -3
   (nearest cluster further than eps) go to the analyst.
 
 Metrics
@@ -37,8 +37,8 @@ Metrics
 * covered_*: precision/recall/F1 over automatically decided rows only
   (paper Table V style) + coverage.
 * e2e_* (end to end): a row is escalated if DeepCASE flags it OR sends it to
-  the analyst; a missed attack is an attack DeepCASE auto-labels benign.
-  analyst_items = escalated rows; workload_reduction = 1 - analyst_items / n
+  the analyst. A missed attack is an attack DeepCASE auto-labels benign.
+  analyst_items = escalated rows. Workload_reduction = 1 - analyst_items / n
   (the paper's "1 - (alerts + uncovered) / total").
 * Each metric is also split by seen / unseen SignatureID (seen = appears in
   W0).
@@ -103,7 +103,7 @@ class DeepCaseConfig:
     context_length: int = 10
     timeout: float = 86400.0
     missing_host: str = "none"  # "none" | "extip"
-    # ContextBuilder (paper Table IX: hidden 128, 100 epochs; delta=0.1 is
+    # ContextBuilder (paper Table IX: hidden 128, 100 epochs, delta=0.1 is
     # hardcoded in ContextBuilder.fit).
     hidden_size: int = 128
     epochs: int = 100
@@ -141,7 +141,7 @@ class DeepCaseConfig:
             raise ValueError(f"tune_objective must be one of {TUNE_OBJECTIVES}")
 
 
-# --- Data -------------------------------------------------------------------
+# Data
 
 
 @dataclass
@@ -235,12 +235,12 @@ def truncate_events(
     return ev.take(idx, ev.split_idx - tr_start)
 
 
-# --- Sequencing ---------------------------------------------------------------
+# Sequencing
 
 
 @dataclass
 class Vocab:
-    """SignatureID -> event id over the training rows; one UNKNOWN id for
+    """SignatureID -> event id over the training rows. One UNKNOWN id for
     every SignatureID first seen later, then NO_EVENT (context padding)."""
 
     signatures: np.ndarray  # sorted known SignatureIDs
@@ -279,7 +279,7 @@ def build_context(
     """(n, length) context matrix, most recent event in the last column, as
     deepcase Preprocessor.sequence builds it: position i holds the machine's
     (i+1)-th previous event if it is at most `timeout` seconds older, else
-    NO_EVENT. Rows must be in chronological order; ties keep row order. Rows
+    NO_EVENT. Rows must be in chronological order. Ties keep row order. Rows
     with machine None get no context."""
     n = len(events)
     codes, _ = pd.factorize(pd.Series(machine, dtype=object))  # None -> -1
@@ -296,7 +296,7 @@ def build_context(
     return ctx
 
 
-# --- ContextBuilder + attention ---------------------------------------------------
+# ContextBuilder + attention
 
 
 def train_context_builder(
@@ -389,7 +389,7 @@ def vectorize(
     return vec, mask
 
 
-# --- Interpreter: cluster, simulated analyst, fit, predict ---------------------
+# Interpreter: cluster, simulated analyst, fit, predict
 
 
 def _groups(values: np.ndarray) -> list[tuple[int, np.ndarray]]:
@@ -404,7 +404,7 @@ def cluster_rows(
 ) -> np.ndarray:
     """Cluster id per row (-1 = not confident or DBSCAN noise): DBSCAN (L1)
     per event type over the confident rows, ids offset to be globally
-    unique -- Interpreter.cluster()."""
+    unique, Interpreter.cluster()."""
     dbscan = Cluster(p=1)
     y_m = y[mask]
     result = np.full(len(y_m), -1, dtype=np.int64)
@@ -434,7 +434,7 @@ def simulated_analyst(
 ) -> AnalystResult:
     """Paper §V-B3/B4 manual mode: per cluster sample min(k, size) members
     and label the cluster with the highest label among them (conservative
-    rule, = attack if any sampled member is an attack); every outlier is
+    rule, = attack if any sampled member is an attack). Every outlier is
     inspected individually."""
     cluster_label: dict[int, int] = {}
     sampled: list[np.ndarray] = []
@@ -469,7 +469,7 @@ def simulated_analyst(
         if cluster_label
         else 0.0,
         "cluster_size_max": int(sizes.max()) if cluster_label else 0,
-        # B0: cluster samples + outliers; footnote variant
+        # B0: cluster samples + outliers. Footnote variant
         # without outliers.
         "budget_b0": int(len(sampled_idx) + len(outlier_idx)),
         "budget_clusters_only": int(len(sampled_idx)),
@@ -486,7 +486,7 @@ class FittedInterpreter:
     Interpreter.score()."""
 
     # event type -> (tree, label per tree point, training cluster id per tree
-    # point -- the cluster with the highest label among rows sharing the
+    # point, the cluster with the highest label among rows sharing the
     # vector, i.e. the one that decided that label)
     trees: dict[int, tuple[KDTree, np.ndarray, np.ndarray]]
     eps: float
@@ -563,12 +563,12 @@ def predict_codes(
     unknown_id: int,
 ) -> np.ndarray:
     """Interpreter.predict on precomputed vectors: label of the nearest
-    training cluster point if within eps, else -3; -2 if the event type has
-    no clusters (or is UNKNOWN); -1 if not confident."""
+    training cluster point if within eps, else -3. -2 if the event type has
+    no clusters (or is UNKNOWN). -1 if not confident."""
     return predict_codes_and_clusters(fitted, vec, mask, y, unknown_id)[0]
 
 
-# --- Metrics -----------------------------------------------------------------
+# Metrics
 
 
 def _prf(tp: int, fp: int, fn: int) -> tuple[float, float, float]:
@@ -630,7 +630,7 @@ def _days(ts: np.ndarray) -> float:
 
 
 def horizon_bounds(n_test: int, gran: float) -> list[tuple[int, int, int]]:
-    """(h, start, end) over the test rows, h = 1..n_windows -- the same
+    """(h, start, end) over the test rows, h = 1..n_windows, the same
     windows as temporal_decay's "baseline_split" WindowScheme.target_bounds
     (minus the split offset)."""
     n_windows = compute_window_bounds(n_test, gran, 0)[2]
@@ -663,7 +663,7 @@ def horizon_metric_rows(
     return rows
 
 
-# --- Tuning on W0 -------------------------------------------------------------
+# Tuning on W0
 
 
 def _interpret_cell(
@@ -774,7 +774,7 @@ def tune_on_w0(
 
 
 def pick_best(table: pd.DataFrame, objective: str) -> dict:
-    """Highest objective; ties -> higher coverage -> closest to the paper's
+    """Highest objective. Ties -> higher coverage -> closest to the paper's
     defaults (L 10, tau 0.2, eps 0.1)."""
     t = table.copy()
     t["_obj"] = t[objective].fillna(-1.0).round(6)
@@ -795,7 +795,7 @@ def pick_best(table: pd.DataFrame, objective: str) -> dict:
     }
 
 
-# --- Main run -------------------------------------------------------------------
+# Main run
 
 
 def _train_id(

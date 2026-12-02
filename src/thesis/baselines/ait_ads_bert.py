@@ -1,32 +1,28 @@
-"""Fine-tuned DistilBERT baseline for AIT-ADS (counterpart to cscas_bert.py).
+"""Fine-tuned DistilBERT baseline for AIT-ADS, the counterpart to cscas_bert.py.
 
-Input is the per-group `text` column from _ait_ads_data.py. Evaluated per
-(grouping_method, scenario) over the five grouping methods; shaw, wardbeck,
-wheeler and wilson are skipped for alertbert/deepcase because those models
-were trained on them (see _ait_ads_grouping.py).
+The input is the per-group text column from _ait_ads_data.py. It is evaluated
+per (grouping_method, scenario) over the five grouping methods. Shaw,
+wardbeck, wheeler and wilson are skipped for alertbert and deepcase because
+those models were trained on them (see _ait_ads_grouping.py).
 
-Two training-pool conditions are run, random undersampling and
-class-weighted; "guided" is CSCAS-only. Training follows cscas_bert.py
-(WeightedLossTrainer, N_SEEDS=5, QUICK_SANITY_CHECK). Differences: the data
-comes from the loader, and each scenario's full test split is scored with
-no shared eval subsample.
+Two pool conditions are run, random undersampling and class-weighted. The
+guided condition is CSCAS only. Training follows cscas_bert.py
+(WeightedLossTrainer, N_SEEDS=5, QUICK_SANITY_CHECK). The data comes from the
+loader, and each scenario's full test split is scored with no shared eval
+subsample.
 
-Environment:
-  AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS  run a subset.
-  AIT_ADS_FORCE=1                               rerun existing results.
-  AIT_ADS_CLASS_WEIGHTED_POOL_CAP               cap on the class-weighted
-      pool (default 15000, as in cscas_bert.py); "none", "uncapped" or "0"
-      disables it. Uncapped fits are about 100x slower per seed.
-  AIT_ADS_REQUIRE_GPU=1                         fail at startup if neither
-      mps nor cuda is available, instead of fine-tuning on CPU.
+AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS run a subset, and
+AIT_ADS_FORCE=1 reruns existing results. AIT_ADS_CLASS_WEIGHTED_POOL_CAP caps
+the class-weighted pool (default 15000, as in cscas_bert.py), and "none",
+"uncapped" or "0" disables it. Uncapped fits are about 100x slower per seed.
+AIT_ADS_REQUIRE_GPU=1 fails at startup if neither mps nor cuda is available
+instead of fine-tuning on CPU.
 
-The device is auto-detected (mps, cuda, cpu) and a [device diagnostics]
-line is printed. Set QUICK_SANITY_CHECK = True (or
-AIT_ADS_QUICK_SANITY_CHECK=1) for a 1-seed smoke run per scenario.
+The device is auto-detected (mps, cuda, cpu) and a [device diagnostics] line is
+printed. Set QUICK_SANITY_CHECK = True (or AIT_ADS_QUICK_SANITY_CHECK=1) for a
+1-seed smoke run per scenario.
 
-Run:
-    cd src/thesis/baselines
-    python ait_ads_bert.py
+Run from src/thesis/baselines with python ait_ads_bert.py.
 """
 
 import os
@@ -54,7 +50,10 @@ from thesis.baselines._ait_ads_data import (
 )
 from thesis.baselines._ait_ads_grouping import LEAKAGE_SCENARIOS, LEARNED_METHODS
 from thesis.baselines._results import results_exist, save_baseline_results
-from thesis.baselines._sampling import class_weighted_pool, random_undersample_pool
+from thesis.baselines._sampling import (
+    class_weighted_pool,
+    random_undersample_pool,
+)
 from thesis.configs import load_scenarios
 
 MODEL_NAME = "distilbert-base-uncased"
@@ -62,18 +61,18 @@ MAX_LENGTH = 256  # bump if you see truncation warnings
 N_SEEDS = 5  # same seed count as cscas_bert.py and the RF/LogReg/XGBoost baselines
 BATCH_SIZE = 8
 NUM_EPOCHS = 3
-VAL_FRAC_WITHIN_POOL = 0.15  # stratified carve-out from the training pool, for epoch-level eval/model selection only -- not the final eval set
+VAL_FRAC_WITHIN_POOL = 0.15  # stratified carve-out from the training pool for model selection, not the final eval set
 
 _cap_env = os.environ.get("AIT_ADS_CLASS_WEIGHTED_POOL_CAP")
 if _cap_env is None:
-    CLASS_WEIGHTED_POOL_CAP = 15000  # default cap -- see module docstring
+    CLASS_WEIGHTED_POOL_CAP = 15000  # default cap, see module docstring
 elif _cap_env.strip().lower() in ("", "none", "uncapped", "0"):
     CLASS_WEIGHTED_POOL_CAP = None
 else:
     CLASS_WEIGHTED_POOL_CAP = int(_cap_env)
 
-# Set True (or AIT_ADS_QUICK_SANITY_CHECK=1) for a cheap 1-seed timing/smoke
-# check per scenario before committing to the full N_SEEDS sweep.
+# Set True (or AIT_ADS_QUICK_SANITY_CHECK=1) for a 1-seed smoke check per
+# scenario before the full N_SEEDS sweep.
 QUICK_SANITY_CHECK = os.environ.get("AIT_ADS_QUICK_SANITY_CHECK", "1") == "1"
 QUICK_SEEDS = 1
 
@@ -139,9 +138,10 @@ def compute_metrics(eval_pred) -> dict[str, float]:
 
 
 class WeightedLossTrainer(Trainer):
-    """Trainer with a weighted cross-entropy loss, weighted by the pool's
-    own class balance -- the fine-tuned analog of sklearn's
-    class_weight='balanced'. Identical to cscas_bert.py's own class."""
+    """Trainer with a cross-entropy loss weighted by the pool's class balance. It is
+    the fine-tuned analog of sklearn's class_weight="balanced" and matches
+    cscas_bert.py.
+    """
 
     def __init__(self, *args, class_weights: torch.Tensor | None = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -168,9 +168,9 @@ def run_seed(
     condition: str,
     run_tag: str,
 ) -> dict[str, float]:
-    """Fine-tune DistilBERT from scratch on `pool`, evaluate once on
-    `scenario`'s test split, return precision/recall/f1 -- one point in the
-    N_SEEDS-seed average for `condition`."""
+    """Fine-tune DistilBERT on pool and evaluate once on the scenario's test split.
+    Returns precision, recall and f1 for one seed.
+    """
     t_start = time.time()
     pool_df = pool[["text", "Label"]].rename(columns={"Label": "label"})
     train_part, val_part = train_test_split(
@@ -284,7 +284,7 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
     )
     test_ds = tokenize(test_ds_base)
 
-    # Two conditions only -- no "guided" -- see module docstring.
+    # Two conditions only. There is no "guided" condition here.
     pool_builders = {
         "random": lambda seed: random_undersample_pool(train, important, seed),
         "class_weighted": lambda seed: class_weighted_pool(

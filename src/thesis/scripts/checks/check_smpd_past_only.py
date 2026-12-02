@@ -1,10 +1,10 @@
 """
 Is CSCAS's SignatureMatchesPerDay computed from past data only, or does it
-use the future (e.g. an average over all 60 days, as thesis Table D.1 says)?
+use the future (e.g. an average over all 60 days, as the original protocol says)?
 
 Fast data check (~1 min, no mining or models). For every row it compares SMPD
 with two candidate definitions computed from the dataset's own AlertCount:
-  * past-only: the signature's alerts so far / days elapsed since the start;
+  * past-only: the signature's alerts so far / days elapsed since the start.
   * full-period: the signature's alerts over all 60 days / 60.
 and reports which one SMPD tracks (median |log ratio|, and the share of rows
 where it is closer to each). The decisive test is a signature whose rate

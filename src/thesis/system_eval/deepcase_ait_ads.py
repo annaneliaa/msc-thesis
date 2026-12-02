@@ -10,47 +10,47 @@ Protocol
   scenario's labelled cscas_grouping groups in time order). Test groups =
   the labelled test 30% plus every mixed / unlabelled group that starts at
   or after the cut (scored, never dropped). Test alerts = the alerts of the
-  test groups; every other alert of the scenario is a training alert.
+  test groups. Every other alert of the scenario is a training alert.
   Both systems see exactly these test alerts.
-* No hour_of_day for either side (testbed shortcut, FINDINGS.md). DeepCASE
+* No hour_of_day for either side (testbed shortcut). DeepCASE
   never sees a clock feature: its input is event type + machine + order,
   and the time is only used for the context timeout.
 * DeepCASE (as deepcase_comparison on CSCAS): one AIT-ADS alert = one
   event, event type = the alert name (`event_field="signature"`, the same
-  identity our seen/unseen split uses; "short" = the 75 short codes),
+  identity our seen/unseen split uses, "short" = the 75 short codes),
   machine = "<scenario>:<host>". One ContextBuilder + Interpreter trained
   on the training alerts of ALL `scenarios` pooled (it is self-supervised,
   so the 3 scenarios without training attacks still contribute), with a
   train-only vocabulary and an UNKNOWN token sent to the manual queue.
   Tuning (optional, paper App. D): each scenario's training alerts split
   50:50 by time, grid context length x tau x eps, best by e2e F1.
-  Simulated analyst: 10 samples per cluster, max label; every outlier is
+  Simulated analyst: 10 samples per cluster, max label. Every outlier is
   inspected. B0 = cluster samples + outliers.
-* Ours: base features without hour_of_day, cscas_grouping groups, thesis
+* Ours: base features without hour_of_day, cscas_grouping groups, our
   contrast-tree miner under the shared treatment (mining_comparison.run_step:
   item table, gate, dedupes, K), class-weighted RF at 0.5, plus the "none"
   arm (no mining). Trained per scenario on its labelled training groups,
-  restricted to the label budget; scenarios with no training attack are
+  restricted to the label budget. Scenarios with no training attack are
   not run (no attack class to learn), as in the mining comparison.
 * Label budget, per seed and scenario: B0_s = DeepCASE's analyst items that
   are training alerts of scenario s. Variants (`budget_variants`):
     stratified_b0   stratified random B0_s labelled training groups (all if
-                    B0_s >= the scenario's labelled training groups);
-    deepcase_items  the training groups holding an alert DeepCASE's analyst
-                    inspected (<= B0_s groups);
-    full            every labelled training group (= the mining comparison).
+                    B0_s >= the scenario's labelled training groups).
+    Deepcase_items  the training groups holding an alert DeepCASE's analyst
+                    inspected (<= B0_s groups).
+    Full            every labelled training group (= the mining comparison).
   One label = one inspected item (an alert for DeepCASE, a group for ours).
 
 Unit of evaluation
 ------------------
 * Alert level (primary): every test alert counts once. Ours: an alert is
-  escalated iff its group is (group score >= the RF threshold); its score is
+  escalated iff its group is (group score >= the RF threshold). Its score is
   the group's score. DeepCASE: escalated iff auto-flagged attack OR sent to
   the manual queue (decision_metrics' e2e_* columns, as on CSCAS).
   Alert label = the alert's own time-window label, so mixed groups are
   scored alert by alert.
 * Group level (secondary): every test cscas_grouping group counts once, as
-  attack if it holds any attack alert. Ours: the group decision; DeepCASE:
+  attack if it holds any attack alert. Ours: the group decision. DeepCASE:
   the group is escalated if any of its alerts is. AIT-ADS attack floods
   (fox's dirb: ~410k alerts in a handful of groups) dominate the alert
   level, so the group level is the one comparable to the mining comparison.
@@ -58,15 +58,15 @@ Unit of evaluation
   DeepCASE's training vocabulary (what decides its "not in training" manual
   queue), applied to both systems' alerts.
 * PR-AUC: ours only (group score per alert / per group). DeepCASE has no
-  ranking score -- its decision is a code -- so its PR-AUC is not defined;
-  the flag-everything PR-AUC (= prevalence) is reported next to ours.
+  ranking score, its decision is a code, so its PR-AUC is not defined.
+  The flag-everything PR-AUC (= prevalence) is reported next to ours.
 
 Workload (workload.csv), identical rule for both systems
 --------------------------------------------------------
 total = B0 labels (training) + escalated test items, where the manual queue
 is part of escalated for DeepCASE. In items (what the analyst opens: an
 alert for DeepCASE, a group for ours) and in alerts (ours: every alert of
-each labelled / escalated group -- the conservative count). The
+each labelled / escalated group, the conservative count). The
 flag-everything workload (every test item) is given next to it.
 
 Bootstrap (bootstrap.csv)
@@ -140,7 +140,7 @@ SUBSETS = ("all", "seen", "unseen")
 class AitAdsH2HConfig:
     # DeepCASE's training pool (every scenario's training alerts).
     scenarios: tuple[str, ...] = AIT_ADS_SCENARIOS
-    # Scenarios scored (None = `scenarios`); must be in `scenarios`.
+    # Scenarios scored (None = `scenarios`). Must be in `scenarios`.
     eval_scenarios: tuple[str, ...] | None = None
     seeds: tuple[int, ...] = (0, 1, 2, 3, 4)
     grouping: str = "cscas_grouping"
@@ -161,7 +161,7 @@ class AitAdsH2HConfig:
     # Reuse DeepCASE's per-seed outputs (seed<k>/deepcase_*.parquet) from an
     # earlier run of this experiment instead of tuning and training it again
     # (only ours is rerun, e.g. with another mining arm). Its split, pool
-    # and event field must match; checked row by row.
+    # and event field must match. Checked row by row.
     deepcase_from: Path | None = None
 
     def __post_init__(self) -> None:
@@ -184,7 +184,7 @@ class AitAdsH2HConfig:
         return self.eval_scenarios or self.scenarios
 
 
-# --- Data -------------------------------------------------------------------
+# Data
 
 
 @dataclass
@@ -250,7 +250,7 @@ def split_table(data: dict[str, ScenarioData]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-# --- DeepCASE on the pooled scenarios -----------------------------------------
+# DeepCASE on the pooled scenarios
 
 
 @dataclass
@@ -488,7 +488,7 @@ def load_deepcase_seed(run_dir: Path, pool: Pool, seed: int) -> DeepCaseSeedRun:
     )
 
 
-# --- Ours -----------------------------------------------------------------------
+# Ours
 
 
 def budget_mask(
@@ -538,11 +538,11 @@ def run_ours(
     cfg: AitAdsH2HConfig, d: ScenarioData, mask: np.ndarray, seed: int
 ) -> tuple[pd.DataFrame, list[dict]]:
     """Fit our arms on the budgeted training groups, score every test group.
-    Returns (scores: arm, test_idx, proba, pred; run_step's rows)."""
+    Returns (scores: arm, test_idx, proba, pred, run_step's rows)."""
     ccfg = comparison_config(cfg, seed)
     if any(m in TEMPORAL for m in ccfg.methods) and not d.lookback_attached:
         # Temporal miners (mctsextent, prefixspan) need each group's look-back
-        # steps; attached once per scenario (cached on disk).
+        # steps. Attached once per scenario (cached on disk).
         attach_lookback(ccfg, d.scenario, d.train_groups + d.test_groups)
         d.lookback_attached = True
     train = [g for g, k in zip(d.train_groups, mask) if k]
@@ -556,7 +556,7 @@ def run_ours(
     return sc, rows
 
 
-# --- Metrics -----------------------------------------------------------------
+# Metrics
 
 
 def _subset_masks(seen: np.ndarray) -> dict[str, np.ndarray]:
@@ -668,8 +668,8 @@ def cluster_bootstrap(
     rng: np.random.Generator,
 ) -> dict[str, tuple[float, np.ndarray]]:
     """counts_*: (seeds, groups, 3) TP/FP/FN per group. Resample groups with
-    replacement within each stratum; metric per seed from the summed counts,
-    mean over seeds; returns metric -> (point delta a-b, resampled deltas)."""
+    replacement within each stratum. Metric per seed from the summed counts,
+    mean over seeds. Returns metric -> (point delta a-b, resampled deltas)."""
     G = counts_a.shape[1]
     W = np.zeros((n_boot, G), dtype=np.float64)
     for s in np.unique(strata):
@@ -708,7 +708,7 @@ def _boot_row(scenario, arm, variant, metric, point, d) -> dict:
     }
 
 
-# --- Main run -----------------------------------------------------------------
+# Main run
 
 
 def _json_default(o):

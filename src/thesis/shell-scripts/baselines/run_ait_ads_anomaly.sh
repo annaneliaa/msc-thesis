@@ -1,37 +1,18 @@
 #!/usr/bin/env bash
-# Overnight batch runner for the AIT-ADS anomaly baselines
-# (ait_ads_anomaly.py -- OneClassSVM, ait_ads_anomaly_iforest.py --
-# IsolationForest) -- the AIT-ADS counterpart to run_ait_ads_tabular.sh's
-# multi-script loop pattern. Each script loops every AIT-ADS scenario x
-# grouping method internally (AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS
-# below to run a subset of either), sharing the exact same split
-# (_ait_ads_data.load_ait_ads_baseline_split) as every other ait_ads_*.py
-# script -- these results are directly comparable to those, not just
-# similarly configured.
+# AIT-ADS anomaly baselines (ait_ads_anomaly.py: OneClassSVM,
+# ait_ads_anomaly_iforest.py: IsolationForest). Each script loops over every
+# scenario and grouping method with the shared split. Unlike the classifiers,
+# these also give a result for harrison, santos and russellmitchell, because
+# their single-class guard checks the test side only.
 #
-# Unlike the six classifier/LLM baselines, both of these are expected to
-# also produce a result for harrison/santos/russellmitchell -- see
-# ait_ads_anomaly.py's module docstring for why their single-class guard is
-# test-side only, not train-side.
+# alertbert grouping needs the `alertbert` conda env (graph-tool). It also
+# needs sklearn. CPU only.
 #
-# alertbert grouping still needs the thesis-alertbert conda env (graph-tool
-# -- see _ait_ads_grouping.py's module docstring), same split as
-# run_ait_ads_tabular.sh. Needs sklearn installed in thesis-alertbert too
-# (usually already there from the tabular scripts' setup -- see
-# setup_container.sh's thesis-alertbert branch).
+# A failing script does not stop the run.
 #
-# Cheap (CPU, no pool conditions to sweep -- OneClassSVM is one
-# deterministic fit per combo; IsolationForest is 5 fits per combo, one per
-# seed, still fast) -- comparable cost to run_ait_ads_tabular.sh, not
-# run_ait_ads_bert_securebert.sh.
+# Environment: AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict the run.
 #
-# Does not abort on a single script's failure (no `set -e`) -- if the
-# script errors out, its exit code is logged and the run continues to the
-# next step (ait_ads_anomaly.py's own run_scenario() already skips
-# single-class-test/leakage combos gracefully on its own).
-#
-# Run:
-#   nohup src/thesis/shell-scripts/baselines/run_ait_ads_anomaly.sh > /dev/null 2>&1 &
+# Usage: src/thesis/shell-scripts/baselines/run_ait_ads_anomaly.sh
 
 set -uo pipefail
 

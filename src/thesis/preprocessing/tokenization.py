@@ -95,7 +95,7 @@ def extract_signature_tokens(
     """
     Extract whitelisted semantic tokens from a raw alert signature string.
 
-    Example:
+    Example
         'Wazuh: ClamAV database update'
         -> {'database', 'update'}
     """

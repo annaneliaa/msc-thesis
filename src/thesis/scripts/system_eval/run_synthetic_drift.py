@@ -2,7 +2,7 @@
 Synthetic drift test CLI (CSCAS): positive control for the monitor signals.
 See thesis.system_eval.synthetic_drift for the injections.
 
-Usage:
+Usage
   python src/thesis/scripts/system_eval/run_synthetic_drift.py
   python src/thesis/scripts/system_eval/run_synthetic_drift.py --models xgboost --kinds new_values --smoke
 """

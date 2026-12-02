@@ -71,7 +71,7 @@ def run_alert_group_prefixspan_job(
     """
     Mine frequent sequential patterns from MiningAlertGroup records.
 
-    Expected input:
+    Expected input
     - alert_groups: sequence of MiningAlertGroup
     - each alert_group has sorted_items: list[set[str]] (one set per alert)
     - scenario_name: logical scenario identifier for logging/artifacts
@@ -334,7 +334,7 @@ def run_alert_group_itemset_prefixspan_job(
     single alert.  Steps must appear in strictly increasing alert order (s-extension).
     Items within one step may come from the same alert (i-extension).
 
-    Expected input:
+    Expected input
     - alert_groups: sequence of MiningAlertGroup
     - each alert_group has sorted_items: list[set[str]] (one set per alert)
     """

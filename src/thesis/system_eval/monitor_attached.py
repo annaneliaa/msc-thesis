@@ -1,7 +1,7 @@
 """
 Monitor Attached: the reactive counterpart to monitor_drift.py's
 observe-only walk (Experiment 4). See MonitorAttachedConfig's docstring
-(schemas/experiments.py) for the thesis-facing experiment design; this
+(schemas/experiments.py) for the paper-facing experiment design. This
 module docstring covers implementation decisions not re-derivable from
 that alone.
 
@@ -13,7 +13,7 @@ that experiment, every horizon's monitor decision is actually acted on:
 later horizons are scored against whatever schema/model is *currently*
 deployed, not the original frozen one.
 
-Design decisions:
+Design decisions
 
 * Feature sets: "symbolic" and "cscas_full_symbolic" mine a DynamicSchema
   (Vk) on the reduced base or the CSCAS paper's full columns. "baseline" and
@@ -29,7 +29,7 @@ Design decisions:
   Wi+1" design, so a monitor-triggered update is directly comparable to
   what an always-retrain step does, just gated by the monitor instead of
   unconditional. RETRAIN_ONLY calls fit_scored_model on the *current*
-  schema's encoding of this horizon (schema/Vk untouched); REMINE_AND_RETRAIN
+  schema's encoding of this horizon (schema/Vk untouched). REMINE_AND_RETRAIN
   calls monitor_drift.mine_symbolic_and_dynamic_schema fresh on this
   horizon's labeled rows (schema_version bumped) and fits on that new
   encoding instead.
@@ -37,13 +37,13 @@ Design decisions:
 * Every horizon is first SCORED under whatever schema/model was deployed
   *before* this horizon was observed (realistic decision timing: score
   incoming traffic under the current model, then decide whether to
-  update; the update only affects horizon h+1 onward) -- the monitor then
+  update, the update only affects horizon h+1 onward), the monitor then
   runs against that same horizon's raw groups, and only then, if
   triggered, is the update applied.
 
 * Consecutive-elevation counters: REMINE_AND_RETRAIN always gets a brand
   new MonitorState (a new Vk deploys, and MonitorState is scoped to one
-  deployed Vk's lifetime -- see monitor/state.py). RETRAIN_ONLY keeps the
+  deployed Vk's lifetime, see monitor/state.py). RETRAIN_ONLY keeps the
   same Vk (nothing about Signal 1's mined expectations changed) but
   manually resets both consecutive counters to 0 immediately after acting
   -- otherwise, under sustained real covariate drift, the exact same
@@ -58,30 +58,29 @@ Design decisions:
   significantly below the deployment's reference precision for
   config.feedback_consecutive_windows windows in a row ->
   config.feedback_action. After a redeploy the next window is the new
-  reference (warm-up), so it can never fire there. "thesis" acts on the
+  reference (warm-up), so it can never fire there. "signals" acts on the
   original Signal 1/Signal 2 table (monitor/triggers.py). Either way
   run_monitor_window still runs every window and its decision is logged as
-  thesis_action, so both triggers stay comparable from one run.
+  signals_action, so both triggers stay comparable from one run.
   "combined" (2026-11-25) splits the two questions: pattern validity
   (thesis.monitor.pattern_validity, pv_<config.pattern_label_mode>_elevated:
   a mined pattern's precision or the patterns' coverage dropped) ->
-  REMINE_AND_RETRAIN; otherwise feedback precision -> RETRAIN_ONLY. Each
-  has its own streak of config.feedback_consecutive_windows windows;
-  trigger_reason records which one acted.
+  REMINE_AND_RETRAIN. Otherwise feedback precision -> RETRAIN_ONLY. Each
+  has its own streak of config.feedback_consecutive_windows windows.
+  Trigger_reason records which one acted.
 
 * Signal thresholds: config.psi_threshold/cal_threshold are passed
-  straight through to run_monitor_window at every horizon -- deploy the
-  values selected by Drift Signal EDA's sweep (03_monitor_signal_drift.ipynb,
-  Analysis 3), not the untuned defaults monitor_drift.py's own logged
+  straight through to run_monitor_window at every horizon, deploy the
+  values selected by Drift Signal EDA's sweep, not the untuned defaults monitor_drift.py's own logged
   `elevated` column used.
 
 System-operationality instrumentation (built in from the start, not a
-separate pass -- see the "System Operationality" experiment specs this
+separate pass, see the "System Operationality" experiment specs this
 module was extended for): every horizon's fast route (Encoder + Model,
 grouping/preprocessing is already done upstream by the cached
 alert_groups load, not timed here) is timed once as a single batched
 encode+predict call over *all* of that horizon's incoming groups
-(labeled or not -- production scores every alert, not just the ones that
+(labeled or not, production scores every alert, not just the ones that
 later get a label), giving `fast_route_wall_s`/`fast_route_cpu_s` and the
 escalated/suppressed funnel at both group and raw-alert (`n_alerts`)
 granularity with zero extra model calls (the same proba array is reused
@@ -92,21 +91,21 @@ single-alert-group calls is additionally taken every horizon
 (config.latency_sample_n, split evenly across horizons) into
 latency_sample.csv, for mean/p50/p95/p99 reporting. Every executed
 (and skipped) retrain/remine event is timed and diffed
-(thesis.monitor.schema_diff) into events.csv -- t_mining_s only applies to
+(thesis.monitor.schema_diff) into events.csv, t_mining_s only applies to
 REMINE_AND_RETRAIN, t_retrain_s/t_deploy_s apply to both action kinds.
-Ungroupability (the CSCAS scenario is pregrouped -- see
+Ungroupability (the CSCAS scenario is pregrouped, see
 grouping.group_alerts's CSCAS_PREGROUPED_METHOD) is out of scope: every
 raw_groups_h row is a formed AlertGroup already, so G == n_alert_groups
 always and there is no separate "ungroupable" bucket to track here.
 
-Outputs: per_horizon_results.csv (one row per config x horizon -- decay
+Outputs: per_horizon_results.csv (one row per config x horizon, decay
 metrics, workload funnel, fast-route cost, monitor signal/action),
 events.csv (one row per triggered horizon, executed or skipped, with
 retrain/remine timing and schema churn), latency_sample.csv (one row per
 individually-timed single-alert-group call), summary.txt, config.json. The
 retrain-lag computation itself (which needs h*, the ground-truth decay
 horizon from the *frozen* monitor_drift.py run of the same config) is left
-to the notebook -- events.csv is designed to join against that run's
+to the notebook, events.csv is designed to join against that run's
 per_horizon_results.csv directly on CONFIG_COLS.
 """
 
@@ -227,7 +226,7 @@ def _sample_latency(
     """Wall-clock seconds for `n` individually-timed single-alert-group
     encode+predict calls, sampled without replacement from raw_groups_h.
     The main per-horizon fast_route_wall_s is one batched call and only
-    gives a *mean* per-group cost -- this is what a real p50/p95/p99
+    gives a *mean* per-group cost, this is what a real p50/p95/p99
     latency distribution needs instead."""
     if not raw_groups_h or n <= 0:
         return []
@@ -265,7 +264,7 @@ def _run_one_config(
     )
 
     # Label budget (DeepCASE comparison only): the initial fit sees only the
-    # B0 rows of W_src's train split; later horizons are still scored and
+    # B0 rows of W_src's train split. Later horizons are still scored and
     # evaluated on the true alert_groups.
     budget = config.update_labels == "cumulative_budget"
     fit_groups = alert_groups
@@ -322,7 +321,7 @@ def _run_one_config(
     spec = mining_settings_by_name.get(cfg.mining_setting)
     rng = np.random.default_rng(config.random_seed)
 
-    # Mutable "what's currently deployed" state -- updated in place by
+    # Mutable "what's currently deployed" state, updated in place by
     # _process_horizon via the closures below.
     current_schema = fit.schema
     current_model = fit.model
@@ -484,7 +483,7 @@ def _run_one_config(
             )
 
         # What the system knows about this window: everything (default), or
-        # only the analyst's labels -- escalated + audit -- under the budget.
+        # only the analyst's labels, escalated + audit, under the budget.
         if ledger is not None:
             view_h, ledger_cols = ledger.add_window(raw_groups_h, y_pred_full == 1)
             if horizon_window_index == 0 and heldout_view is not None:
@@ -831,7 +830,7 @@ def _run_one_config(
                 }
             )
 
-    # h=0: W_src's own held-out test split -- never seen by mining or fitting.
+    # h=0: W_src's own held-out test split, never seen by mining or fitting.
     _process_horizon(0, fit.test_groups_raw)
 
     for k in range(1, fit.n_windows):
@@ -927,7 +926,7 @@ def run_monitor_attached_experiment(config: MonitorAttachedConfig) -> Path:
     print(f"  Saved → {latency_path}")
 
     # Per-rule validity per window (one row per horizon x pattern x label
-    # mode); empty for feature sets that mine nothing.
+    # mode). Empty for feature sets that mine nothing.
     pattern_stats_path = out_dir / "pattern_stats.csv"
     pd.DataFrame(pattern_rows).to_csv(pattern_stats_path, index=False)
     print(f"  Saved → {pattern_stats_path} ({len(pattern_rows)} rows)")

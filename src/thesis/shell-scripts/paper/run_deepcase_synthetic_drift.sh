@@ -5,7 +5,7 @@
 # attack, new signatures appear, contexts shift, or the benign mix shifts?
 # GPU: one attention query per (seed, injection), ~7-9 min each.
 #
-# Usage (on the DGX; check the GPU is free first):
+# Usage (on the GPU server, check the GPU is free first):
 #   src/thesis/shell-scripts/paper/run_deepcase_synthetic_drift.sh
 #   SEEDS="0 1 2" src/thesis/shell-scripts/paper/run_deepcase_synthetic_drift.sh
 # Smoke test: KINDS=new_signature src/thesis/shell-scripts/paper/run_deepcase_synthetic_drift.sh

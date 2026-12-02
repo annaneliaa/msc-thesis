@@ -1,43 +1,22 @@
-"""
-Second anomaly-detector model family alongside baselines/ait_ads_anomaly.py
-(OneClassSVM) -- IsolationForest(n_estimators=100, contamination=0.05) fit
-on benign-only rows of the 5-column AIT-ADS base schema, evaluated per
-(grouping_method, scenario). Isolates model choice within the anomaly-
-detector family the same way ait_ads_logreg.py/ait_ads_xgboost.py isolate
-model choice within the classifier family.
+"""IsolationForest(n_estimators=100, contamination=0.05) counterpart to
+ait_ads_anomaly.py. It is fit on benign rows of the 5-column AIT-ADS base
+schema and evaluated per (grouping_method, scenario). This isolates the
+detector choice the way ait_ads_logreg.py and ait_ads_xgboost.py do for
+classifiers.
 
-Uses _ait_ads_data.load_ait_ads_baseline_split -- the same function every
-other ait_ads_*.py script calls, so this scores the identical rows those do
-for a given (scenario, grouping_method).
+It uses _ait_ads_data.load_ait_ads_baseline_split, so it scores the same rows
+as the other ait_ads scripts. The single-class guard is test-side only, as in
+ait_ads_anomaly.py, and the same scenario exclusions do not apply.
 
-Same test-side-only single-class guard as ait_ads_anomaly.py (not the
-train-side guard the classifier scripts use) -- see that module's
-docstring for why; this script is equally exempt from the harrison/santos/
-russellmitchell exclusion.
+There are no pool conditions. IsolationForest is stochastic, so the 5-seed
+protocol is used and the seed mean and per-seed breakdown are stored. Each
+result also stores the seed-averaged workload_at_recall.
 
-No pool conditions. Unlike the OneClassSVM sibling (a deterministic convex
-fit), IsolationForest's tree bootstrapping is stochastic, so this runs the
-5-seed protocol the trainable baselines use -- IsolationForest(random_state
-=seed) for seed in range(5), fit on the identical benign rows every seed --
-and stores the seed mean plus the per-seed breakdown (see
-cscas_anomaly_iforest.py's module docstring for the fuller reasoning).
+Existing results are skipped if they are in the current format. Set
+AIT_ADS_FORCE=1 to rerun everything. AIT_ADS_SCENARIOS and
+AIT_ADS_GROUPING_METHODS restrict the run.
 
-Alongside the default-cut precision/recall/f1, each result also stores
-`workload_at_recall` (seed-averaged): precision / FP / analyst-workload-
-reduction at the threshold that hits each target recall.
-
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
-
-Resumable: skips a (grouping_method, scenario) combo whose results/*.json
-already exists *and is in the current format* (has workload_at_recall, and
-for the IsolationForest scripts a 5-seed breakdown) -- a stale-format
-result left over from an older run is recomputed automatically, no need to
-hand-delete it. Set AIT_ADS_FORCE=1 to force a full re-run.
-
-Run:
-    cd src/thesis/baselines
-    python ait_ads_anomaly_iforest.py
+Run from src/thesis/baselines with python ait_ads_anomaly_iforest.py.
 """
 
 import os
@@ -51,7 +30,10 @@ from thesis.baselines._ait_ads_data import (
     load_ait_ads_baseline_split,
 )
 from thesis.baselines._ait_ads_grouping import LEAKAGE_SCENARIOS, LEARNED_METHODS
-from thesis.baselines._results import anomaly_results_current, save_anomaly_results
+from thesis.baselines._results import (
+    anomaly_results_current,
+    save_anomaly_results,
+)
 from thesis.configs import load_scenarios
 from thesis.training.workload import (
     average_workload_at_recall,
@@ -120,9 +102,9 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
     print(f"\n=== {run_tag} / anomaly (IsolationForest, base schema) ===")
     print(f"  Training on {len(train_benign)} benign-only rows (natural count)")
 
-    # 5 seeds -- IsolationForest(random_state=seed), identical benign rows
-    # every seed (nothing to resample); default-cut metrics + tuned
-    # operating point per seed, seed-averaged before saving.
+    # 5 seeds of IsolationForest(random_state=seed) on identical benign rows.
+    # Metrics at the default cut and at the tuned operating point are averaged
+    # over seeds before saving.
     seed_metrics: list[dict[str, float]] = []
     seed_workloads: list[dict] = []
     for seed in range(5):

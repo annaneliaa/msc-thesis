@@ -15,10 +15,8 @@ def classify_action(
     state: MonitorState,
     consecutive_windows: int = DEFAULT_CONSECUTIVE_WINDOWS,
 ) -> tuple[bool, Action]:
-    """
-    `state` must already be advanced (state.advance(...) called) with this
-    window's elevated flags, so the consecutive_* counters reflect this
-    window's contribution.
+    """Map a monitor state to an action. state must already be advanced with this
+    window's elevated flags, so the consecutive_* counters include this window.
 
     | n_elevated | consecutive streak | trigger_remine | action             |
     |-----------:|:-------------------|:----------------|:-------------------|
@@ -29,10 +27,8 @@ def classify_action(
     |  1 (sig 2) | Yes                 | True            | REMINE_AND_RETRAIN |
     |          2 | any                 | True            | REMINE_AND_RETRAIN |
 
-    n_elevated < 2 and nonzero implies exactly one of signal_1/signal_2 is
-    both elevated and the one driving any consecutive streak, so this table
-    is exhaustive -- there is no ambiguous "hard trigger with no concrete
-    action" state.
+    With n_elevated of 1, exactly one signal is elevated and it drives any streak,
+    so the table is exhaustive and has no ambiguous hard trigger.
     """
     n_elevated = int(signal_1_elevated) + int(signal_2_elevated)
     consecutive_hit = (

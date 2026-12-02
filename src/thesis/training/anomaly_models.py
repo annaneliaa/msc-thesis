@@ -16,7 +16,7 @@ class BernoulliOneClass(BaseEstimator):
     A alert_group with low log-likelihood (unusual binary pattern) is flagged anomalous.
 
     sklearn interface: fit / decision_function / predict (-1 = anomaly, +1 = normal).
-    Provides analytic shap_values() — no approximation overhead.
+    Provides analytic shap_values(), no approximation overhead.
     """
 
     def __init__(self, contamination: float = 0.05, alpha: float = 1.0):
@@ -30,7 +30,7 @@ class BernoulliOneClass(BaseEstimator):
             X = X.values
         X = np.asarray(X, dtype=float)
         # Binarise: count features (x > 1) are treated as "present" (1).
-        # The Bernoulli formula is only valid for x ∈ {0, 1}; counts > 1 make
+        # The Bernoulli formula is only valid for x ∈ {0, 1}. Counts > 1 make
         # (1 - x) negative, inverting the absence term and corrupting scores.
         X = np.clip(X, 0, 1)
         n = X.shape[0]
@@ -93,7 +93,7 @@ class BinaryAutoencoder(BaseEstimator):
     Reconstruction-error anomaly detector for binary features.
 
     Trains an MLP autoencoder (X → X) on benign-only data. Scores each alert_group
-    by its per-sample mean squared reconstruction error — high error means the
+    by its per-sample mean squared reconstruction error, high error means the
     binary pattern is unusual relative to what the autoencoder learned from benign traffic.
 
     sklearn interface: fit / decision_function / predict (-1 = anomaly, +1 = normal).

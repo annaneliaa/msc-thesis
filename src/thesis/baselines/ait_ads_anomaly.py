@@ -1,26 +1,23 @@
-"""OneClassSVM anomaly baseline for AIT-ADS (counterpart to cscas_anomaly.py).
+"""OneClassSVM anomaly baseline for AIT-ADS, the counterpart to cscas_anomaly.py.
 
-StandardScaler + OneClassSVM(kernel="rbf", nu=0.05), fit on benign-only rows
-of the 5-column base schema, evaluated per (grouping_method, scenario) on
+StandardScaler and OneClassSVM(kernel="rbf", nu=0.05) are fit on benign rows
+of the 5-column base schema and evaluated per (grouping_method, scenario) on
 the rows from _ait_ads_data.load_ait_ads_baseline_split.
 
 The guard is test-side only (test["Label"].nunique() < 2). A one-class fit
 needs only benign training rows, so harrison, santos and russellmitchell,
-which the classifier baselines exclude, still get a result here.
+which the classifier baselines exclude, still get a result.
 
-There are no pool conditions or seeds: the fit is deterministic. The
+There are no pool conditions or seeds because the fit is deterministic. The
 IsolationForest variant (ait_ads_anomaly_iforest.py) runs the 5-seed
-protocol. Each result also stores `workload_at_recall` (precision, FP and
-workload reduction at the threshold hitting each target recall), since the
+protocol. Each result also stores workload_at_recall (precision, FP and
+workload reduction at the threshold for each target recall), since the
 default-cut F1 is depressed by nu=0.05 over-flagging.
 
-Environment: AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated)
-select a subset; AIT_ADS_FORCE=1 reruns combinations whose results already
-exist and are in the current format.
+AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict the run. AIT_ADS_FORCE=1
+reruns results that already exist in the current format.
 
-Run:
-    cd src/thesis/baselines
-    python ait_ads_anomaly.py
+Run from src/thesis/baselines with python ait_ads_anomaly.py.
 """
 
 import os
@@ -36,15 +33,17 @@ from thesis.baselines._ait_ads_data import (
     load_ait_ads_baseline_split,
 )
 from thesis.baselines._ait_ads_grouping import LEAKAGE_SCENARIOS, LEARNED_METHODS
-from thesis.baselines._results import anomaly_results_current, save_anomaly_results
+from thesis.baselines._results import (
+    anomaly_results_current,
+    save_anomaly_results,
+)
 from thesis.configs import load_scenarios
 from thesis.training.workload import compute_workload_at_recall
 
 FEATURE_COLS = ["hour_of_day", "n_alerts", "n_sigs", "n_hosts", "n_shorts"]
 
-# Skip a (grouping_method, scenario) combo whose results/*.json already
-# exists -- set AIT_ADS_FORCE=1 to redo everything from scratch (matches
-# scripts/system_eval/run_model_comparison_attribute.py's --force).
+# Skip a (grouping_method, scenario) combo whose result file exists.
+# AIT_ADS_FORCE=1 redoes everything.
 FORCE = os.environ.get("AIT_ADS_FORCE", "0") == "1"
 
 print("Using device: cpu")
@@ -89,10 +88,9 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
         f"{int(train['Label'].sum())} train positive, "
         f"{int(test['Label'].sum())} test positive"
     )
-    # Test-side only: unlike the classifier baselines, this model is fit on
-    # benign rows only, so a single-class *train* split (0 attack rows) is
-    # completely fine -- see module docstring. AUC/F1/P/R still need both
-    # classes present in test to be defined.
+    # Test side only. The model is fit on benign rows, so a train split with no
+    # attacks is fine. AUC, F1, precision and recall still need both classes in
+    # test.
     if test["Label"].nunique() < 2:
         print(f"  [skip] {run_tag}: single-class test split.")
         return
@@ -110,7 +108,7 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
     print(f"  Training on {len(train_benign)} benign-only rows (natural count)")
 
     # Same estimator as model_factory's "ocsvm", built inline to avoid the
-    # classifier factory's heavier deps. Deterministic convex fit, no seed.
+    # classifier factory's heavier dependencies. The fit is deterministic.
     model = Pipeline(
         [("scaler", StandardScaler()), ("clf", OneClassSVM(kernel="rbf", nu=0.05))]
     )

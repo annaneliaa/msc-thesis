@@ -1,7 +1,7 @@
 """Human-workload / alert-reduction metrics for a fixed recall target.
 
-Given a continuous attack score and the true labels, finds — for each target
-recall — the highest-precision threshold that still guarantees at least that
+Given a continuous attack score and the true labels, finds, for each target
+recall, the highest-precision threshold that still guarantees at least that
 recall, then reports the resulting confusion matrix and the fraction of
 alert-groups an analyst would no longer need to manually review at that
 operating point.
@@ -68,7 +68,7 @@ def average_workload_at_recall(
 ) -> dict[str, dict | None]:
     """Average several compute_workload_at_recall() results (e.g. one per
     seed) target-by-target. A target is None in the output only if it was
-    unreachable in *every* run; otherwise the mean is over the runs that
+    unreachable in *every* run. Otherwise the mean is over the runs that
     reached it. `n` records how many runs contributed.
     """
     if not per_run:

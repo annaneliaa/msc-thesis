@@ -1,7 +1,7 @@
 """
-Mining comparison Phase 4b: grouping x token granularity on AIT-ADS.
+Mining comparison, grouping x token granularity on AIT-ADS.
 
-For one scenario, runs the Phase 4 mini experiment (mine on the first
+For one scenario, runs the mini experiment (mine on the first
 train_frac of groups, precision gate with benign <= pi, budget K, encode the
 rest) for every grouping x token arm:
 
@@ -9,7 +9,7 @@ rest) for every grouping x token arm:
   token arms: T0 full codes | T1 + short_src, short_cat | T2 + short_family,
               sig_family | T3 coarse only (no short / sig)
 
-Atemporal methods (eclat, contrast_tree, ripper) run on every arm; temporal
+Atemporal methods (eclat, contrast_tree, ripper) run on every arm. Temporal
 methods (prefixspan, mctsextent) mine look-back sequences of full codes and
 run on T0 only. All groupings are cut at the same moment (the
 cscas_grouping 70% point). Eclat's count floor is relative to the mining window's
@@ -17,9 +17,9 @@ attack count. Reports per cell: generalised restatement share (short code
 as signature identity), unseen-code attack coverage, live share, coverage,
 base rate. Writes summary.csv / features.csv / config.json under
 artifacts/experiments/mining_grouping_tokens/<timestamp>/.
-Analysis: notebooks/paper/05_grouping_token_granularity.ipynb.
+Analysis: notebooks/05_grouping_token_granularity.ipynb.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_grouping_token_grid.py
     python src/thesis/scripts/system_eval/run_grouping_token_grid.py --groupings fixed_window --arms T0 T3
 """
@@ -78,7 +78,7 @@ def main() -> None:
     print(f"Common split: ts {split_ts}")
     windows = []
     for grouping in a.groupings:
-        # Load + look-back once per grouping; arms only change the item fields.
+        # Load + look-back once per grouping. Arms only change the item fields.
         base = ait_ads_window(
             a.scenario,
             method=grouping,

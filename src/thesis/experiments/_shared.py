@@ -1,7 +1,7 @@
 """Shared helpers across experiment modules under thesis.experiments.
 
 Threshold decision, threshold-scored metrics, and scenario setup used to
-live in temporal_decay.py (Experiment 2) only; they're promoted here now
+live in temporal_decay.py (Experiment 2) only. They're promoted here now
 that rolling_walk_forward.py (Experiment 3) needs the same pieces, so both
 mine/fit/evaluate/aggregate the same way instead of drifting apart.
 """
@@ -64,10 +64,10 @@ def decide_threshold(
 ) -> float:
     """mode="fixed" -> the model's own no-tuning operating point: 0.5 for a
     supervised classifier (probability midpoint), or a one-class detector's
-    own contamination cut (`_PlattScaledOneClass.default_threshold` -- the
+    own contamination cut (`_PlattScaledOneClass.default_threshold`, the
     Platt probability at which its `predict()` flips). A flat 0.5 in
     Platt-probability space is not a meaningful cut for a one-class model on
-    an imbalanced scenario -- it usually sits above every calibrated
+    an imbalanced scenario, it usually sits above every calibrated
     probability, so everything is predicted benign.
 
     mode="calibrated_recall" -> the threshold that achieves at least
@@ -93,10 +93,10 @@ def decide_threshold(
 def metrics_at_threshold(
     y_true: np.ndarray, proba: np.ndarray, threshold: float
 ) -> dict:
-    """Metrics at a caller-supplied (frozen) threshold -- deliberately not
+    """Metrics at a caller-supplied (frozen) threshold, deliberately not
     train.train_eval_holdout (hardcodes 0.5, computes importances/SHAP
     handled separately) or evaluation.eval_subset_metrics (assumes the same
-    window a fitted result's test split came from); callers here score the
+    window a fitted result's test split came from). Callers here score the
     same fitted model against a different window."""
     y_true = np.asarray(y_true)
     proba = np.asarray(proba)
@@ -155,14 +155,14 @@ def fast_route_and_funnel(
     three land on directly comparable columns for a 3-way cost comparison.
 
     A single batched encode+predict call over EVERY incoming group in
-    `raw_rows` -- labeled or not, since production scores every alert, not
-    just the ones that later get a label -- timed with wall (perf_counter)
+    `raw_rows`, labeled or not, since production scores every alert, not
+    just the ones that later get a label, timed with wall (perf_counter)
     and CPU (process_time) clocks. The same proba array is then thresholded
     into the escalated/suppressed workload funnel at both group count and
     raw-alert count (AlertGroup.n_alerts) granularity, with zero extra
     model calls. Deliberately a *second*, separate encode+predict pass from
     whatever labeled-only one a caller does for its own quality metrics
-    (X_h/proba_h etc.) -- kept apart so this stays a pure addition on top of
+    (X_h/proba_h etc.), kept apart so this stays a pure addition on top of
     each experiment's existing masked-encoding path, not a refactor of it.
 
     Returns the all-None/0 shape (_EMPTY_FUNNEL) for an empty window, so a
@@ -209,13 +209,13 @@ class _PlattScaledOneClass:
     The detector is trained unsupervised on benign rows only. This wrapper
     adds a 1-D logistic (Platt) calibration of its signed anomaly score
     (`-decision_function`, higher = more anomalous) against the labels that
-    *are* available on W_src's train split -- fit once and frozen. So a
+    *are* available on W_src's train split, fit once and frozen. So a
     Platt-scaled one-class model drops into the exact same threshold /
     metric / SHAP (via `predict_proba`) / LIME (classification mode) path as
     logreg or xgboost, with no parallel anomaly-scoring branch.
 
     `default_threshold` is the Platt probability at which the underlying
-    detector's own `predict()` flips (its `contamination` cut) -- the
+    detector's own `predict()` flips (its `contamination` cut), the
     label-free operating point `decide_threshold(mode="fixed")` uses for a
     one-class model, since a flat 0.5 in this probability space usually
     predicts everything benign on an imbalanced scenario.
@@ -237,7 +237,7 @@ class _PlattScaledOneClass:
 
         # Where does inner.predict() flip on this same data? Midpoint between
         # the highest raw score it still calls normal and the lowest it calls
-        # anomalous -- works whatever the detector's internal convention
+        # anomalous, works whatever the detector's internal convention
         # (threshold_ attribute, decision_function sign, ...). Map that raw
         # boundary through the (monotonic) Platt scaler to a probability, so
         # `proba >= default_threshold` reproduces inner.predict() == -1.
@@ -260,13 +260,13 @@ def fit_scored_model(
     seed: int | None = None,
     sample_weight: np.ndarray | None = None,
 ):
-    """Fit `model_name` on W_src's train split; return an object exposing
+    """Fit `model_name` on W_src's train split. Return an object exposing
     `predict_proba(X)[:, 1]` as attack likelihood.
 
     Supervised models fit on the whole split, class-imbalance-aware: every
     one is handed `class_weighted_extra_kwargs` (class_weight="balanced" for
     sklearn, scale_pos_weight for xgboost/torch_nn), so a fixed 0.5
-    threshold is a meaningful operating point for all of them -- not just
+    threshold is a meaningful operating point for all of them, not just
     logreg/rf, which hardcode "balanced" and ignore the kwargs. Without
     this, an unweighted xgboost on this scenario's ~1.5% attack rate sits
     at a low-recall corner at 0.5, not comparable to logreg's.
@@ -275,15 +275,15 @@ def fit_scored_model(
     rows only, then get a frozen Platt scaler over the labeled split (see
     `_PlattScaledOneClass`).
 
-    Returns None (never raises) when the split can't support a fit -- a
+    Returns None (never raises) when the split can't support a fit, a
     supervised model needs both classes present, a one-class model needs
     enough benign rows to fit and at least one attack row to calibrate.
 
     `seed`, if given, is passed to the factory as `random_state` (supported
-    by "rf" and "xgboost"; other factories ignore it). None keeps the factory default.
+    by "rf" and "xgboost", other factories ignore it). None keeps the factory default.
 
     `sample_weight`, if given, is passed to a supervised model's fit (on top
-    of its class weighting) -- e.g. the label-budget mode's inverse-
+    of its class weighting), e.g. the label-budget mode's inverse-
     probability weights for audited rows. Ignored for one-class models.
     """
     y_train = np.asarray(y_train)
@@ -316,11 +316,9 @@ def fit_scored_model(
 @dataclass(slots=True)
 class ScenarioContext:
     """Everything downstream of "ingest + build the feature manifest" that
-    doesn't depend on which shortlisted config is being run -- shared by
+    doesn't depend on which shortlisted config is being run, shared by
     every experiment module that consumes a shortlist (temporal_decay.py,
-    rolling_walk_forward.py) and the on-demand case-study CLI
-    (scripts/mining/explain_instances.py), so all of them set up the same
-    scenario the same way."""
+    rolling_walk_forward.py), so they set up the same scenario the same way."""
 
     alert_groups: list
     alert_groups_path: Path

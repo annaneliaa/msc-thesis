@@ -2,14 +2,14 @@
 #
 # Paper Check 2 (precision gate on mined rules): walk-forward gate off
 # (arm b) vs. gate on at g = 1.5 / 2 / 3 (arms b_g1.5, b_g2, b_g3) on the
-# same mined schema per step -- RF x 5 seeds, baseline_split windows at
+# same mined schema per step, RF x 5 seeds, baseline_split windows at
 # gran 0.05 (mine+fit on Wi, test on Wi+1). Every arm shares one mining per
 # step (and the cache with Check 3's arm b), so the gate arms only add RF
 # fits. rules.csv logs each mined rule's attack rate on Wi and Wi+1.
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_rule_precision_gate.sh
-# Smoke test:
+# Smoke test
 #   MAX_STEPS=1 SEEDS="0" src/thesis/shell-scripts/paper/run_rule_precision_gate.sh
 
 set -uo pipefail

@@ -19,7 +19,11 @@ from thesis.utils.mlflow_utils import (
     set_tags,
     start_run,
 )
-from thesis.utils.runs import create_run_dir, save_dataframe_artifact, write_manifest
+from thesis.utils.runs import (
+    create_run_dir,
+    save_dataframe_artifact,
+    write_manifest,
+)
 
 from thesis.mining.atemporal.contrast_tree.attribute_contrast_mining import (
     build_categorical_predicate_matrix,
@@ -56,7 +60,7 @@ def _load_labeled_alert_groups(alert_groups_path: str | Path) -> list[AlertGroup
         )
 
     # Ungroupable placeholders (see GroupingRecord.is_outlier) have nothing
-    # to mine from -- there's no real group, just a rejected alert's
+    # to mine from, there's no real group, just a rejected alert's
     # singleton stand-in. No current grouping method feeding this pipeline
     # sets AlertGroup.is_outlier (only DeepCASE ever marks outliers, and
     # DeepCASE isn't wired into pipeline.py), so this is a dormant guard
@@ -87,11 +91,11 @@ def run_alert_group_attribute_mining_job(
               features jointly, with leaf paths extracted as rules.
 
     Unlike the itemset/sequence co-occurrence jobs, this operates directly on
-    AlertGroup records (one per signature x external-IP group) -- there is no
+    AlertGroup records (one per signature x external-IP group), there is no
     cross-group basket to construct.
 
     exclude_fields is passed straight to build_categorical_predicate_matrix
-    to drop specific candidate fields from the mining space entirely -- see
+    to drop specific candidate fields from the mining space entirely, see
     that function's docstring.
     """
     ensure_artifact_dirs()
@@ -140,7 +144,7 @@ def run_alert_group_attribute_mining_job(
             f"  Loaded {len(alert_groups)} labeled alert_groups for attribute mining."
         )
 
-        # --- Step 1: contrast-set mining over categorical predicates ---
+        # Step 1: contrast-set mining over categorical predicates
         # Single per-group pass: X_cat, X_num, and column_predicate_map are
         # reused as-is in Step 2 below, so compute_candidate_attribute_features
         # is never re-derived from the raw alert_groups a second time.
@@ -168,7 +172,7 @@ def run_alert_group_attribute_mining_job(
 
         surviving_cols = surviving_single_columns(survivors_df)
 
-        # --- Step 2: decision tree over survivors + numeric base features ---
+        # Step 2: decision tree over survivors + numeric base features
         X_train, kept_predicate_map = build_training_matrix(
             X_cat, X_num, column_predicate_map, surviving_cols
         )
@@ -190,12 +194,12 @@ def run_alert_group_attribute_mining_job(
             f"  Step 2: extracted {len(leaf_rules_df)} leaf rules ({tree_mode} mode)."
         )
 
-        # Step 1's survivors_df still needs its own source_label -- fit_and_
+        # Step 1's survivors_df still needs its own source_label, fit_and_
         # extract_rules already tags leaf_rules_df's (it needs the tag
         # internally in two-tree mode, to know which leaves to keep). Unlike
         # the cooccurrence pipeline (separate benign-mining and attack-mining
         # passes, each explicitly tagged before concatenation), Step 1 mines
-        # both classes jointly in one pass -- a survivor can lean either way,
+        # both classes jointly in one pass, a survivor can lean either way,
         # tagged from its own confidence_attack vs confidence_benign rather
         # than assuming everything is attack-leaning (a past version of this
         # caller passed a single hardcoded source_label="attack" for the

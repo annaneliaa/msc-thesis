@@ -11,29 +11,29 @@ Setup: the same observe-only walk as monitor_drift (mine+fit once on W_src,
 frozen model/schema/threshold, every signal logged per window), run once on
 the clean timeline and once per injection. W_src and the first half of the
 walk are never touched, so their windows measure each signal's false-alarm
-rate; windows h >= inject_from measure detection. Donor rows come from
+rate. Windows h >= inject_from measure detection. Donor rows come from
 W_src's train split (traffic the deployment has already seen).
 
 Injections (fields refer to AlertGroup attributes):
 
-* attack_mimics_benign -- harmful, evasion: a fraction of attack groups copy
+* attack_mimics_benign, harmful, evasion: a fraction of attack groups copy
   their whole profile (PROFILE_FIELDS: the mined fields + the model's base
   features) from random benign donors. Expect recall to drop. Attacks are ~1% of traffic, so input
-  statistics barely move; precision-based feedback can't see missed attacks.
-* benign_mimics_attack -- harmful, false positives: a fraction of benign
+  statistics barely move. Precision-based feedback can't see missed attacks.
+* benign_mimics_attack, harmful, false positives: a fraction of benign
   groups copy PROFILE_FIELDS from attack donors. Expect precision to drop and
   input statistics to move.
-* benign_mix_shift -- harmless covariate shift: a fraction of benign groups
+* benign_mix_shift, harmless covariate shift: a fraction of benign groups
   copy PROFILE_FIELDS from benign donors of one minority benign category, so
   the benign mix changes but stays benign. Input signals should fire, F1
   should not drop.
-* unseen_field_shift -- control: fields neither the monitor nor the model
+* unseen_field_shift, control: fields neither the monitor nor the model
   reads (ports, port-multiplicity flags, qualifiers) are changed. Nothing
   should fire and F1 should not move.
-* volume_shift -- a model-only base feature (signature_matches_per_day) is
+* volume_shift, a model-only base feature (signature_matches_per_day) is
   scaled x10. The mined predicates don't read it, so Signal 1 and novelty are
-  blind by construction; only score-based signals can see it.
-* new_values -- unseen category/ruleset values appear (a new product or
+  blind by construction. Only score-based signals can see it.
+* new_values, unseen category/ruleset values appear (a new product or
   rule feed).
 
 Outputs (artifacts/experiments/synthetic_drift/<scenario>/<ts>/):
@@ -246,7 +246,7 @@ def apply_injection(
     donors: Donors,
     seed: int,
 ) -> list[AlertGroup]:
-    """A new timeline: rows before start_idx untouched; from start_idx on, each
+    """A new timeline: rows before start_idx untouched. From start_idx on, each
     targeted group is replaced (copy, never mutated) with probability
     injection.fraction. Deterministic for a given seed."""
     if injection.kind == "none" or injection.fraction <= 0:

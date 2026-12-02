@@ -1,33 +1,31 @@
-"""DeepCASE grouping baseline: a two-tier sweep over context length L (outer;
-each value needs its own preprocessing and ContextBuilder training) and
-DBSCAN eps (inner; clustering only, applied to one trained ContextBuilder's
-attention vectors via group_alerts_deepcase_many_eps).
+"""DeepCASE grouping baseline with a two-tier sweep. The outer sweep is over
+context length L, since each value needs its own preprocessing and
+ContextBuilder training. The inner sweep is over DBSCAN eps, which only
+affects clustering and is applied to one trained ContextBuilder's attention
+vectors through group_alerts_deepcase_many_eps.
 
-Fixed: hidden_size=128, min_samples=5, threshold=0.2 (the paper's
-tau_confidence), and one seed (0) per L.
+hidden_size=128, min_samples=5 and threshold=0.2 (the paper's tau_confidence)
+are fixed, with one seed (0) per L. Training uses the DeepCASE train scenarios
+(shaw, wardbeck, wheeler, wilson) and evaluation uses TEST_SCENARIOS (fox,
+russellmitchell).
 
-Trained on the DeepCASE train scenarios (shaw, wardbeck, wheeler, wilson)
-and evaluated on TEST_SCENARIOS (fox, russellmitchell).
-
-Outliers: a sequence can miss every DBSCAN cluster because the ContextBuilder
-was not confident enough or because DBSCAN calls it noise. Each such alert
-becomes its own singleton group (group_alerts_deepcase's convention), and its
-`reason` ("deepcase_low_confidence" or "deepcase_dbscan_noise") feeds
+A sequence can miss every DBSCAN cluster because the ContextBuilder was not
+confident enough or because DBSCAN calls it noise. Each such alert becomes a
+singleton group, as in group_alerts_deepcase, and its reason
+("deepcase_low_confidence" or "deepcase_dbscan_noise") feeds
 build_manual_review_records. That function turns the rejected alerts at each
 (scenario, L)'s DEFAULT_EPS into ManualReviewRecords, the queue an analyst
-would review (DeepCASE's semi-automatic mode), written to
+would review in DeepCASE's semi-automatic mode. They go to
 results/deepcase_manual_review.json.
 
-Runs in the plain venv, unlike alertbert_sweep.py.
+It runs in the plain venv, unlike alertbert_sweep.py.
 
-Env vars:
-    GROUPING_DEVICE: "auto" (default, mps->cuda->cpu), "cpu", "cuda", "mps"
-        (see grouping._device.resolve_device).
-    GROUPING_RUN_FULL_DEEPCASE_SWEEP: "1" runs the full grid (3 context
-        lengths x 2 scenarios, about 2 hours). Unset or "0" only smoke-tests
-        the code path (1 scenario, 1 context length, epochs=2).
+GROUPING_DEVICE picks the device ("auto" tries mps, cuda, then cpu, see
+grouping._device.resolve_device). GROUPING_RUN_FULL_DEEPCASE_SWEEP=1 runs the
+full grid (3 context lengths and 2 scenarios, about 2 hours). Otherwise only a
+smoke test runs (1 scenario, 1 context length, epochs=2).
 
-Writes results/deepcase.json (+ _sizes.npz) and
+Writes results/deepcase.json with a _sizes.npz file, and
 results/deepcase_manual_review.json.
 """
 
@@ -72,10 +70,9 @@ def main() -> None:
         deepcase_scenarios = TEST_SCENARIOS[:1]
         deepcase_context_lengths = [2]
         deepcase_epochs = 2
-        # cluster_iterations (the attention-query optimization step) is the
-        # real bottleneck, not epochs -- reducing epochs alone leaves a
-        # ~15-20 minute smoke test since it still runs 100 iterations over
-        # every target alert.
+        # cluster_iterations, the attention-query optimization step, is the real
+        # bottleneck and not epochs. Reducing epochs alone still leaves a 15 to 20
+        # minute smoke test.
         deepcase_cluster_iterations = 5
 
     alerts_by_scenario, alert_index_by_scenario = load_test_scenario_alerts()
@@ -102,10 +99,8 @@ def main() -> None:
                 cluster_iterations=deepcase_cluster_iterations,
                 device=GROUPING_DEVICE,
             )
-            # Shared cost across every eps value in this call for this
-            # (scenario, L) pair -- logged identically on each resulting
-            # row rather than divided among them, since training only
-            # happens once.
+            # Training happens once per (scenario, L), so its cost is logged identically
+            # on every resulting row instead of being divided among them.
             _elapsed = time.perf_counter() - _start
             for eps, records in results_by_eps.items():
                 param_label = f"L={L}_eps={eps:.1f}"
@@ -121,10 +116,8 @@ def main() -> None:
                 rows.append(row)
                 size_arrays[("deepcase", param_label, scenario)] = sizes
 
-            # Manual-review queue: only at this (scenario, L)'s default eps
-            # (DEFAULT_EPS), not every swept eps value -- otherwise the
-            # queue would be inflated with sweep artifacts rather than
-            # reflecting one representative run's actual rejections.
+            # The manual-review queue only uses the default eps (DEFAULT_EPS), so it
+            # reflects one representative run instead of sweep artifacts.
             for review in build_manual_review_records(
                 alerts, results_by_eps[DEFAULT_EPS]
             ):

@@ -5,7 +5,7 @@ Mines frequent item sequences per class on the per-host look-back sequences
 (AlertGroup.context_steps, temporal/lookback.py), then uses the label
 afterwards: cross-class supports, the direction filter and the existing
 sequence quality filters (SequenceFilterConfig). Returns the shared pattern
-frame; the encoder checks these features in order on context_steps.
+frame. The encoder checks these features in order on context_steps.
 No top_k_per_pass frequency cut: the shared budget K replaces it.
 """
 
@@ -31,7 +31,7 @@ METHOD = "prefixspan"
 def labelled_sequences(
     alert_groups: Sequence[AlertGroup],
 ) -> dict[str, list[list[set[str]]]]:
-    """context_steps per class; groups must have look-back steps attached."""
+    """context_steps per class. Groups must have look-back steps attached."""
     out: dict[str, list[list[set[str]]]] = {"attack": [], "benign": []}
     for tx in alert_groups:
         if tx.group_label not in out:

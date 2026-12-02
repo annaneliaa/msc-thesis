@@ -9,9 +9,9 @@ of arms (a, b):
 
   1. resample the step's test groups with replacement, attacks and benign
      separately (stratified: every resample keeps the step's attack count,
-     so PR-AUC is always defined);
+     so PR-AUC is always defined).
   2. on that resample, each arm's metric is the mean over its seeds (each
-     seed's own model and threshold), as in the summary;
+     seed's own model and threshold), as in the summary.
   3. Δ = metric(a) - metric(b), the same resample for both arms (paired).
 
 Output per (scenario, metric, a, b): the point Δ on the full test set, the

@@ -1,7 +1,7 @@
 """
 AlertBERT alert grouping: groups alerts using embeddings from a pretrained
 AlertBERT masked-language-model checkpoint (external/AlertBERT/saved_models).
-Inference only -- no training happens here.
+Inference only, no training happens here.
 
 Checkpoint / scenario compatibility
 ------------------------------------
@@ -13,15 +13,15 @@ defined in `alertbert.aitads.aitads_train_val_test_split`:
     val   = harrison, santos
     test  = fox, russellmitchell
 
-This matches the 4 scenarios this thesis groups on, so running this
+This matches the 4 scenarios this project groups on, so running this
 checkpoint against shaw/wardbeck/wheeler/wilson is in-training-distribution
 for the checkpoint. Do not use fox/russellmitchell to pick delta/theta for
-this checkpoint -- they were held out during AlertBERT's own training.
+this checkpoint, they were held out during AlertBERT's own training.
 
-Of the three head-count variants trained on "original" (1h/2h/4h -- same
+Of the three head-count variants trained on "original" (1h/2h/4h, same
 data, same layer/dim config, differ only in attention heads), 4h has the
 best validation macro-F1 on the "short" alert-type target (0.548 vs.
-0.472/0.456 for 1h/2h; see each checkpoint's report.json), so it's the
+0.472/0.456 for 1h/2h, see each checkpoint's report.json), so it's the
 default here.
 
 Runtime requirement
@@ -30,10 +30,10 @@ Runtime requirement
 -components clustering step. graph-tool is conda/mamba-only (not
 pip-installable) and is NOT part of this project's plain `venv/`. It IS
 available (with the `alertbert` package installed editable) in the
-`thesis-alertbert` conda environment -- use that env to call anything in
+`alertbert` conda environment, use that env to call anything in
 this module:
 
-    conda activate thesis-alertbert
+    conda activate alertbert
 
 macOS note: that environment hits an OpenMP double-init abort (SIGABRT)
 from numpy/torch both bundling libomp unless `KMP_DUPLICATE_LIB_OK=TRUE`
@@ -43,9 +43,9 @@ delta/theta sweep
 ------------------
 Sweep delta and theta over the same log-scale grid used for time_delta
 (see thesis.baselines.grouping.time_delta's `time_delta_grid` / `TIME_DELTA_VALUES`:
-`a * 2**i` for `i` in `range(-7, 14)`, `a` in `(1, 1.5)`) -- this mirrors
+`a * 2**i` for `i` in `range(-7, 14)`, `a` in `(1, 1.5)`), this mirrors
 the AlertBERT paper's own evaluation protocol
-(`alertbert.eval_grouping.timedelta_roc_traj_*`). theta must be >= delta;
+(`alertbert.eval_grouping.timedelta_roc_traj_*`). theta must be >= delta.
 `alertbert.models.AlertBERT` raises `AssertionError` otherwise.
 """
 
@@ -85,8 +85,8 @@ ALERTBERT_LAYERS = ("embedding", "encoder")
 class AlertBertGroupableAlert(Protocol):
     """
     Structural type for alerts this method can run on. AlertBERT was
-    trained on the short+host feature pair, so -- unlike the generic
-    GroupableAlert protocol in thesis.grouping.group_alerts -- this needs
+    trained on the short+host feature pair, so, unlike the generic
+    GroupableAlert protocol in thesis.grouping.group_alerts, this needs
     `.short` too. TokenizedAlert satisfies this already.
     """
 
@@ -100,7 +100,7 @@ class _ScipyAlertBERT(_AlertBertGroupingModel):
     """
     AlertBERT grouping model with connected components computed via scipy
     instead of graph-tool. Both are exact (not approximate) connected
-    -components algorithms; scipy is just slower on very large graphs.
+    -components algorithms. Scipy is just slower on very large graphs.
     Override kept in case a future environment has graph-tool but callers
     still want the portable path.
     """
@@ -123,7 +123,7 @@ class _DeviceCollate:
     model consumes it. BaseSequenceCollate.__call__ always builds its
     TensorDict on CPU (no device argument anywhere in the vendored
     preprocessing code), while the model itself is moved to `device` in
-    _load_checkpoint below -- without this, AlertBERT.get_embeddings's
+    _load_checkpoint below, without this, AlertBERT.get_embeddings's
     `self.model(batch)` call raises a device-mismatch RuntimeError as soon
     as `device` is anything other than cpu. TensorDict.to(device) moves
     every contained tensor at once.
@@ -201,7 +201,7 @@ def _to_alert_dataset(
     bypassing AlertDataset's file-loading __init__ (which expects AIT-ADS's
     own on-disk JSON format). raw_time is shifted to start at 0 (matching
     how the augmented training data's per-scenario files start near 0) so
-    values stay small -- AlertDataset's rotary time encoding takes raw_time
+    values stay small, AlertDataset's rotary time encoding takes raw_time
     as a continuous position, and epoch-second magnitudes (~1.7e9) would
     only add imprecision without changing the relative gaps that matter.
     """
@@ -233,11 +233,11 @@ def group_alerts_alertbert(
     """
     Groups alerts using a pretrained AlertBERT checkpoint (no training
     here). See module docstring for checkpoint/scenario compatibility and
-    the delta/theta sweep grid. Requires the `thesis-alertbert` conda env
-    (graph-tool + the alertbert package); see module docstring.
+    the delta/theta sweep grid. Requires the `alertbert` conda env
+    (graph-tool + the alertbert package). See module docstring.
 
     `device` (None/"auto"/"cpu"/"cuda"/"mps"/...) is resolved once via
-    thesis.grouping._device.resolve_device -- see that module for the
+    thesis.grouping._device.resolve_device, see that module for the
     mps->cuda->cpu auto-detect order.
     """
     if not alerts:

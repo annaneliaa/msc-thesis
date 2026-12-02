@@ -59,7 +59,7 @@ def _build_xgboost(**extra) -> XGBClassifier:
     )
     if device == "cuda":
         # Same multi-process GPU contention concern as torch_nn/rf_gpu (see
-        # train.py's _n_jobs line) -- only when actually GPU-backed; the
+        # train.py's _n_jobs line), only when actually GPU-backed. The
         # CPU case is unaffected and keeps using n_jobs=-1 for permutation
         # importance.
         model._gpu_model = True
@@ -70,7 +70,7 @@ def _build_xgboost(**extra) -> XGBClassifier:
 # ready-to-use imbalance kwargs, e.g. {"class_weight": "balanced",
 # "scale_pos_weight": ...} from pool_sampling.class_weighted_extra_kwargs) --
 # see get_model_factory below. Most models ignore extra_kwargs entirely
-# (logreg/rf are unconditionally class_weight="balanced" already; mlp/rf_gpu
+# (logreg/rf are unconditionally class_weight="balanced" already, mlp/rf_gpu
 # have no such knob at all and print a warning instead of silently ignoring
 # it).
 MODEL_FACTORIES = {
@@ -127,7 +127,7 @@ MODEL_FACTORIES = {
         random_state=42,
     ),
     # Unlike bernoulli_oc/autoencoder_oc (both built for binary feature
-    # vectors -- see anomaly_models.py's module docstring), OneClassSVM
+    # vectors, see anomaly_models.py's module docstring), OneClassSVM
     # handles raw numeric features directly, so it's scaled the same way
     # "logreg" above is (distance-based, not scale-invariant). nu=0.05
     # matches the other two anomaly models' contamination=0.05 convention.
@@ -137,7 +137,7 @@ MODEL_FACTORIES = {
             ("clf", OneClassSVM(kernel="rbf", nu=0.05)),
         ]
     ),
-    # Tree-based like "rf"/"xgboost" above -- scale-invariant, so no
+    # Tree-based like "rf"/"xgboost" above, scale-invariant, so no
     # StandardScaler wrapper needed (unlike "ocsvm"). contamination=0.05
     # matches every other anomaly model's convention. random_state fixes an
     # otherwise-random model to one deterministic run, same "single run, no
@@ -171,7 +171,7 @@ def unwrap_estimator(model: Any) -> Any:
     "logreg"/"logreg_l1" factories above), or `model` itself if it isn't a
     Pipeline. Use this before introspecting fitted attributes like
     `.coef_`/`.feature_importances_`, which live on the estimator, not on the
-    Pipeline wrapping it -- `hasattr(pipeline, "coef_")` is always False even
+    Pipeline wrapping it, `hasattr(pipeline, "coef_")` is always False even
     though the wrapped estimator has one."""
     return model.steps[-1][1] if isinstance(model, Pipeline) else model
 
@@ -182,7 +182,7 @@ def preprocess_for_estimator(model: Any, X: Any) -> Any:
 
     Needed when handing raw X directly to something built against the
     *unwrapped* estimator (e.g. shap.LinearExplainer(unwrap_estimator(model),
-    ...)) -- that estimator was fit on scaled data, so it needs to see data
+    ...)), that estimator was fit on scaled data, so it needs to see data
     in that same space, not the raw X the Pipeline as a whole accepts."""
     if isinstance(model, Pipeline):
         for _, step in model.steps[:-1]:

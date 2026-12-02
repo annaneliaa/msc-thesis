@@ -1,19 +1,10 @@
-"""
-Same experimental setup as cscas_base.py (base schema, training-pool
-sampling, shared eval subsample, 5 seeds) -- swaps RandomForestClassifier
-for XGBClassifier, the "modern default tabular baseline" in the project's
-baseline design (see Docs/Baselines.md). A straight swap of the RF
-pattern: XGBoost, like RF, is tree-based and handles the `-1` "not
-applicable" sentinel the same way RF does (splits just treat -1 as a very
-low value) -- no scaling, no sentinel imputation needed, unlike
-cscas_logreg.py.
+"""Same setup as cscas_base.py (base schema, pool sampling, shared eval subsample,
+5 seeds) with XGBClassifier in place of the RandomForest. XGBoost is tree
+based and treats the -1 "not applicable" sentinel as a low value, so no
+scaling or imputation is needed, unlike cscas_logreg.py.
 
-Run:
-    cd src/thesis/baselines
-    python cscas_xgboost.py
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
+Run from src/thesis/baselines with python cscas_xgboost.py. The data
+path is relative to the working directory.
 """
 
 import pandas as pd
@@ -36,8 +27,8 @@ from thesis.baselines._sampling import (
     random_undersample_pool,
 )
 
-# XGBClassifier here runs CPU-only (no tree_method/device set to use a GPU)
-# -- printed for parity with the torch-based baselines' device line.
+# XGBClassifier runs on CPU. The device line is printed for parity with the
+# torch baselines.
 print("Using device: cpu")
 
 # 1) Load and sort dataset
@@ -62,8 +53,8 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# 4) Feature schema -- CSCAS_SCHEMA env var picks "base" (5 cols, same as
-# cscas_base.py) or "full" (the paper's 42). See _cscas_schema.py.
+# 4) Feature schema. CSCAS_SCHEMA picks "base" (5 cols, as in cscas_base.py)
+# or "full" (the paper's 42). See _cscas_schema.py.
 SCHEMA = active_schema(SCHEMAS_CLASSIFIER)
 FEATURE_COLS = cscas_feature_cols(df, schema=SCHEMA)
 print(f"Schema: {SCHEMA} -- {len(FEATURE_COLS)} feature columns")
@@ -75,8 +66,7 @@ if grid_outputs_done(["cscas_xgboost"], SCHEMA):
     )
     raise SystemExit(0)
 
-# 5) Verify training pools against Table IV (pool construction itself
-# lives in _sampling.py -- these are just the sanity-check counts).
+# 5) Verify the training pools against Table IV.
 important = train[train["Label"] == 1]
 irr_inliers = train[(train["Label"] == 0) & (train["SCAS"] == 0)]
 irr_outliers = train[(train["Label"] == 0) & (train["SCAS"] == 1)]
@@ -85,9 +75,8 @@ assert len(important) == 1_765, f"got {len(important)}"
 assert len(irr_inliers) == 133_614, f"got {len(irr_inliers)}"
 assert len(irr_outliers) == 4_153, f"got {len(irr_outliers)}"
 
-# 6) Prepare eval sets -- both cells of the test-set axis.
-#   subsample: shared, frozen 20k -- the grid every baseline lives in.
-#   fulltest:  all 1.26M test rows -- the CSCAS paper's own protocol.
+# 6) Eval sets for both test-set cells. subsample is the shared frozen 20k and
+# fulltest is all 1.26M test rows.
 _eval_sub = get_cscas_eval_subsample(test)
 EVAL_SETS = {
     "subsample": (_eval_sub[FEATURE_COLS].values, _eval_sub["Label"].values),
@@ -98,7 +87,7 @@ print(
     f"  +  full test ({len(test)} rows, {int(test['Label'].sum())} pos)"
 )
 
-# 7) Three training-pool conditions
+# 7) The three training-pool conditions.
 POOL_BUILDERS = {
     "random": lambda seed: random_undersample_pool(train, important, seed),
     "class_weighted": lambda seed: class_weighted_pool(train, seed=seed),

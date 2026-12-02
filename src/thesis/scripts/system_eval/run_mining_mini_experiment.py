@@ -1,5 +1,5 @@
 """
-Mining comparison Phase 4: mini experiment per method on CSCAS and AIT-ADS.
+Mining comparison, mini experiment per method on CSCAS and AIT-ADS.
 
 Mines each method on one window, applies the precision gate (g = 2) and the
 budget K, encodes the next window and checks the features are usable (see
@@ -7,9 +7,9 @@ thesis.system_eval.mining_mini_experiment). Writes summary.csv (one row per
 method x dataset), features.csv (every budgeted feature with train/test
 firing, attack rates, single-signature flag) and config.json under
 artifacts/experiments/mining_mini/<timestamp>/.
-Analysis: notebooks/paper/04_mining_mini_experiment.ipynb.
+Analysis: notebooks/04_mining_mini_experiment.ipynb.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_mining_mini_experiment.py
     python src/thesis/scripts/system_eval/run_mining_mini_experiment.py --datasets ait_ads --scenario fox
 """

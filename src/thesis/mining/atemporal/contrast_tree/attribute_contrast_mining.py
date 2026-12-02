@@ -57,7 +57,7 @@ def build_categorical_predicate_matrix(
     MULTI_VALUED_CATEGORICAL_FIELDS / SET_VALUED_CATEGORICAL_FIELDS /
     BINARY_CATEGORICAL_FIELDS / NUMERIC_FIELDS entries) from the candidate
     space entirely, for both Step 1 (contrast-set) and Step 2 (decision
-    tree) -- e.g. to keep fields that a real deployment couldn't compute out
+    tree), e.g. to keep fields that a real deployment couldn't compute out
     of the mined schema. None (default) preserves the full candidate space,
     unchanged.
     """
@@ -66,7 +66,7 @@ def build_categorical_predicate_matrix(
         f for f in MULTI_VALUED_CATEGORICAL_FIELDS if f not in exclude_fields
     ]
     # include_fields opts in the coarse AIT-ADS token levels
-    # (COARSE_SET_VALUED_FIELDS); off by default, so existing callers and
+    # (COARSE_SET_VALUED_FIELDS). Off by default, so existing callers and
     # cache fingerprints are unchanged.
     include_fields = include_fields or set()
     set_valued_fields = [
@@ -95,7 +95,7 @@ def build_categorical_predicate_matrix(
             column_predicate_map.setdefault(col, (field_name, value))
         # Genuinely multi-valued fields (AIT-ADS's short/sig/host, see
         # SET_VALUED_CATEGORICAL_FIELDS): every value present in this
-        # group's set gets its own column set to 1 -- unlike the
+        # group's set gets its own column set to 1, unlike the
         # single-valued fields above, a row CAN have several of these
         # simultaneously (e.g. sig=login AND sig=failed for the same
         # alert group).
@@ -115,7 +115,7 @@ def build_categorical_predicate_matrix(
 
         labels.append(1 if tx.group_label == "attack" else 0)
 
-    # int8, not the .astype(int) default of int64 -- every value here is a
+    # int8, not the .astype(int) default of int64, every value here is a
     # 0/1 indicator, and every consumer (compute_predicate_contrast_stats's
     # .astype(bool), sklearn's tree builder in decision_tree_rule_mining)
     # already casts on use, so this is a straight ~8x memory cut with no
@@ -153,7 +153,7 @@ def predicate_support_stats(
 ) -> dict[str, Any]:
     """
     Attack/benign support, growth_rate, precision_attack, and chi-square
-    p-value for one boolean "does this predicate fire" mask -- the same
+    p-value for one boolean "does this predicate fire" mask, the same
     per-candidate arithmetic compute_predicate_contrast_stats uses for its
     categorical columns (lines below), factored out so
     features.dynamic_schema_builder can compute the identical statistics for
@@ -163,8 +163,8 @@ def predicate_support_stats(
     attack_support/benign_support (aliased confidence_attack/
     confidence_benign downstream) are per-class recall: P(fires | class).
     precision_attack is the classical association-rule confidence instead:
-    P(class=attack | fires) -- how trustworthy a firing is, not how much of
-    a class it covers. It's diagnostic only; filter_contrast_survivors and
+    P(class=attack | fires), how trustworthy a firing is, not how much of
+    a class it covers. It's diagnostic only. Filter_contrast_survivors and
     the dynamic schema still gate on growth_rate/coverage, not on this.
     """
     n_fires_attack = int((fires & attack_mask).sum())
@@ -197,7 +197,7 @@ def compute_predicate_contrast_stats(
 ) -> pd.DataFrame:
     """
     For every single categorical predicate column, and every pairwise AND
-    combination (enumerated exhaustively -- the candidate space is a few
+    combination (enumerated exhaustively, the candidate space is a few
     dozen columns, so this is cheap and needs no mining library/pruning),
     compute attack_support, benign_support, growth_rate, lift, and the
     chi-square p-value on the 2x2 contingency table.
@@ -207,12 +207,12 @@ def compute_predicate_contrast_stats(
     contrast-set filter regardless of the data:
       - Columns that are constant (all-fire or never-fire) within this
         population have zero variance, so growth_rate/coverage are
-        degenerate for them -- there's nothing to discriminate.
+        degenerate for them, there's nothing to discriminate.
       - Same-field cross-value pairs, e.g. category=EXPLOIT AND
         category=WEB_SERVER. These come from one-hot expanding a
         MULTI_VALUED_CATEGORICAL_FIELDS column (attribute_features.py), and
         an alert group has exactly one value for that field, so two
-        different values of it can never co-fire -- the pair is always
+        different values of it can never co-fire, the pair is always
         empty. Detected via column_predicate_map (column -> (attribute,
         value)): two columns sharing the same attribute but a different
         value are mutually exclusive by construction. Pass None to skip this
@@ -221,9 +221,9 @@ def compute_predicate_contrast_stats(
         short/sig/host): those genuinely CAN take several values in one
         alert group (verified: 97-99% of AIT-ADS groups have more than one
         distinct "sig" token), so e.g. sig=login and sig=failed are real,
-        checkable candidates -- they fall through to the next check instead.
+        checkable candidates, they fall through to the next check instead.
       - Pairwise ANDs of two individually-non-constant columns that just
-        never co-occur in this population (fires.sum() == 0) -- unlike the
+        never co-occur in this population (fires.sum() == 0), unlike the
         single-column case, this can't be detected from column_predicate_map
         alone, so it's checked per-combo right after computing `fires`,
         before predicate_support_stats()/chi-square are ever called on it.
@@ -251,8 +251,8 @@ def compute_predicate_contrast_stats(
             return False
         if pa[0] in ALL_SET_VALUED_FIELDS:
             # Same attribute, but it's one AIT-ADS lets take several values
-            # per group at once -- unlike MULTI_VALUED_CATEGORICAL_FIELDS,
-            # different values here are NOT assumed exclusive; let the
+            # per group at once, unlike MULTI_VALUED_CATEGORICAL_FIELDS,
+            # different values here are NOT assumed exclusive. Let the
             # empirical never-co-occurs check below decide instead.
             return False
         return pa[1] != pb[1]
@@ -275,7 +275,7 @@ def compute_predicate_contrast_stats(
             )
 
         if not fires.any():
-            # Never fires on either class -- attack_support and
+            # Never fires on either class, attack_support and
             # benign_support are both 0, so growth_rate is degenerate (0)
             # and it can never clear either survivor direction in
             # filter_contrast_survivors. Drop it here rather than computing
@@ -318,14 +318,14 @@ def compute_predicate_contrast_stats(
 
     # Explicit columns so a window with zero surviving candidates (e.g. every
     # categorical column happens to be constant in a small enough slice)
-    # still returns a DataFrame with an "itemset" column -- pd.DataFrame([])
+    # still returns a DataFrame with an "itemset" column, pd.DataFrame([])
     # on an empty row list otherwise has no columns at all, which crashes
     # every downstream consumer that indexes by column name (e.g.
     # surviving_single_columns).
     result = pd.DataFrame(rows, columns=_CONTRAST_STATS_COLUMNS)
-    # .attrs (not a real column) so EDA/diagnostics -- e.g. a funnel plot of
-    # candidates -> non-dead -> survivors -- can report the pre-drop total
-    # without re-deriving the enumeration logic above; ordinary consumers
+    # .attrs (not a real column) so EDA/diagnostics, e.g. a funnel plot of
+    # candidates -> non-dead -> survivors, can report the pre-drop total
+    # without re-deriving the enumeration logic above. Ordinary consumers
     # that only care about the stats columns are unaffected.
     result.attrs["n_candidates_total"] = len(candidates)
     result.attrs["n_dead_dropped"] = n_dead
@@ -350,9 +350,9 @@ def filter_contrast_survivors(
     on top, most useful for pairwise predicates where attack-side counts get
     small fast.
 
-    min_growth_rate gates the benign-leaning direction (via its reciprocal);
-    min_growth_rate_attack, if set, gates the attack-leaning direction
-    independently -- None (default) reuses min_growth_rate for both, exactly
+    min_growth_rate gates the benign-leaning direction (via its reciprocal).
+    Min_growth_rate_attack, if set, gates the attack-leaning direction
+    independently, None (default) reuses min_growth_rate for both, exactly
     today's single-threshold behavior. Split thresholds exist because the two
     directions don't need the same bar: e.g. attacks are rarer, so a looser
     attack-side threshold may be needed to keep enough attack-leaning
@@ -400,7 +400,7 @@ def filter_contrast_survivors(
 def surviving_single_columns(stats_df: pd.DataFrame) -> list[str]:
     """
     Flatten survivor itemsets (singles and pairs) into the underlying single
-    column names Step 2 needs in its training matrix -- if only a pair
+    column names Step 2 needs in its training matrix, if only a pair
     survives, both constituent columns must still be present for the tree to
     be able to recover that combination via nested splits.
     """
@@ -422,7 +422,7 @@ def contrast_survivor_predicates(
     every token of its itemset is in the group's items, i.e. raw_items plus
     the tokens of the schema's predicate alphabet that hold. A survivor's
     tokens are X_cat column names ("category=SNMP", "cve_present"), which
-    never appear in raw_items (those say "cat:SNMP") -- so without these
+    never appear in raw_items (those say "cat:SNMP"), so without these
     predicates in the alphabet, a contrast feature only fired when its column
     happened to also be a decision-tree split, and was otherwise a constant 0
     column. Token = column name, operator "==", exactly what

@@ -11,7 +11,9 @@ from thesis.schemas.features import (
     SymbolicFeatureSchema,
     SymbolicFeature,
 )
-from thesis.mining.common.attribute_features import compute_candidate_attribute_features
+from thesis.mining.common.attribute_features import (
+    compute_candidate_attribute_features,
+)
 from thesis.mining.temporal.prefixspan.repeat_encoding import (
     encode_sequence_of_itemsets,
 )
@@ -65,11 +67,11 @@ def _compile_feature(
 ) -> tuple[str, list[frozenset[str]]] | tuple[str, tuple[frozenset[str], ...]]:
     """Return (name, clauses) for set features, (name, pattern) for sequences.
 
-    Set features: each clause is one AND-set; a plain AND feature produces a
+    Set features: each clause is one AND-set. A plain AND feature produces a
     single-element clause list so the evaluator loop is uniform: fire if *any*
     clause is a subset.
     Sequence features (mining_type in SEQUENCE_MINING_TYPES): the ordered
-    pattern; fire if it is a subsequence of the group's alert steps, with the
+    pattern. Fire if it is a subsequence of the group's alert steps, with the
     same matching rule the miner counted support with.
     """
     if feature.mining_type == "itemset_sequence":
@@ -140,7 +142,7 @@ class SymbolicFeatureEncoder:
     ):
         """The transform's columns, `block_size` features at a time, in column
         order: dicts name -> int64 column (same values as transform). Each
-        group's items / steps are built once; only one block's columns (and
+        group's items / steps are built once. Only one block's columns (and
         sequence matches) are in memory at a time, so firing over tens of
         thousands of features stays small (dedupe_firing). None: one block."""
         groups = list(alert_groups)

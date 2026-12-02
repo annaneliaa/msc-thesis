@@ -1,10 +1,10 @@
-"""Contrast sets + decision tree (the thesis method) as a comparison miner.
+"""Contrast sets + decision tree (our method) as a comparison miner.
 
 Runs the same two steps as attribute_mining_job.run_alert_group_attribute_mining_job
 (Step 1 contrast-set survivors, Step 2 tree leaves over survivors + numerics),
 but on a prebuilt ItemTable and without artifacts, and returns the shared
 pattern frame (common/patterns.py). Both survivors and leaves count against
-the feature budget K, because both become schema features in the thesis
+the feature budget K, because both become schema features in the paper
 pipeline.
 """
 

@@ -1,4 +1,4 @@
-"""EDA visualizations for the alert dataset (thesis dataset introduction chapter)."""
+"""EDA visualizations for the alert dataset."""
 
 import os
 
@@ -14,7 +14,7 @@ from matplotlib.gridspec import GridSpecFromSubplotSpec
 from thesis.configs import load_scenarios
 
 # Backward-compat alias for scripts that import SCENARIOS from this module.
-# Always the ait-ads list; use load_scenarios() for other datasets.
+# Always the ait-ads list. Use load_scenarios() for other datasets.
 SCENARIOS = load_scenarios("ait-ads")
 BENIGN_LABEL = "false_positive"
 ATTACK_TYPES = [
@@ -44,7 +44,7 @@ _SCENARIO_COLORS = [
 ]
 
 
-# ─── helpers ─────────────────────────────────────────────────────────────────
+# helpers
 
 
 def _ensure_dir(path: str | None) -> str | None:
@@ -70,7 +70,7 @@ def _step_xy(edges: np.ndarray, values: np.ndarray):
     return x, y
 
 
-# ─── data loading ─────────────────────────────────────────────────────────────
+# data loading
 
 
 def _ordered_scenarios(df: pd.DataFrame) -> list[str]:
@@ -134,7 +134,7 @@ def load_alerts(
     return pd.concat(frames, ignore_index=True)
 
 
-# ─── plots ────────────────────────────────────────────────────────────────────
+# plots
 
 
 def plot_alert_volume_concatenated(
@@ -145,7 +145,7 @@ def plot_alert_volume_concatenated(
     out_path: str | None = None,
 ) -> tuple:
     """
-    Alert volume over time — one subplot per scenario (2 × 4 grid).
+    Alert volume over time, one subplot per scenario (2 × 4 grid).
 
     Each subplot shows elapsed hours from the scenario's own start on the
     x-axis, so the timelines are independent and comparable in shape without
@@ -263,12 +263,12 @@ def plot_attack_phase_zoom(
     out_path: str | None = None,
 ) -> tuple:
     """
-    Alert-volume histogram zoomed into each attack phase — one row per scenario.
+    Alert-volume histogram zoomed into each attack phase, one row per scenario.
 
     Each attack phase window is expanded by *context_hours* on both sides.
     When a scenario has multiple attack phases separated by at least
     *phase_gap_hours*, the zoomed windows are placed side-by-side with widths
-    proportional to their duration; broken-axis marks (diagonal slashes) on the
+    proportional to their duration. Broken-axis marks (diagonal slashes) on the
     shared boundary indicate the discontinuity in elapsed time.
 
     Parameters
@@ -497,9 +497,9 @@ def plot_temporal_attack_overview(
     Three-panel temporal overview for datasets with sparse attacks.
 
     One column per scenario, three rows (share x-axis within each column):
-      Row 1 — Benign volume per bin
-      Row 2 — Attack volume per bin (independent y-scale from row 1)
-      Row 3 — Attack ratio per bin (0–1)
+      Row 1, Benign volume per bin
+      Row 2, Attack volume per bin (independent y-scale from row 1)
+      Row 3, Attack ratio per bin (0–1)
     """
     scenarios = _ordered_scenarios(df)
     n_sc = len(scenarios)
@@ -567,7 +567,7 @@ def plot_signature_event_raster(
     """
     Event raster of every unique value of `group_col`'s occurrences over time.
 
-    One row per unique value (all values shown, not just top-K); each
+    One row per unique value (all values shown, not just top-K). Each
     occurrence is drawn as a dot at its elapsed time, coloured by whether that
     specific hit was benign or attack. Rows are grouped into a majority-attack
     block and a majority-benign block (split by which class each value fires
@@ -576,8 +576,8 @@ def plot_signature_event_raster(
     noise, and whether their hits are spread at a constant rate or arrive in
     recurring bursts.
 
-    Assumes df represents a single continuous timeline (as with CSCAS);
-    elapsed time is measured from the global minimum timestamp in df.
+    Assumes df represents a single continuous timeline (as with CSCAS).
+    Elapsed time is measured from the global minimum timestamp in df.
 
     Parameters
     ----------
@@ -585,10 +585,10 @@ def plot_signature_event_raster(
                   time/is_attack columns and a `group_col` column present)
     group_col   : column to group occurrences by, e.g. "signature" (full alert
                   text, CSCAS) or "short" (AIT-ADS's coarser descriptor code)
-    time_unit   : "hours" or "days" — unit for the x-axis
+    time_unit   : "hours" or "days", unit for the x-axis
     marker_size : scatter marker size (points^2)
     alpha       : marker transparency (lower helps reveal density in bursts)
-    figsize     : optional override; default scales height with value count
+    figsize     : optional override. Default scales height with value count
     out_path    : optional save path
     """
     divisor = 3600.0 if time_unit == "hours" else 86400.0
@@ -667,16 +667,16 @@ def plot_occurrence_burst_raster(
     Two-panel event raster of `group_col`'s occurrences over time, split into
     a majority-attack panel and a majority-benign panel (by which class each
     value fires in more often). Each occurrence is drawn as a dot at its
-    elapsed time; dots are bucketed per day/hour and sized by how many hits
+    elapsed time. Dots are bucketed per day/hour and sized by how many hits
     landed in that bucket, so bursts are visually distinguishable from
     single hits rather than all rendering as the same-size dot.
 
     Rows below `min_occurrences` (or outside the top `top_n` by total count)
-    are dropped before plotting -- with hundreds of values, the long tail of
+    are dropped before plotting, with hundreds of values, the long tail of
     1-2-hit signatures adds height without adding readable signal.
 
-    Assumes df represents a single continuous timeline (as with CSCAS);
-    elapsed time is measured from the global minimum timestamp in df.
+    Assumes df represents a single continuous timeline (as with CSCAS).
+    Elapsed time is measured from the global minimum timestamp in df.
 
     Parameters
     ----------
@@ -685,21 +685,21 @@ def plot_occurrence_burst_raster(
     group_col       : column to group occurrences by, e.g. "signature" (full
                       alert text, CSCAS) or "short" (AIT-ADS's coarser
                       descriptor code)
-    time_unit       : "hours" or "days" -- unit for the x-axis and for the
+    time_unit       : "hours" or "days", unit for the x-axis and for the
                       daily/hourly bucketing used to size markers
     min_occurrences : drop values with fewer than this many total hits
     top_n           : if set, keep only the top-N values by total count
                       (applied after min_occurrences)
     size_by_count   : if True, scale marker area by log(bucket count) so
-                      bursts read as bigger dots; if False, all dots are
+                      bursts read as bigger dots. If False, all dots are
                       `marker_size`
     marker_size     : base scatter marker size (points^2)
     alpha           : marker transparency (lower helps reveal density in bursts)
-    sort_by         : "count" sorts each block by descending total hits;
+    sort_by         : "count" sorts each block by descending total hits.
                       "first_seen" sorts by earliest elapsed occurrence,
                       which lines up rows that start together and makes
                       simultaneous bursts easier to read as a block
-    figsize         : optional override; default scales height with value count
+    figsize         : optional override. Default scales height with value count
     out_path        : optional save path
     """
     divisor = 3600.0 if time_unit == "hours" else 86400.0
@@ -816,8 +816,7 @@ def classify_signatures(df: pd.DataFrame, sig_col: str = "signature") -> pd.Seri
     Per-value verdict for every unique `sig_col` value: 'benign' (never seen
     with is_attack), 'attack' (never seen without), or 'mixed' (both).
     Index is unique `sig_col` values. Shared by the vocabulary-churn /
-    activity / purity-bar plots below, and by thesis.data.eda's
-    signature-behaviour tables.
+    activity / purity-bar plots below, and by the signature-behaviour tables.
     """
     stats = df.groupby(sig_col)["is_attack"].agg(["sum", "count"])
     n_benign = stats["count"] - stats["sum"]
@@ -845,7 +844,7 @@ def plot_signature_activity_bins(
     benign-only / attack-only / mixed classes.
 
     Companion to plot_signature_vocabulary_churn: this shows *how many*
-    signatures are active per bin and how much volume they produce; the
+    signatures are active per bin and how much volume they produce. The
     churn plot shows whether that active set is the *same* signatures
     recurring or a constantly-replaced one.
     """
@@ -934,12 +933,12 @@ def plot_signature_vocabulary_churn(
     """
     Two-panel view of whether the active `sig_col` vocabulary keeps turning
     over across the scenario or saturates early:
-    (a) cumulative distinct values ever seen vs elapsed time, split by class;
+    (a) cumulative distinct values ever seen vs elapsed time, split by class.
     (b) per-bin split of active values into first-ever appearances ("new")
         vs previously-seen ("returning").
 
     A cumulative curve that keeps climbing (rather than flattening) means
-    new signatures keep arriving throughout the window -- exactly the
+    new signatures keep arriving throughout the window, exactly the
     condition that would make a schema mined on an early slice miss
     signatures seen later.
     """
@@ -1078,20 +1077,20 @@ def plot_signature_activity_heatmap(
     Grid of time x `group_cols[i]` activity heatmaps: one row per entry in
     `group_cols` (columns not present in `df` are skipped, so this degrades
     to a single row for datasets without AIT-ADS's coarser `short`
-    descriptor), three columns per row -- benign-only, attack-only, and
+    descriptor), three columns per row, benign-only, attack-only, and
     mixed values (see classify_signatures), each panel showing that class's
     *full* alert history (not just the row-level attack/benign subset of
     a mixed value's hits, which would double-count it across two panels).
     Values within a panel are ordered by first appearance (bottom =
     earliest). Cell colour (log) = alert count in that time/value bin. A
     vertical stripe spanning many rows is many values co-firing (a
-    campaign); a value confined to a narrow x-range near the bottom is an
+    campaign). A value confined to a narrow x-range near the bottom is an
     early-appearing, short-lived one.
 
-    Quantifies two signature-behaviour questions at once -- "active whole
+    Quantifies two signature-behaviour questions at once, "active whole
     window vs briefly" (x-extent of each row) and "fires for one class or
     both" (which column a value falls in, and how much volume the mixed
-    column carries) -- the event-raster scatter
+    column carries), the event-raster scatter
     (plot_signature_event_raster) only shows the former, visually.
     """
     import matplotlib.colors as mcolors
@@ -1174,10 +1173,10 @@ def plot_signature_volume_concentration_multi(
 ) -> tuple:
     """
     Cumulative share of alert volume vs. signature rank, one line per
-    scenario (log-x rank, linear-y cumulative %) -- supports "is alert
+    scenario (log-x rank, linear-y cumulative %), supports "is alert
     volume spread evenly or concentrated in a few high-rate signatures"
     across all scenarios at once. A curve reaching ~100% within the first
-    few ranks means volume is heavily concentrated; a curve rising close to
+    few ranks means volume is heavily concentrated. A curve rising close to
     a straight diagonal in rank-space would mean volume is roughly even
     across the vocabulary. None of the AIT-ADS scenarios look like the
     latter.
@@ -1217,10 +1216,10 @@ def plot_signature_purity_bars_multi(
 ) -> tuple:
     """
     Stacked bar of benign-only / attack-only / mixed signature counts, one
-    bar per scenario (see classify_signatures) -- supports "does a given
+    bar per scenario (see classify_signatures), supports "does a given
     signature fire for one class only or for both" across all scenarios at
     once. Each bar is annotated with its mixed share (%), the headline
-    number for this question -- in AIT-ADS, mixed is consistently the
+    number for this question, in AIT-ADS, mixed is consistently the
     largest of the three categories.
     """
     if scenarios is None:
@@ -1281,10 +1280,10 @@ def plot_signature_persistence_multi(
     Two views of whether signatures are active across the whole scenario
     window or only briefly, across all scenarios at once:
     (a) count of signatures active on every calendar day, split by class,
-        grouped bars per scenario -- shows attack-only signatures are
-        (almost) never part of the persistent daily background;
+        grouped bars per scenario, shows attack-only signatures are
+        (almost) never part of the persistent daily background.
     (b) distribution of days-active-fraction per signature, split by class,
-        pooled across all scenarios -- the fuller distribution behind (a)'s
+        pooled across all scenarios, the fuller distribution behind (a)'s
         every-day count.
     """
     if scenarios is None:
@@ -1361,9 +1360,9 @@ def plot_signature_host_spread_multi(
 ) -> tuple:
     """
     ECDF of the number of distinct hosts each signature is seen on, one line
-    per scenario -- supports "does a signature originate from one host or
+    per scenario, supports "does a signature originate from one host or
     many" across all scenarios at once. A curve that rises steeply at x=1
-    means most signatures are host-exclusive; a curve that stays low until
+    means most signatures are host-exclusive. A curve that stays low until
     higher x means most signatures are seen on many hosts. Uses `sig_col`
     (full signature text) rather than the coarser `short` descriptor code
     the per-host EDA phase uses, for consistency with the other
@@ -1415,8 +1414,8 @@ def plot_attack_temporal_concentration(
     Three complementary views of whether attacks cluster in time rather
     than arriving at a steady rate:
     (a) cumulative attack count vs elapsed time, against the
-        uniform-arrival diagonal;
-    (b) share of attacks falling in the busiest slices of the timeline;
+        uniform-arrival diagonal.
+    (b) share of attacks falling in the busiest slices of the timeline.
     (c) CDF of the gap between consecutive attacks (any `sig_col` value) vs
         between consecutive occurrences of the SAME value, against an
         exponential of the same mean (what a memoryless, non-clustered
@@ -1500,7 +1499,7 @@ def plot_attack_temporal_concentration(
     )
     axR.plot([0, 100], [0, 100], "k--", lw=1, label="uniform")
     # One consolidated text block (like panel (c)'s) rather than a label
-    # pinned to each point's own (x, y) -- when concentration is extreme (a
+    # pinned to each point's own (x, y), when concentration is extreme (a
     # single bursty signature dominates, common in AIT-ADS) all three
     # busiest-% points land within a few % of 100 and per-point labels
     # collide regardless of offset.
@@ -1603,13 +1602,13 @@ def plot_attack_temporal_concentration_multi(
     Cross-scenario version of plot_attack_temporal_concentration: one line
     per scenario in each of the three panels, instead of one scenario's
     numeric annotations. Panels (b) and (c) use log axes and panel (c) plots
-    a survival function P(gap > x) rather than a CDF -- with 8 overlapping
+    a survival function P(gap > x) rather than a CDF, with 8 overlapping
     scenarios, linear axes and a CDF collapse almost everything onto a
     single curve near the origin (every scenario saturates within the first
     1-2% of its timeline and has a near-zero median attack gap), hiding the
-    actual differences; the log/survival views spread out exactly the
+    actual differences. The log/survival views spread out exactly the
     region where scenarios differ. Panel (c) plots the pooled
-    (any-signature) gaps only -- the same-signature/exponential comparison
+    (any-signature) gaps only, the same-signature/exponential comparison
     from the single-scenario version stays there, it would be 3x8 lines
     here. Use compute_attack_temporal_concentration_summary for the
     per-scenario numbers (max deviation, busiest-1/5/10% share) to report in
@@ -1685,7 +1684,7 @@ def plot_attack_temporal_concentration_multi(
     # 1-2% of the timeline (see compute_attack_temporal_concentration_summary),
     # so a linear x-axis wastes most of the panel on an overlapping flat
     # tail and compresses the actual differentiating region into a few
-    # pixels. Log-x spreads that region out; the uniform-arrival reference
+    # pixels. Log-x spreads that region out. The uniform-arrival reference
     # becomes a curve rather than a straight diagonal under this transform,
     # unlike panel (a) which keeps a linear x-axis for exactly that reason.
     axR.set_xscale("log")
@@ -1794,7 +1793,7 @@ def plot_label_distribution_table(
     return fig, ax
 
 
-# ─── per-host plots (used by data.eda.run_host_scenario_eda) ────────────────
+# per-host plots (used by data.eda.run_host_scenario_eda)
 
 
 def plot_host_alert_type_heatmap(
@@ -2056,7 +2055,7 @@ def plot_host_exclusive_types(
 ) -> tuple:
     """
     Stacked bar: for each alert type, how many hosts see it?
-    Types seen at exactly 1 host are 'exclusive' — grouping by host keeps them pure.
+    Types seen at exactly 1 host are 'exclusive', grouping by host keeps them pure.
     """
     host_per_type = df.groupby("short")["host"].nunique().sort_values(ascending=False)
     short_totals = df["short"].value_counts()

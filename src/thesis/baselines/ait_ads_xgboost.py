@@ -1,20 +1,12 @@
-"""
-Same experimental setup as ait_ads_rf.py (data loading, split, per-
-(grouping_method, scenario) loop, two training-pool conditions) -- swaps
-RandomForestClassifier for XGBClassifier, matching cscas_xgboost.py's
-relationship to cscas_base.py. A straight swap of the RF pattern: XGBoost,
-like RF, is tree-based, so no scaling is needed (unlike ait_ads_logreg.py).
+"""Same setup as ait_ads_rf.py (data loading, split, per-(grouping method,
+scenario) loop, two pool conditions) with XGBClassifier in place of the
+RandomForest, as cscas_xgboost.py does for cscas_base.py. XGBoost is tree
+based, so no scaling is needed.
 
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
+Existing results are skipped. Set AIT_ADS_FORCE=1 to rerun everything.
+AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict the run.
 
-Resumable: skips a (grouping_method, scenario) combo whose results/*.json
-already exists, so a partial run followed by a restart doesn't redo
-everything from scratch. Set AIT_ADS_FORCE=1 to force a full re-run.
-
-Run:
-    cd src/thesis/baselines
-    python ait_ads_xgboost.py
+Run from src/thesis/baselines with python ait_ads_xgboost.py.
 """
 
 import os
@@ -30,7 +22,10 @@ from thesis.baselines._ait_ads_data import (
 )
 from thesis.baselines._ait_ads_grouping import LEAKAGE_SCENARIOS, LEARNED_METHODS
 from thesis.baselines._results import results_exist, save_baseline_results
-from thesis.baselines._sampling import class_weighted_pool, random_undersample_pool
+from thesis.baselines._sampling import (
+    class_weighted_pool,
+    random_undersample_pool,
+)
 from thesis.configs import load_scenarios
 
 FEATURE_COLS = ["hour_of_day", "n_alerts", "n_sigs", "n_hosts", "n_shorts"]

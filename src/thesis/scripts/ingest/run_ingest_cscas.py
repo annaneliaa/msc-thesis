@@ -2,15 +2,15 @@
 Ingest the CSCAS dataset (pre-grouped Suricata rows) into alert_groups_raw.json.
 
 CSCAS has no alert-by-alert stream to tokenise/group like AIT-ADS does, so
-there's no "baseline experiment" prerequisite here — this is the entire
+there's no "baseline experiment" prerequisite here, this is the entire
 ingestion step. One basket per CSV row/signature (CSCAS_PREGROUPED_METHOD).
 Run it once before any script that consumes cscas alert_groups.
 
-Usage:
-    python src/thesis/scripts/run_ingest_cscas.py
-    python src/thesis/scripts/run_ingest_cscas.py --csv-path data/cscas/dataset-labeled-anon-ip.csv
+Usage
+    python src/thesis/scripts/ingest/run_ingest_cscas.py
+    python src/thesis/scripts/ingest/run_ingest_cscas.py --csv-path data/cscas/dataset-labeled-anon-ip.csv
 
-Output:
+Output
     artifacts/cache/cscas/groups/cscas_pregrouped/alert_groups/alert_groups_raw.json
 """
 

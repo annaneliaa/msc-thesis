@@ -1,12 +1,12 @@
 """
-Grouping × mining, step 1 (GM_PLAN.md): the descriptive table of group
+Grouping × mining, step 1: the descriptive table of group
 properties per AIT-ADS scenario × grouping, from the cached groups (no
 mining). See thesis.system_eval.grouping_properties.
 
 Writes properties.csv (one row per scenario × grouping) and by_grouping.csv
 (mean over scenarios) under artifacts/experiments/grouping_properties/<ts>/.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_grouping_properties.py
 """
 

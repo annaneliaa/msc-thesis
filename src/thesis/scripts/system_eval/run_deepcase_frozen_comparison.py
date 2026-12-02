@@ -1,7 +1,7 @@
 """
 Frozen comparison table, ours vs DeepCASE on CSCAS (DeepCASE implementation
 plan B4). Reads a finished deepcase_comparison run (step 5.2) and our B3
-runs (run_deepcase_ours.sh, POLICY=never); writes per_seed.csv, table.csv,
+runs (run_deepcase_ours.sh, POLICY=never). Writes per_seed.csv, table.csv,
 per_horizon.csv, workload_curve.csv, workload_vs_recall_<subset>.png and
 summary.txt.
 

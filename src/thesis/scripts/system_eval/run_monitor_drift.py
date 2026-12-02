@@ -7,18 +7,18 @@ model) config, mines a schema + DynamicSchema (Vk) and fits a model once on
 window 0's train split, then walks the frozen schema/model/threshold/Vk
 forward one window at a time to the end of the timeline, running the drift
 monitor at every horizon and logging every signal/alarm it raises. The
-monitor never triggers an actual re-mine/retrain here -- see
+monitor never triggers an actual re-mine/retrain here, see
 experiments/monitor_drift.py's module docstring for the full design.
 
 By default the shortlist is built on the fly as every entry in the
-mining-settings YAML (configs/screening_mining_settings.yaml -- the curated
+mining-settings YAML (configs/screening_mining_settings.yaml, the curated
 downstream parameter grid) crossed with --granularities x --models, plus a
 baseline row per (granularity, model). That YAML is the single input: no
 feasible-config CSV, no notebook export step, no real-evaluation ranking.
 To change what runs, edit the YAML. --shortlist overrides this with a
 pre-built CSV.
 
-Usage:
+Usage
   # The parameter grid (configs/screening_mining_settings.yaml) x granularities
   python src/thesis/scripts/system_eval/run_monitor_drift.py cscas \\
       --granularities 0.1 0.25 0.5
@@ -59,7 +59,7 @@ _DEFAULT_MINING_SETTINGS = (
 )
 
 # CSCAS baseline's own train/test boundary (baselines/cscas_base.py's
-# split_time) -- mirrors run_temporal_decay.py's own constant of the same
+# split_time), mirrors run_temporal_decay.py's own constant of the same
 # name/value, so a --source-split-mode baseline_split run here lines up with
 # one there by default.
 _CSCAS_BASELINE_SPLIT_TIME = "2022-01-26 06:23:21+02:00"

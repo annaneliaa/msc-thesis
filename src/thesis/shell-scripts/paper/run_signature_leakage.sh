@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 #
 # Paper Check 3 (signature-derived item leakage), steps 2-3: walk-forward
-# ablation on CSCAS -- (a) Base(5), (b) Base(5)+mining on all items,
-# (c) Base(5)+mining without signature-derived items -- RF x 5 seeds,
+# ablation on CSCAS, (a) Base(5), (b) Base(5)+mining on all items,
+# (c) Base(5)+mining without signature-derived items, RF x 5 seeds,
 # baseline_split windows at gran 0.05 (mine+fit on Wi, test on Wi+1).
 #
 # Arm (b)'s schemas share the rolling-walk-forward mining cache (same
-# setting, same slice tags); arm (c) mines fresh at every step on its first
+# setting, same slice tags). Arm (c) mines fresh at every step on its first
 # run (its exclude set is part of the cache fingerprint), cached after.
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_signature_leakage.sh
-# Smoke test:
+# Smoke test
 #   MAX_STEPS=1 SEEDS="0" src/thesis/shell-scripts/paper/run_signature_leakage.sh
 
 set -uo pipefail

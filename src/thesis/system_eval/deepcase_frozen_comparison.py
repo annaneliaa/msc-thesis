@@ -3,13 +3,13 @@ Frozen comparison, ours vs DeepCASE on CSCAS (DeepCASE implementation plan
 B4 / comparison plan step 5.4).
 
 Inputs (both already on disk, nothing is retrained here):
-* DeepCASE: a deepcase_comparison run (step 5.2) -- horizon_metrics.csv
+* DeepCASE: a deepcase_comparison run (step 5.2), horizon_metrics.csv
   (its own decision metrics per seed / horizon / seen-unseen subset),
   budget.csv, and seed<k>/test_predictions.parquet (per test row: group_id,
   ts, signature_id, seen).
 * Ours: run_deepcase_ours.sh outputs (B3) --
   <root>/<variant>/seed<k>/cscas/<ts>/predictions.parquet, the newest <ts>
-  per (variant, seed); one row per (model, test row): label, score,
+  per (variant, seed). One row per (model, test row): label, score,
   escalated. Joined to DeepCASE's test rows on group_id (identical rows,
   verified in the smoke test), which gives both systems the same timestamps,
   signatures and seen/unseen split.
@@ -20,13 +20,13 @@ formulas are identical. For ours every row is decided automatically
 auto-flagged attack OR a manual-queue event.
 
 Two operating points for ours:
-* native: our fixed threshold (escalated as logged);
+* native: our fixed threshold (escalated as logged).
 * matched_workload: our top-k scores escalated, k = DeepCASE's analyst items
-  for the same seed and subset -- recall/precision at equal analyst work.
+  for the same seed and subset, recall/precision at equal analyst work.
 Plus a workload-vs-recall curve (recall at each analyst-items/day level), with
 DeepCASE as one point per seed.
 
-Windows: the test period's horizons 1..10 (granularity 0.1); "all" = the whole
+Windows: the test period's horizons 1..10 (granularity 0.1). "all" = the whole
 test period (horizons 1..10 together), as in DeepCASE's horizon_metrics.
 """
 
@@ -126,7 +126,7 @@ def compare_seed(
     ours: pd.DataFrame, rows: pd.DataFrame, deepcase_items: dict[str, int]
 ) -> tuple[list[dict], list[pd.DataFrame], list[dict]]:
     """Metrics for one (variant, seed) of ours against DeepCASE's test rows.
-    `ours` = one model's predictions; `deepcase_items` = DeepCASE's analyst
+    `ours` = one model's predictions. `deepcase_items` = DeepCASE's analyst
     items per subset for the same seed. Returns (overall rows, curves,
     per-horizon rows)."""
     m = rows.merge(

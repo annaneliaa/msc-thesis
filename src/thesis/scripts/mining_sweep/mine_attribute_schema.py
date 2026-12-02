@@ -17,14 +17,14 @@ checks automatically, so:
     of any comparison run, e.g. before kicking off several comparisons that
     all share the same mining config.
 
-Usage:
+Usage
   python src/thesis/scripts/mining_sweep/mine_attribute_schema.py fox wheeler harrison
   python src/thesis/scripts/mining_sweep/mine_attribute_schema.py --all --filtered naive50
   python src/thesis/scripts/mining_sweep/mine_attribute_schema.py cscas --train-frac 0.1 --test-frac 0.9
   python src/thesis/scripts/mining_sweep/mine_attribute_schema.py fox --force  # ignore cache, re-mine
 
   # Mine every 10% window across the whole timeline (10 schemas), instead of just
-  # the first 10% -- for building a complete grid of pre-mined schemas to analyse
+  # the first 10%, for building a complete grid of pre-mined schemas to analyse
   # later, rather than a single mine/train split for one experiment run.
   python src/thesis/scripts/mining_sweep/mine_attribute_schema.py cscas --mine-frac 0.1 --windowed
 
@@ -32,9 +32,9 @@ Usage:
 (--min-attack-coverage etc.) behave exactly as in
 run_model_comparison_attribute.py, and must match between this script and a
 later comparison run for the cache to be reused (they're part of the cache
-key -- see thesis.mining.atemporal.contrast_tree.attribute_schema_cache.compute_fingerprint). --windowed
-is specific to this script (run_model_comparison_attribute.py has no equivalent);
-it changes what --mine-frac means here, so don't pass it if you want the mined
+key, see thesis.mining.atemporal.contrast_tree.attribute_schema_cache.compute_fingerprint). --windowed
+is specific to this script (run_model_comparison_attribute.py has no equivalent).
+It changes what --mine-frac means here, so don't pass it if you want the mined
 schema to double as an experiment's mine/train split.
 """
 
@@ -86,7 +86,7 @@ def mine_scenario(
 
     By default (windowed=False), mine_frac<1.0 mines a single schema from the first
     mine_frac fraction of the timeline (same as run_model_comparison_attribute.py's
-    mine/train split) -- returns a one-element list.
+    mine/train split), returns a one-element list.
 
     windowed=True instead treats mine_frac as a granularity: it mines one schema per
     chronological window of that size, covering the *entire* timeline (mine_frac=0.1 ->

@@ -1,32 +1,17 @@
-"""
-Shared feature-schema + eval-set selection for the CSCAS baseline grid.
+"""Shared feature schema and eval-set selection for the CSCAS baseline grid.
 
-Two axes every non-text CSCAS baseline now sweeps, so each model can be
-placed in a full grid (feature schema x test set):
+Each baseline is placed on two axes. The schema axis picks which CSV columns
+become features (see SCHEMAS). The eval axis is either "subsample", the
+shared frozen 20k stratified subsample, or "fulltest", all 1.26M test rows,
+which is the protocol cscas.py uses.
 
-  - schema: which CSV columns become features. See SCHEMAS below.
-  - eval:   "subsample" -- the shared, frozen 20k stratified subsample every
-            non-replication baseline scores on (see
-            _sampling.get_cscas_eval_subsample). "fulltest" -- all 1.26M
-            test rows, the protocol cscas.py (the replication anchor) uses.
+The schema is chosen per process with the CSCAS_SCHEMA environment variable.
+Each script sweeps the eval axis itself and writes both result files.
 
-The schema is chosen per-process via the CSCAS_SCHEMA env var so
-run_overnight.sh can invoke each script once per schema without an
-in-script schema loop; the eval axis is swept inside each script (both
-result files written per run).
-
-Result files are named  <stem><SCHEMA_SUFFIX><EVAL_SUFFIX>.json  so the
-comparison notebook can address any cell of the grid by suffix, e.g.:
-
-    cscas_logreg                        base   / subsample
-    cscas_logreg_fulltest               base   / full test
-    cscas_logreg_fullfeat               full   / subsample
-    cscas_logreg_fullfeat_fulltest      full   / full test
-    cscas_anomaly_ocsvm_fullfeat_scas   full+SCAS / subsample   (anomaly only)
-
-The RF replication pair (cscas.py / cscas_base.py) keeps its legacy names
-instead -- that grid is {cscas, cscas_subsample, cscas_base,
-cscas_base_fulltest}.
+Result files are named <stem><schema suffix><eval suffix>.json, for example
+cscas_logreg (base, subsample), cscas_logreg_fulltest and
+cscas_logreg_fullfeat. The RF replication pair (cscas.py and cscas_base.py)
+keeps its legacy names.
 """
 
 from __future__ import annotations
@@ -35,46 +20,38 @@ import os
 
 import pandas as pd
 
-from thesis.baselines._mining_modes import (  # noqa: F401 (re-exported)
+from thesis.baselines._mining_modes import (  # noqa: F401
     MINING_MODE_SUFFIX,
     MINING_MODES,
     discard_attack_patterns,
     mining_attribute_config,
     mining_attribute_config_anomaly,
 )
-from thesis.baselines._mining_modes import active_mining_mode as _active_mining_mode
+from thesis.baselines._mining_modes import (
+    active_mining_mode as _active_mining_mode,
+)
 
-# Columns never used as features by any CSCAS baseline: the split key, the
-# raw signature string (its own text-model axis), the label, and the two
-# anonymised per-connection IPs.
+# Columns no CSCAS baseline uses as features. These are the split key, the raw
+# signature string, the label and the two anonymised IPs.
 _PAPER_DROP = ["Timestamp", "SignatureText", "Label", "ExtIP", "IntIP"]
 
-# SignatureID is a nominal identifier (not a signal) -- excluded from every
-# schema below except the literal paper replication "full".
+# SignatureID is a nominal identifier, so every schema except "full" drops it.
 _NOMINAL_ID = "SignatureID"
-# SCAS is CSCAS's own offline outlier/inlier cluster flag.
+# SCAS is CSCAS's own offline outlier flag.
 _OUTLIER_FLAG = "SCAS"
 
-#: schema -> (human label, result-name suffix)
+# Maps each schema to a label and a result-name suffix.
 _SCHEMA_META = {
-    # 5 numeric columns: SignatureMatchesPerDay, AlertCount, Proto, ExtPort,
-    # IntPort. SignatureID, SCAS and every *Similarity column dropped -- the
-    # deployment-realistic floor (see cscas_base.py's docstring).
+    # 5 numeric columns (SignatureMatchesPerDay, AlertCount, Proto, ExtPort,
+    # IntPort). The deployment-realistic floor.
     "base": ("reduced base schema", ""),
-    # The CSCAS paper's own 42 raw columns (only _PAPER_DROP removed):
-    # 5 base + SignatureID + SCAS + Similarity + SignatureIDSimilarity + 33
-    # per-attribute *Similarity columns. What cscas.py replicates.
+    # The paper's 42 raw columns, which cscas.py replicates.
     "full": ("full paper schema (42 cols, incl. SignatureID + SCAS)", "_fullfeat"),
-    # full minus SignatureID and SCAS -> 40 cols. The "full" schema for
-    # anomaly detectors: handing a one-class detector CSCAS's own precomputed
-    # inlier/outlier verdict (SCAS) is circular, so it is dropped; the 35
-    # *Similarity score columns (similarity signal, not an outlier verdict)
-    # are kept.
+    # "full" minus SignatureID and SCAS (40 columns), for anomaly detectors.
+    # SCAS is itself an outlier verdict, so feeding it to a detector is circular.
     "full_noscas": ("full schema minus SignatureID + SCAS (40 cols)", "_fullfeat"),
-    # full minus SignatureID only -> 41 cols. full_noscas + SCAS: the
-    # deliberately-circular anomaly variant, for measuring exactly what the
-    # precomputed outlier flag buys the detector (one-column ablation vs
-    # full_noscas).
+    # "full" minus SignatureID only (41 columns). This is the deliberately
+    # circular variant that measures what the outlier flag buys a detector.
     "full_scas": (
         "full schema minus SignatureID, with SCAS (41 cols)",
         "_fullfeat_scas",
@@ -86,35 +63,26 @@ EVAL_SETS = ("subsample", "fulltest")
 
 EVAL_SUFFIX = {"subsample": "", "fulltest": "_fulltest"}
 
-#: what each script type sweeps
+# What each script type sweeps.
 SCHEMAS_CLASSIFIER = ("base", "full")
 SCHEMAS_ANOMALY = ("base", "full_noscas", "full_scas")
 
 
-#: Attribute-mining tree mode for the three CSCAS mining baselines
-#: (cscas_mining.py, cscas_mining_anomaly.py, cscas_mining_anomaly_iforest.py).
-#: MINING_MODES/MINING_MODE_SUFFIX/mining_attribute_config[_anomaly]/
-#: discard_attack_patterns now live in _mining_modes.py (imported above and
-#: re-exported here unchanged) so the AIT-ADS mining baselines can share the
-#: exact same definitions instead of a second copy. Selected via
-#: CSCAS_MINING_MODE (env var, additive "_twotree" result-name suffix, same
-#: pattern as CSCAS_SCHEMA), so single-tree result files are never
-#: overwritten by a two-tree run.
+# Attribute-mining tree mode for the CSCAS mining baselines. The definitions
+# live in _mining_modes.py and are re-exported here. CSCAS_MINING_MODE selects
+# the mode, and "_twotree" results get a separate suffix.
 
 
 def active_mining_mode() -> str:
-    """Which attribute-mining tree config this process should use, from
-    CSCAS_MINING_MODE. Defaults to "single_tree" so a bare `python
-    cscas_mining.py` reproduces the existing result files unchanged."""
+    """The attribute-mining tree config for this process, from CSCAS_MINING_MODE.
+    Defaults to "single_tree".
+    """
     return _active_mining_mode("CSCAS_MINING_MODE")
 
 
 def active_schema(allowed: tuple[str, ...] = SCHEMAS) -> str:
-    """The schema this process should run, from CSCAS_SCHEMA.
-
-    Defaults to the first entry of `allowed` (so a bare `python
-    cscas_logreg.py` still runs the base schema, and a bare anomaly script
-    also starts at base).
+    """The schema for this process, from CSCAS_SCHEMA. Defaults to the first entry
+    of `allowed`.
     """
     default = allowed[0]
     schema = os.environ.get("CSCAS_SCHEMA", default).strip().lower()
@@ -127,7 +95,7 @@ def active_schema(allowed: tuple[str, ...] = SCHEMAS) -> str:
 
 
 def cscas_feature_cols(df: pd.DataFrame, *, schema: str) -> list[str]:
-    """Feature-column list for one schema (see _SCHEMA_META for definitions)."""
+    """Feature-column list for one schema."""
     if schema not in _SCHEMA_META:
         raise ValueError(f"unknown schema {schema!r}; expected one of {SCHEMAS}")
 
@@ -147,8 +115,9 @@ def cscas_feature_cols(df: pd.DataFrame, *, schema: str) -> list[str]:
 
 
 def result_name(stem: str, schema: str, eval_set: str) -> str:
-    """<stem><schema suffix><eval suffix>. Both suffixes empty for
-    base/subsample, so legacy file names are unchanged."""
+    """Return <stem><schema suffix><eval suffix>. Both suffixes are empty for
+    base/subsample, so legacy file names are unchanged.
+    """
     if schema not in _SCHEMA_META:
         raise ValueError(f"unknown schema {schema!r}")
     if eval_set not in EVAL_SUFFIX:
@@ -157,22 +126,22 @@ def result_name(stem: str, schema: str, eval_set: str) -> str:
 
 
 def schema_blurb(schema: str, n_features: int) -> str:
-    """Short human description of the active schema, for result `description`."""
+    """Short description of the active schema, for the result `description`."""
     label = _SCHEMA_META[schema][0]
     return f"{label} ({n_features} features)"
 
 
 def force_recompute() -> bool:
-    """True if CSCAS_FORCE=1 -- recompute even when result files already exist."""
+    """True if CSCAS_FORCE=1, which recomputes existing results."""
     return os.environ.get("CSCAS_FORCE", "0") == "1"
 
 
 def grid_outputs_done(
     stems: list[str], schema: str, eval_sets: tuple[str, ...] = EVAL_SETS
 ) -> bool:
-    """True if every <stem> x <eval_set> result JSON for this schema already
-    exists on disk (and CSCAS_FORCE is not set) -- lets a script exit before
-    any expensive work on a resumed overnight run."""
+    """True if every stem x eval set result JSON for this schema exists and
+    CSCAS_FORCE is not set, so a script can exit before any expensive work.
+    """
     if force_recompute():
         return False
     from thesis.baselines._results import results_exist
@@ -184,29 +153,23 @@ def grid_outputs_done(
     )
 
 
-# CSCAS's "not applicable" sentinel: ExtPort is -1 for a protocol with no
-# port; a *Similarity column is -1 for an attribute that protocol never
-# populates. Tree models (RF, XGBoost, IsolationForest) handle it as-is -- a
-# split just treats -1 as a low value. Scale-sensitive models (LogReg,
-# OneClassSVM) prepend sentinel_imputer() to their sklearn Pipeline so -1
-# doesn't skew StandardScaler's fitted mean/std.
+# CSCAS marks "not applicable" values with -1 (ExtPort for a protocol with no
+# port, or a Similarity column the protocol never fills). Tree models handle it
+# as is. Scale-sensitive models (LogReg, OneClassSVM) add sentinel_imputer() to
+# their pipeline so -1 does not skew the scaler.
 SENTINEL_VALUE = -1
 
 
 def sentinel_imputer():
-    """First step for the scale-sensitive baselines' Pipelines: replace the
-    -1 sentinel with the per-column, train-fitted median of the applicable
-    values, before scaling. Columns with no -1 (e.g. mined binary symbolic
-    features) pass through untouched.
+    """First step of the scale-sensitive pipelines. It replaces the -1 sentinel with
+    the train-fitted median of the applicable values before scaling. Columns
+    without -1 pass through.
 
-    keep_empty_features=True: on the full schema, several *Similarity columns
-    are -1 for *every* row of a given training pool (no benign SMTP/email
-    alerts in the CSCAS train split, undersampled pools miss rare protocols
-    entirely). Without this flag SimpleImputer silently *drops* those
-    columns, making the fitted feature count depend on which protocols
-    happened to land in the pool -- unstable across seeds. With it, an
-    all-sentinel column is kept and filled with 0 (a constant column the
-    downstream StandardScaler then neutralises)."""
+    keep_empty_features=True keeps columns that are -1 for every row of a
+    training pool (for example Similarity columns for protocols missing from an
+    undersampled pool) and fills them with 0. Without it SimpleImputer drops
+    them, so the feature count would vary across seeds.
+    """
     from sklearn.impute import SimpleImputer
 
     return SimpleImputer(

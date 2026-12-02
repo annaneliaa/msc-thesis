@@ -17,9 +17,9 @@ def evaluate_condition(
     see attribute_features.py), `observed` is a set of the values present
     in this alert group rather than a single value, so "==" means
     membership ("value is one of the values this group has") and "!="
-    means non-membership -- a plain `observed == value` would always be
+    means non-membership, a plain `observed == value` would always be
     False for a set compared against a scalar. Every other (scalar-valued)
-    field is unaffected; this branch only ever fires when `observed`
+    field is unaffected. This branch only ever fires when `observed`
     actually is a set.
     """
     observed = feats.get(field)

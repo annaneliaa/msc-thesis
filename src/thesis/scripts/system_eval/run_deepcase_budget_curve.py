@@ -1,7 +1,7 @@
 """
 Label-budget curve, ours vs DeepCASE (DeepCASE comparison plan step 5.7).
 Reads our frozen runs (run_deepcase_ours.sh, variants stratified_x<m> +
-stratified_b0) and the DeepCASE step-5.2 run; writes budget_curve.csv,
+stratified_b0) and the DeepCASE step-5.2 run. Writes budget_curve.csv,
 budget_curve_per_seed.csv, budget_curve.png plus the B4 tables for those runs.
 
   python src/thesis/scripts/system_eval/run_deepcase_budget_curve.py

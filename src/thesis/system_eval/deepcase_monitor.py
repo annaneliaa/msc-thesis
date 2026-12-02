@@ -3,16 +3,16 @@ Our monitor's signals on frozen DeepCASE, observe-only (DeepCASE
 implementation plan B5 / comparison plan step 5.5).
 
 Question: does the same monitor (the combined trigger) make sense for a
-different model? DeepCASE runs frozen over the test windows (step 5.2); per
+different model? DeepCASE runs frozen over the test windows (step 5.2). Per
 window we compute the combined trigger's signals on DeepCASE's decisions and
 log them without acting. Only the labels an analyst would have are used:
 
 * analyst items = what DeepCASE escalates: events auto-labelled attack
-  (code > 0) plus its manual queue (code < 0). Reviewed anyway, weight 1;
+  (code > 0) plus its manual queue (code < 0). Reviewed anyway, weight 1.
 * audit = a random `audit_rate` sample of the events DeepCASE auto-labels
-  benign (code == 0), weight 1/audit_rate -- the same hash draw on group_id
+  benign (code == 0), weight 1/audit_rate, the same hash draw on group_id
   as our system's audit (pattern_validity.audit_mask_ids), so both systems
-  audit the same CSCAS rows;
+  audit the same CSCAS rows.
 * "oracle" mode uses every true label (upper bound).
 
 Signal mapping (ours -> DeepCASE):
@@ -21,31 +21,31 @@ Signal mapping (ours -> DeepCASE):
 |--------------------------|-----------------------------------------------------------|
 | feedback precision       | attack share among analyst items (escalated + manual)     |
 | pattern coverage         | attack coverage: weighted share of attacks DeepCASE       |
-|                          | auto-labels attack; benign coverage likewise              |
+|                          | auto-labels attack. Benign coverage likewise              |
 | pattern precision        | per-cluster precision: weighted share of a cluster's      |
 |                          | automatic decisions that are correct                      |
 | (label-free, logged)     | unmatched rate = 1 - coverage (DeepCASE's own "coverage") |
 
 Reference = window 1, the first window the frozen model hasn't seen (the
 warm-up our system also uses when trained on all 6 days). Tests are the same
-as ours: feedback precision's one-sided 99% two-proportion test; coverage
+as ours: feedback precision's one-sided 99% two-proportion test. Coverage
 and cluster precision via pattern_validity._drop_significant (99%, and at
 least 0.05 lower, Kish effective n). With correction="bonferroni" (as ours),
 the family is one precision test per reference cluster + the 2 coverage
-tests, each at 1% / (C + 2); the z used is logged as "z". Decision (logged): pattern-validity
-analogue = cluster precision OR coverage drop -> REMINE_AND_RETRAIN; else
-feedback precision -> RETRAIN_ONLY; else NO_ACTION.
+tests, each at 1% / (C + 2). The z used is logged as "z". Decision (logged): pattern-validity
+analogue = cluster precision OR coverage drop -> REMINE_AND_RETRAIN. Else
+feedback precision -> RETRAIN_ONLY. Else NO_ACTION.
 
 DeepCASE-native signals (added 2026-11-25, label-free): the share of each
-manual-queue reason -- not confident (-1), unknown event type (-2), too far
-from any cluster (-3) -- compared with the reference window, elevated when it
+manual-queue reason, not confident (-1), unknown event type (-2), too far
+from any cluster (-3), compared with the reference window, elevated when it
 rose by more than that window's own day-to-day variation. Low-confidence /
-unknown rises -> REMINE_AND_RETRAIN (retrain the ContextBuilder); too-far
-rises -> RETRAIN_ONLY (add clusters). Logged alongside the mapped signals;
-chosen from DeepCASE's own decision codes, not from the test outcome.
+unknown rises -> REMINE_AND_RETRAIN (retrain the ContextBuilder). Too-far
+rises -> RETRAIN_ONLY (add clusters). Logged alongside the mapped signals.
+Chosen from DeepCASE's own decision codes, not from the test outcome.
 
 Per-cluster precision needs the matched training cluster per test row
-(`cluster` column, written by deepcase_comparison since 2026-11-25); runs
+(`cluster` column, written by deepcase_comparison since 2026-11-25). Runs
 without it skip that part.
 """
 
@@ -204,10 +204,10 @@ def native_reference(
 
 
 def native_signals(code: np.ndarray, ref: dict[str, tuple[float, float]]) -> dict:
-    """Window share of each manual-queue reason vs the reference; elevated if
+    """Window share of each manual-queue reason vs the reference. Elevated if
     it rose by more than the reference's own day-to-day noise. Decision: a
     rise in low-confidence or unknown events -> REMINE_AND_RETRAIN (retrain
-    the ContextBuilder); else a rise in too-far events -> RETRAIN_ONLY (add
+    the ContextBuilder). Else a rise in too-far events -> RETRAIN_ONLY (add
     clusters)."""
     row, elevated = {}, []
     for name, c in NATIVE_REASONS.items():

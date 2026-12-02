@@ -1,46 +1,16 @@
-"""
-Same experimental setup as cscas_bert.py -- same temporal split, shared
-eval subsample, weighted cross-entropy via WeightedLossTrainer, 6-field
-reduced text serialization (no SignatureID/SCAS/Similarity), same three
-training-pool conditions (random
-undersampling, class-weighted, guided by CSCAS) via the same POOL_BUILDERS
-pattern -- see cscas_bert.py's module docstring for the full rationale.
-What changes here is the checkpoint: `cisco-ai/SecureBERT2.0-base` (Cisco,
-2025) instead of distilbert-base-uncased, the domain-adapted encoder in
-the project's LLM-baseline axis (see Docs/Baselines.md) -- fine-tuned from
-`answerdotai/ModernBERT-base` on threat reports, vulnerability
-descriptions, and MITRE ATT&CK-style text.
+"""Fine-tuned SecureBERT 2.0 baseline on CSCAS. It is identical to cscas_bert.py
+(temporal split, shared eval subsample, WeightedLossTrainer, the same text
+serialization and three pool conditions) except for the checkpoint,
+cisco-ai/SecureBERT2.0-base, a ModernBERT encoder adapted to security text.
 
-Unlike v1 (`ehsanaghaei/SecureBERT`, RoBERTa architecture, needed
-Roberta-specific tokenizer/model classes), SecureBERT 2.0 is architecturally
-ModernBERT (its own config.json: `"model_type": "modernbert"`,
-`"architectures": ["ModernBertForMaskedLM"]`) and loads cleanly through the
-`Auto*` classes, same as cscas_bert.py -- the checkpoint ships a
-`tokenizer.json`, so `AutoTokenizer` resolves a fast tokenizer directly.
-`AutoModelForSequenceClassification` loads the pretrained encoder body and
-freshly initializes a new classification head (same "some weights not
-initialized from the checkpoint" pattern as DistilBERT -- expected, that's
-what fine-tuning is for). ModernBERT support landed in transformers 4.48;
-this repo's transformers dependency has been floored there accordingly.
-MAX_LENGTH stays at 256 (unchanged) for parity with the other BERT-family
-baselines here, well under ModernBERT's 8192-token native context -- the
-serialized 6-field rows are short enough that this doesn't truncate.
+SecureBERT 2.0 loads through the Auto* classes and a new classification head
+is initialized for fine-tuning. ModernBERT needs transformers 4.48 or newer.
+MAX_LENGTH stays at 256, as for the other BERT baselines, which is enough
+for the short serialized rows.
 
-Everything else -- WeightedLossTrainer, CLASS_WEIGHTED_POOL_CAP's open
-"size TBD" decision, shared eval subsample, N_SEEDS -- is identical to
-cscas_bert.py; see that module's docstring for the full rationale.
-
-Run:
-    cd src/thesis/baselines
-    python cscas_securebert.py
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
-
-Before committing to the full N_SEEDS-seed run, set QUICK_SANITY_CHECK =
-True below for a cheap 1-seed timing/smoke check (still against the real
-shared eval subsample and the real pool, just fewer seeds and not saved),
-then flip it back to False for real, reportable numbers.
+Run from src/thesis/baselines with python cscas_securebert.py, because
+the data path is relative to the working directory. Set QUICK_SANITY_CHECK =
+True for a cheap 1-seed smoke run.
 """
 
 import os
@@ -75,29 +45,21 @@ MAX_LENGTH = 256  # bump if you see truncation warnings
 N_SEEDS = 5  # same seed count as cscas_bert.py and the RF/LogReg/XGBoost baselines
 BATCH_SIZE = 8
 NUM_EPOCHS = 3
-VAL_FRAC_WITHIN_POOL = 0.15  # stratified carve-out from the training pool, for epoch-level eval/model selection only -- not the final eval set
-# Both overridable via env var so an unattended/overnight run can flip them
-# without hand-editing this file -- CSCAS_CLASS_WEIGHTED_POOL_CAP=15000,
-# CSCAS_QUICK_SANITY_CHECK=0. Unset envs keep the safe interactive defaults
-# below (uncapped, quick-check on).
+VAL_FRAC_WITHIN_POOL = 0.15  # stratified carve-out from the training pool for model selection, not the final eval set
+# Both can be set through environment variables, CSCAS_CLASS_WEIGHTED_POOL_CAP
+# and CSCAS_QUICK_SANITY_CHECK, so a batch run needs no edits.
 _cap_env = os.environ.get("CSCAS_CLASS_WEIGHTED_POOL_CAP")
 CLASS_WEIGHTED_POOL_CAP = (
     int(_cap_env) if _cap_env else None
-)  # see cscas_bert.py's module docstring -- open "size TBD" decision, same call here
+)  # size still to be decided, as in cscas_bert.py
 
-# Fine-tuning always sees a small pool (~3,530 rows for random/guided; see
-# CLASS_WEIGHTED_POOL_CAP above for class-weighted). Set this for a cheap
-# 1-seed timing/smoke check before committing to the full N_SEEDS sweep --
-# both modes evaluate on the same shared eval subsample (see below), so the
-# only difference is seed count and whether results get saved.
+# Random and guided pools are small (about 3,530 rows). Turn this on for a
+# cheap 1-seed run that is not saved.
 QUICK_SANITY_CHECK = os.environ.get("CSCAS_QUICK_SANITY_CHECK", "1") == "1"
 QUICK_SEEDS = 1
 
-# 0) Require a real accelerator -- checked first, before touching the 1.4M-row
-# CSV, so a misconfigured GPU fails in seconds, not after hours. Fine-tuning
-# SecureBERT 2.0 (let alone predicting on the full 1.26M-row test set) on CPU
-# is not a "slower but fine" fallback -- see cscas_bert.py's identical check
-# for the measured CPU cost. Refuse to silently degrade into that.
+# Require an accelerator before loading the 1.4M-row CSV. See cscas_bert.py for
+# the CPU cost.
 device = (
     "mps"
     if torch.backends.mps.is_available()
@@ -123,9 +85,7 @@ assert len(df) == 1_395_324, f"got {len(df)}"
 assert df["Label"].sum() == 20_952, f"got {df['Label'].sum()}"
 assert df["SCAS"].sum() == 72_672, f"got {df['SCAS'].sum()}"
 
-# 3) Split into train and test sets based on timestamp -- identical boundary
-# to cscas.py/cscas_base.py/cscas_bert.py, so the final test set (and its row
-# count) is the same across every CSCAS baseline.
+# 3) Split by timestamp, with the same boundary as the other CSCAS baselines.
 split_time = pd.Timestamp("2022-01-26 06:23:21+02:00")
 
 train = df[df["Timestamp"] <= split_time].copy()
@@ -136,11 +96,8 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# 4) Fields serialized into text -- identical to cscas_bert.py. Dropped:
-# Timestamp (used only for the split), Label (the target), ExtIP/IntIP
-# (anonymized identifiers), SignatureID (nominal identifier), SCAS (the
-# paper's own outlier/inlier flag), and every *Similarity column (plain
-# numeric scores, no textual content).
+# 4) Fields serialized into text, as in cscas_bert.py. Timestamp, Label, ExtIP,
+# IntIP, SignatureID, SCAS and the Similarity columns are left out.
 DROP_COLS = ["Timestamp", "Label", "ExtIP", "IntIP", "SignatureID", "SCAS"]
 TEXT_FIELD_COLS = [
     c for c in df.columns if c not in DROP_COLS and not c.endswith("Similarity")
@@ -166,11 +123,9 @@ if (
 
 
 def build_text_column(frame: pd.DataFrame) -> pd.Series:
-    """
-    Serialize every TEXT_FIELD_COLS field into one "Key: value | Key: value"
-    string per row. SignatureText goes first since it's the actual natural
-    language and most valuable if MAX_LENGTH ever causes truncation.
-    Vectorized (not .apply(axis=1)) since the test set has 1.25M rows.
+    """Serialize every TEXT_FIELD_COLS field into one string per row, with
+    SignatureText first so it survives truncation. Vectorized, since the test
+    set has 1.25M rows.
     """
     parts = ["SignatureText: " + frame["SignatureText"].astype(str)]
     for col in TEXT_FIELD_COLS:
@@ -183,11 +138,8 @@ def build_text_column(frame: pd.DataFrame) -> pd.Series:
     return text
 
 
-# 5) Prepare both cells of the test-set axis once, outside the seed loop.
-#   subsample: shared, frozen 20k -- the grid every baseline lives in.
-#   fulltest:  all 1.26M test rows -- same fitted model, a second
-#              trainer.predict() (a few min of inference per seed, no extra
-#              fine-tuning).
+# 5) Prepare both test sets once, outside the seed loop. The subsample is the
+# shared frozen 20k rows. The full test set costs one extra predict() per seed.
 eval_df = get_cscas_eval_subsample(test)
 EVAL_FRAMES = {"subsample": eval_df, "fulltest": test}
 print(
@@ -235,10 +187,8 @@ def compute_metrics(eval_pred) -> dict[str, float]:
 
 
 class WeightedLossTrainer(Trainer):
-    """Trainer with a weighted cross-entropy loss, weighted by the pool's
-    own class balance (see class_weights_tensor below) -- this is what
-    "class-weighted" means for a fine-tuned model, the analog of
-    sklearn's `class_weight='balanced'` for RF/LogReg.
+    """Trainer with a cross-entropy loss weighted by the pool's class balance, the
+    fine-tuning analog of sklearn's class_weight="balanced".
     """
 
     def __init__(self, *args, class_weights: torch.Tensor | None = None, **kwargs):
@@ -264,11 +214,8 @@ def run_seed(
     class_weights: torch.Tensor | None,
     condition: str,
 ) -> dict[str, dict[str, float]]:
-    """
-    Fine-tune SecureBERT 2.0 from its pretrained checkpoint on `pool`,
-    evaluate the one fitted model on both eval sets (subsample + full test),
-    and return {eval_set: {precision, recall, f1}} -- one point in the
-    N_SEEDS-seed average for `condition`.
+    """Fine-tune SecureBERT 2.0 on `pool` and evaluate the fitted model on both eval
+    sets. Returns precision, recall and f1 per eval set for one seed.
     """
     t_start = time.time()
     pool_df = pd.DataFrame(
@@ -348,9 +295,7 @@ def class_weights_tensor(pool: pd.DataFrame, label_col: str = "Label") -> torch.
 
 SEEDS_TO_RUN = range(QUICK_SEEDS) if QUICK_SANITY_CHECK else range(N_SEEDS)
 
-# 6) Three training-pool conditions -- same POOL_BUILDERS pattern as
-# cscas_bert.py/cscas_base.py. `important` (all positive-label rows) feeds
-# random/guided, same as every other trainable baseline.
+# 6) Three pool conditions, built with POOL_BUILDERS as in cscas_bert.py.
 important = train[train["Label"] == 1]
 
 POOL_BUILDERS = {
@@ -361,7 +306,7 @@ POOL_BUILDERS = {
     "guided": lambda seed: guided_by_cscas_pool(train, important, seed),
 }
 
-# results[eval_set][condition] -> list of per-seed metric dicts
+# results[eval_set][condition] is a list of per-seed metric dicts
 results: dict[str, dict[str, list[dict[str, float]]]] = {
     ek: {name: [] for name in POOL_BUILDERS} for ek in EVAL_FRAMES
 }

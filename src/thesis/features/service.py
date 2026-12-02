@@ -5,7 +5,10 @@ import pandas as pd
 from thesis.features.schema_builder import build_symbolic_feature_schema
 from thesis.features.persistence import save_symbolic_feature_schema
 from thesis.features.manifest import initialize_feature_manifest
-from thesis.features.util import next_schema_version, register_symbolic_schema_version
+from thesis.features.util import (
+    next_schema_version,
+    register_symbolic_schema_version,
+)
 from thesis.schemas.features import AttributePredicate, SymbolicFeatureSchema
 from thesis.schemas.mining import FeatureSelectionConfig
 
@@ -34,10 +37,10 @@ def build_persist_and_register_symbolic_schema(
     Build symbolic features from mining module output, persist them versioned,
     and register them in the scenario manifest.
 
-    Writes to:
+    Writes to
         artifacts/features/{scenario_name}/symbolic/{schema_version}.json
 
-    Updates manifest entries:
+    Updates manifest entries
         symbolic
         base+symbolic
     """

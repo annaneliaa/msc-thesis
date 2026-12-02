@@ -1,37 +1,19 @@
 #!/usr/bin/env bash
-# Batch runner for the grouping comparison: every method's script
-# (fixed_window.py, time_delta.py, cscas_grouping.py,
-# cscas_grouping_sensitivity.py, alertbert_sweep.py, deepcase_sweep.py), followed by
-# re-executing the comparison notebook so every plot is baked in and ready
-# to look at when the run finishes. Mirrors src/thesis/shell-scripts/baselines/run_overnight.sh's
-# skeleton (run_step wrapper, no set -e, one tee'd log file).
+# Grouping comparison: runs fixed_window.py, time_delta.py, cscas_grouping.py,
+# cscas_grouping_sensitivity.py, alertbert_sweep.py and deepcase_sweep.py.
 #
-# alertbert_sweep.py needs the `thesis-alertbert` conda env (graph-tool +
-# KMP_DUPLICATE_LIB_OK=TRUE) -- run via `conda run` so this script doesn't
-# need to be launched from inside that env itself. Every other step runs in
-# whatever plain venv/interpreter this script itself is invoked with.
+# alertbert_sweep.py needs the `alertbert` conda env (graph-tool) and runs via
+# `conda run`, so this script does not need to be started from that env. Every
+# other step runs in the current interpreter. A failing step does not stop the
+# run.
 #
-# On a fresh machine/container (e.g. a DGX Spark Docker container based on
-# nvcr.io/nvidia/pytorch), run setup_container.sh once first -- it installs
-# this project (and, in a separate conda env, graph-tool + alertbert) into
-# whatever environment this script then expects to already be set up. See
-# setup_container.sh and Dockerfile.dgx (repo root) for that one-time setup.
+# Environment
+#   GROUPING_DEVICE  "auto" (default: mps, cuda, then cpu), "cpu", "cuda" or
+#                    "mps". Passed to alertbert_sweep.py and deepcase_sweep.py.
+#   GROUPING_RUN_FULL_ALERTBERT_SWEEP, GROUPING_RUN_FULL_DEEPCASE_SWEEP
+#                    default to "1" (full sweeps). Set to "0" for a smoke test.
 #
-# Does not abort on a single script's failure (no `set -e`) -- if one
-# script errors out (e.g. the thesis-alertbert conda env isn't set up on
-# this machine), its exit code is logged and the run continues to the next
-# step, including the final notebook execution, so partial results still
-# get visualized. The notebook itself tolerates a missing results/*.json
-# artifact (prints a "[skip] ... not found" note).
-#
-# GROUPING_DEVICE: "auto" (default, mps->cuda->cpu)/"cpu"/"cuda"/"mps"/...
-#   -- forwarded to alertbert_sweep.py and deepcase_sweep.py, see thesis.grouping._device.
-# GROUPING_RUN_FULL_ALERTBERT_SWEEP / GROUPING_RUN_FULL_DEEPCASE_SWEEP:
-#   default to "1" here (full sweeps) -- override to "0" for a quick
-#   smoke-test-only run.
-#
-# Run:
-#   nohup src/thesis/shell-scripts/baselines/grouping/run_grouping.sh > /dev/null 2>&1 &
+# Usage: src/thesis/shell-scripts/baselines/grouping/run_grouping.sh
 
 set -uo pipefail
 

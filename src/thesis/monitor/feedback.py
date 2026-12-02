@@ -14,7 +14,7 @@ two-proportion test at the 99% level,
 
     threshold = p_ref - Z * sqrt(p_ref (1 - p_ref) (1/n_window + 1/n_ref))
 
-so only escalation counts and a fixed level set it -- no test-period tuning.
+so only escalation counts and a fixed level set it, no test-period tuning.
 Unlike the label-free statistics, sampling noise matters here: a window has
 only ~1-2k escalated groups on CSCAS.
 

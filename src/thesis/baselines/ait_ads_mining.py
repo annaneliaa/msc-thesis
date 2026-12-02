@@ -1,67 +1,29 @@
-"""
-AIT-ADS counterpart to baselines/cscas_mining.py, and the mining sibling of
-baselines/ait_ads_rf.py: the same 5-column AIT-ADS base schema, extended
-with symbolic features mined by the attribute-mining pipeline (contrast-set
-+ decision-tree rules, see thesis.mining.atemporal.contrast_tree.attribute_mining_job) on the SAME
-train split, evaluated per (grouping_method, scenario).
+"""Mining baseline on AIT-ADS. It is the counterpart to cscas_mining.py and the
+mining sibling of ait_ads_rf.py. The 5-column base schema is extended with
+symbolic features mined from the same train split (contrast sets and
+decision-tree rules) and evaluated per (grouping_method, scenario).
 
-Uses _ait_ads_data.load_ait_ads_baseline_split_with_groups -- the
-group-returning variant of the same load_ait_ads_baseline_split every other
-ait_ads_*.py script calls, so this scores the identical rows those do for a
-given (scenario, grouping_method); the extra `train_groups`/`test_groups`
-it returns are only needed here, to hand actual AlertGroup objects to
-run_alert_group_attribute_mining_job (mining works over AlertGroup
-attributes, not the encoded base-schema DataFrame columns).
+It uses load_ait_ads_baseline_split_with_groups, which returns the same rows
+as the other ait_ads_* scripts plus the AlertGroup objects that mining
+needs. Unlike cscas_mining.py there are no excluded fields, because AIT-ADS
+alert groups have no label-adjacent offline columns. The mined schema is
+built in memory and does not use the on-disk registry.
 
-No `exclude_fields` -- unlike cscas_mining.py, which excludes SCAS/
-Similarity-derived candidate fields because CSCAS's raw dataset carries
-those as label-adjacent, offline-computed columns. AIT-ADS's AlertGroup
-attributes have no such leakage-prone fields (same reasoning
-run_model_comparison_attribute.py already applies for the real AIT-ADS
-mining experiments -- no exclude_fields there either), so mining draws on
-everything mineable from the train-split AlertGroups directly.
+The mined matrix is fit with RF (saved as ait_ads_mining_<run_tag>), LogReg
+and XGBoost. Two pool conditions are run, random undersampling and
+class-weighted. Guided pools are CSCAS-only.
 
-The mined symbolic schema is built and used purely in-memory here (via
-build_symbolic_feature_schema + SymbolicFeatureEncoder), same as
-cscas_mining.py -- not through mine_or_reuse_attribute_schema's on-disk
-registry, which is shared with real experiments on these scenarios.
+A combination is skipped only if all three results exist. If some are
+missing, the mining pass runs once and only the missing models are saved.
+AIT_ADS_FORCE=1 reruns everything. AIT_ADS_SCENARIOS and
+AIT_ADS_GROUPING_METHODS restrict the run.
 
-The mined feature matrix is fit with all three tabular classifiers -- the
-mining counterparts of ait_ads_rf.py / ait_ads_logreg.py / ait_ads_xgboost.py
--- and saved as ait_ads_mining_<run_tag> (RF, name unchanged),
-ait_ads_mining_logreg_<run_tag> and ait_ads_mining_xgboost_<run_tag>.
-AIT-ADS's base schema has no -1 sentinel, so LogReg just needs a plain
-StandardScaler (unlike cscas_mining.py) -- see ait_ads_logreg.py's docstring.
+AIT_ADS_MINING_MODE selects the tree, as CSCAS_MINING_MODE does for
+cscas_mining.py. "single_tree" is the default. "two_tree" adds a deeper
+attack-facing tree (see _mining_modes.py) and writes "_twotree"-suffixed
+files.
 
-Two training-pool conditions, not three -- same as ait_ads_rf.py: no
-"guided" (CSCAS-only, no SCAS-equivalent outlier signal for AIT-ADS).
-
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
-
-Resumable: a (grouping_method, scenario) combo is skipped entirely (no
-mining pass) only when all three model results already exist; if some are
-missing the mining pass runs once and only the missing models are fit and
-saved -- so adding LogReg/XGBoost to a tree already carrying RF results does
-not recompute or overwrite the RF JSON. Set AIT_ADS_FORCE=1 to force a full
-re-run.
-
-Two attribute-mining tree modes, via the AIT_ADS_MINING_MODE env var (default
-"single_tree", the original config every existing ait_ads_mining*.json result
-was produced with) -- exactly the same modes, same _mining_modes.py config
-values, as cscas_mining.py's own CSCAS_MINING_MODE (see
-baselines/_mining_modes.mining_attribute_config for what "two_tree" changes:
-a second, deeper tree for attack-leaning leaves, each tree additionally
-refit once more with its used feature(s) excluded). "two_tree" is an add-on,
-not a replacement: it writes to separate "_twotree"-suffixed result files
-(ait_ads_mining_<run_tag>_twotree, ait_ads_mining_logreg_<run_tag>_twotree,
-ait_ads_mining_xgboost_<run_tag>_twotree) so single-tree results are never
-overwritten.
-
-Run:
-    cd src/thesis/baselines
-    python ait_ads_mining.py                              # single-tree (default)
-    AIT_ADS_MINING_MODE=two_tree python ait_ads_mining.py  # two-tree add-on
+Run from src/thesis/baselines with python ait_ads_mining.py.
 """
 
 import os
@@ -87,7 +49,10 @@ from thesis.baselines._mining_modes import (
     mining_attribute_config,
 )
 from thesis.baselines._results import results_exist, save_baseline_results
-from thesis.baselines._sampling import class_weighted_pool, random_undersample_pool
+from thesis.baselines._sampling import (
+    class_weighted_pool,
+    random_undersample_pool,
+)
 from thesis.configs import load_scenarios
 from thesis.encoders.symbolic import SymbolicFeatureEncoder
 from thesis.features.schema_builder import build_symbolic_feature_schema
@@ -100,12 +65,10 @@ from thesis.pipeline.pipeline import save_alert_groups_json
 FEATURE_COLS = ["hour_of_day", "n_alerts", "n_sigs", "n_hosts", "n_shorts"]
 N_SEEDS = 5  # same seed count as ait_ads_rf.py
 
-# The mined feature matrix is fit with all three tabular classifiers -- the
-# mining counterparts of ait_ads_rf.py / ait_ads_logreg.py / ait_ads_xgboost.py.
-# "ait_ads_mining_<run_tag>" stays the RF result (name unchanged); the two
-# new ones get a model suffix. AIT-ADS's base schema has no -1 sentinel (see
-# ait_ads_logreg.py's docstring), so LogReg just needs a plain StandardScaler
-# -- the mined symbolic columns are binary and pass through unchanged.
+# The mined feature matrix is fit with three tabular classifiers. The RF keeps
+# the name ait_ads_mining_<run_tag> and the others get a model suffix. The
+# base schema has no -1 sentinel, so LogReg only needs a StandardScaler, and
+# the mined binary columns pass through.
 MINING_MODELS = {
     "rf": "RandomForestClassifier(n_estimators=100)",
     "logreg": "StandardScaler + LogisticRegression",
@@ -161,10 +124,8 @@ GROUPING_METHODS = (
     else ALL_GROUPING_METHODS
 )
 
-# Mining tree mode -- AIT_ADS_MINING_MODE env var picks "single_tree"
-# (default, unchanged result files) or "two_tree" (add-on, "_twotree"-suffixed
-# result files) -- exactly the same modes/config as cscas_mining.py's
-# CSCAS_MINING_MODE. See _mining_modes.py.
+# Mining tree mode. AIT_ADS_MINING_MODE picks "single_tree" (default) or
+# "two_tree", which writes "_twotree"-suffixed result files. See _mining_modes.py.
 MINING_MODE = active_mining_mode("AIT_ADS_MINING_MODE")
 MODE_SUFFIX = MINING_MODE_SUFFIX[MINING_MODE]
 print(f"Mining tree mode: {MINING_MODE}")
@@ -215,10 +176,8 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
         print(f"  [skip] {run_tag}: no positive (attack) rows in train split.")
         return
 
-    # train.index equals positional row order (fresh reset_index(drop=True)
-    # from load_ait_ads_baseline_split_with_groups), and train_groups is
-    # aligned 1:1 by position with train -- pool.index below gives positions
-    # into symbolic_train_df, same invariant cscas_mining.py relies on.
+    # train.index equals row positions and train_groups is aligned with train, so
+    # pool.index gives positions into symbolic_train_df.
     assert list(train.index) == list(range(len(train)))
 
     train_alert_groups_path = (
@@ -268,9 +227,8 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
         "class_weighted": lambda seed: class_weighted_pool(train, seed=seed),
     }
 
-    # One mining pass above feeds all three classifiers; the base + mined
-    # feature matrix is model-independent (LogReg's StandardScaler lives
-    # inside its Pipeline), so X_test/X_tr are built once.
+    # One mining pass feeds all three classifiers, so X_train and X_test are built
+    # once.
     for model, model_desc in MINING_MODELS.items():
         result_name = result_names[model]
         if not FORCE and results_exist(result_name):

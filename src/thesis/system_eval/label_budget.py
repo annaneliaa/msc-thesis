@@ -3,23 +3,23 @@ Label budget for the DeepCASE comparison (paper Sec. DeepCASE, implementation
 plan B1): which labels the system actually has, and how many it cost.
 
 Used only by monitor_attached's opt-in `update_labels="cumulative_budget"`
-mode -- the default experiments keep training on full window labels.
+mode, the default experiments keep training on full window labels.
 
 The rule, identical for our system and DeepCASE:
 * initial training gets B0 labels (`draw_budget`): a stratified random
   sample of the training rows, or exactly the items DeepCASE's simulated
-  analyst inspected (`analyst_items.parquet` from deepcase_comparison);
+  analyst inspected (`analyst_items.parquet` from deepcase_comparison).
 * every window, the analyst reviews what the system escalates (free: normal
-  SOC work, reported as workload) and -- only when the monitor needs it
-  (audit_rate > 0) -- a random `audit_rate` sample of what it suppresses
-  (extra, monitoring-only labels, counted in the budget);
-* those labels accumulate in a pool (`LabelLedger`); every update trains on
+  SOC work, reported as workload) and, only when the monitor needs it
+  (audit_rate > 0), a random `audit_rate` sample of what it suppresses
+  (extra, monitoring-only labels, counted in the budget).
+* those labels accumulate in a pool (`LabelLedger`). Every update trains on
   the whole pool, audit rows weighted 1/audit_rate (inverse-probability
   weights) so the rows the model misses aren't drowned out by the ones it
   already catches.
 
 Budget = B0 + all audit labels (+ extra labels an update itself asks for --
-none for our system, whose updates reuse the pool; DeepCASE's new-cluster
+none for our system, whose updates reuse the pool, DeepCASE's new-cluster
 samples). Escalated reviews are workload, reported separately.
 
 The audit draw reuses thesis.monitor.pattern_validity.audit_mask (hash of
@@ -55,8 +55,8 @@ def is_labelled(g: AlertGroup) -> bool:
 
 
 def mask_labels(groups: Sequence[AlertGroup], keep: Sequence[bool]) -> list[AlertGroup]:
-    """Copy of `groups` where every row not in `keep` has no label -- what the
-    system knows. Rows are never mutated; kept rows are returned as-is."""
+    """Copy of `groups` where every row not in `keep` has no label, what the
+    system knows. Rows are never mutated. Kept rows are returned as-is."""
     return [
         g if k or not is_labelled(g) else replace(g, group_label=None)
         for g, k in zip(groups, keep)
@@ -72,9 +72,9 @@ def draw_budget(
 ) -> np.ndarray:
     """Boolean mask over `rows`: which rows get an initial (B0) label.
 
-    * full: every labelled row (today's behaviour);
+    * full: every labelled row (today's behaviour).
     * stratified: `size` labelled rows at random, keeping the attack/benign
-      ratio of `rows` (each class rounded, at least one row per class);
+      ratio of `rows` (each class rounded, at least one row per class).
     * deepcase_items / deepcase_cluster_samples: the rows whose group_id is
       in DeepCASE's analyst_items.parquet (all inspected items, or only the
       10-per-cluster samples). Items outside `rows` are ignored.
@@ -158,7 +158,7 @@ class LabelLedger:
     def add_window(
         self, groups: Sequence[AlertGroup], flagged: np.ndarray
     ) -> tuple[list[AlertGroup], dict]:
-        """Record one operating window's analyst labels; return the masked
+        """Record one operating window's analyst labels. Return the masked
         groups (what the monitor may see) and this window's ledger columns."""
         view, escalated, audited = budget_view(groups, flagged, self.audit_rate)
         n_esc = sum(

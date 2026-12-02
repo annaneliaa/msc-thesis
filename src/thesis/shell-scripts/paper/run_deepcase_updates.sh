@@ -3,13 +3,13 @@
 # DeepCASE comparison, DeepCASE side of the B6 grid: DeepCASE frozen /
 # fixed-schedule / monitor-triggered over the CSCAS test windows, reusing the
 # step-5.2 run's tuned settings and cached W0 ContextBuilders. Uses the GPU
-# (ContextBuilder retraining + attention queries) -- check the GPU is free.
+# (ContextBuilder retraining + attention queries), check the GPU is free.
 #
 # POLICY: never | schedule | combined | native (DeepCASE-native signals).  AUDIT: auto | on | off.
-# SCHEDULE_ACTION: REMINE_AND_RETRAIN (default; DeepCASE's own update) |
+# SCHEDULE_ACTION: REMINE_AND_RETRAIN (default, DeepCASE's own update) |
 # RETRAIN_ONLY.  UPDATE_EPOCHS: ContextBuilder epochs per retrain.
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   POLICY=never src/thesis/shell-scripts/paper/run_deepcase_updates.sh   # = 5.2 check
 #   POLICY=schedule src/thesis/shell-scripts/paper/run_deepcase_updates.sh
 #   POLICY=combined src/thesis/shell-scripts/paper/run_deepcase_updates.sh

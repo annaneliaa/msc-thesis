@@ -2,7 +2,7 @@
 
 Used by train.train_eval_holdout (single-window importances) and
 experiments.temporal_decay (importances tracked across horizon steps, to see
-how they drift) -- both want "mean signed per-feature importance over a
+how they drift), both want "mean signed per-feature importance over a
 sample of rows, given a fitted model and a background set", dispatched on
 model type the same way, so the dispatch logic lives here once.
 """
@@ -14,15 +14,18 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from thesis.training.model_factory import preprocess_for_estimator, unwrap_estimator
+from thesis.training.model_factory import (
+    preprocess_for_estimator,
+    unwrap_estimator,
+)
 
 
 @dataclass(slots=True)
 class LimeResult:
     importances: dict[str, float]
     # mean of LIME's own local-surrogate R^2 (Explanation.score) over every
-    # explained row -- how well a *linear* model fits the (frozen) model's
-    # behavior near each point. Not a measure of predictive accuracy; a drop
+    # explained row, how well a *linear* model fits the (frozen) model's
+    # behavior near each point. Not a measure of predictive accuracy. A drop
     # means the decision surface is becoming harder to approximate locally,
     # independent of whether the signed weights above are also drifting.
     mean_fidelity: float
@@ -65,7 +68,7 @@ def compute_shap_signed_importances(
         )
     elif hasattr(estimator, "coef_"):
         # Linear models: LinearExplainer needs data in the same space the
-        # estimator was actually fit on -- if `model` is a scaled Pipeline,
+        # estimator was actually fit on, if `model` is a scaled Pipeline,
         # that's post-scaler, not raw X.
         bg_transformed = preprocess_for_estimator(model, X_background)
         x_explain_transformed = preprocess_for_estimator(model, X_explain)
@@ -99,7 +102,7 @@ def compute_lime_signed_importances(
 
     `num_features=len(feature_names)` is requested for every instance (not
     LIME's default top-k) so every instance's weight vector covers the same
-    features and can be averaged directly -- letting LIME pick its own
+    features and can be averaged directly, letting LIME pick its own
     per-instance subset would make different instances contribute different
     features to the average. discretize_continuous=False so
     `exp.as_list()` keys are literal feature names, not binned range
@@ -117,11 +120,11 @@ def compute_lime_signed_importances(
     )
 
     # LIME perturbs `row` into a raw ndarray batch and calls this predict_fn
-    # directly -- re-wrap as a DataFrame before handing it to `model` so a
+    # directly, re-wrap as a DataFrame before handing it to `model` so a
     # scaled Pipeline's StandardScaler (fit on a DataFrame) doesn't re-warn
     # "X does not have valid feature names" on every single explain_instance
     # call (num_samples perturbations per row, batched into one predict_proba
-    # call, but still once per row -- floods the log across every
+    # call, but still once per row, floods the log across every
     # explained row x horizon x config).
     def _predict_fn(x: np.ndarray) -> np.ndarray:
         return model.predict_proba(pd.DataFrame(x, columns=feature_names))

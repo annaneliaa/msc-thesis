@@ -16,7 +16,10 @@ from sklearn.inspection import permutation_importance
 from thesis.schemas.features import FeatureSchema
 from thesis.training.explain import compute_shap_signed_importances
 from thesis.training.model_factory import unwrap_estimator
-from thesis.training.workload import DEFAULT_RECALL_TARGETS, compute_workload_at_recall
+from thesis.training.workload import (
+    DEFAULT_RECALL_TARGETS,
+    compute_workload_at_recall,
+)
 
 
 def train_eval_holdout(
@@ -117,11 +120,11 @@ def train_eval_holdout(
                     "Permutation importance skipped: model flagged as too expensive"
                 )
             # _gpu_model (torch_nn/rf_gpu, see training/gpu_models.py) forces
-            # single-process too -- joblib's multiprocess backend would need
+            # single-process too, joblib's multiprocess backend would need
             # to re-pickle a GPU-resident model into each worker and give it
             # its own CUDA context, which is exactly the kind of contention
             # this is avoiding. Unlike _skip_shap, this does NOT skip SHAP
-            # itself further down -- we still want feature attributions for
+            # itself further down, we still want feature attributions for
             # these models, just computed in-process.
             _n_jobs = (
                 1

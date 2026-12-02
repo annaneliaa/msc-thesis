@@ -1,65 +1,27 @@
 #!/usr/bin/env bash
-# Overnight batch runner for the AIT-ADS mining baselines (ait_ads_mining.py,
-# ait_ads_mining_anomaly.py -- OneClassSVM, ait_ads_mining_anomaly_iforest.py
-# -- IsolationForest, 5-seeded) -- the AIT-ADS counterpart to
-# baselines/run_overnight.sh's cscas_mining.py/cscas_mining_anomaly.py
-# steps. Each script already loops every AIT-ADS scenario x grouping method
-# internally (AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS below to run a
-# subset of either), sharing the exact same split
-# (_ait_ads_data.load_ait_ads_baseline_split_with_groups) that every other
-# ait_ads_*.py script's plain split is built from -- these results are
-# directly comparable to those, not just similarly configured.
-#
-# ait_ads_mining.py now fits all three tabular models per combo on the mined
-# matrix -- ait_ads_mining_<run_tag>.json (RF), plus
-# ait_ads_mining_logreg_<run_tag>.json / ait_ads_mining_xgboost_<run_tag>.json.
-# It is per-model resumable: a combo already carrying all three model JSONs
-# is skipped with no mining pass; one still missing a model re-mines once
-# (the mining output was never cached) and fits only the missing models, so
-# the existing RF results are neither recomputed nor overwritten. Running
-# this script as-is is the intended way to backfill LogReg/XGBoost onto a
-# tree that already has the RF mining results.
+# AIT-ADS mining baselines: ait_ads_mining.py (RF, LogReg and XGBoost on the
+# mined matrix), ait_ads_mining_anomaly.py (OneClassSVM) and
+# ait_ads_mining_anomaly_iforest.py (IsolationForest, 5 seeds). Each script
+# loops over every scenario and grouping method with the shared split.
+# Results are resumable per model.
 #
 # ait_ads_mining.py has the same train-side single-class guard as
-# ait_ads_rf.py (so still excludes harrison/santos/russellmitchell);
-# ait_ads_mining_anomaly.py has the test-side-only guard ait_ads_anomaly.py
-# uses instead, so it's the only mining-based script that also produces a
-# result for those 3 scenarios -- see each script's own module docstring.
+# ait_ads_rf.py (so it skips harrison, santos and russellmitchell). The anomaly
+# scripts only check the test side.
 #
-# MINING TREE MODE. Also sweeps AIT_ADS_MINING_MODE -- exactly the same two
-# modes, same config values, as run_cscas_mining.sh's CSCAS_MINING_MODE
-# sweep (see baselines/_mining_modes.py):
-#   single_tree  (default) -- the original config every existing
-#                ait_ads_mining*.json result was produced with; unchanged
-#                filenames.
-#   two_tree     -- add-on: a second, deeper tree for attack-leaning leaves
-#                specifically (max_depth=1 / max_depth_attack=4 /
-#                min_samples_leaf=10 for the classifier script; max_depth=4 /
-#                min_samples_leaf=10, no attack tree, for the two anomaly
-#                scripts, which also start discarding attack-leaning mined
-#                patterns in this mode), written to separate
-#                "_twotree"-suffixed result files so single_tree's results
-#                are never overwritten. Roughly doubles this script's total
-#                runtime (a full second sweep, not a cheap addition).
+# AIT_ADS_MINING_MODE selects the mining tree (see _mining_modes.py), as
+# CSCAS_MINING_MODE does in run_cscas_mining.sh:
+#   single_tree  default config.
+#   two_tree     adds a deeper attack-facing tree. The anomaly scripts also
+#                discard attack-leaning patterns in this mode. Results are
+#                written to "_twotree"-suffixed files. Roughly doubles runtime.
 #
-# Cheap-ish (CPU, one attribute-mining pass + RF/LogReg/XGBoost/OneClassSVM
-# fit per combo, no GPU needed) but each mining pass costs more than a plain
-# tabular fit -- budget more time than run_ait_ads_tabular.sh/
-# run_ait_ads_anomaly.sh, not as much as run_ait_ads_bert_securebert.sh.
+# CPU only. alertbert grouping needs the `alertbert` conda env (graph-tool,
+# sklearn, xgboost). A failing script does not stop the run.
 #
-# alertbert grouping still needs the thesis-alertbert conda env (graph-tool
-# -- see _ait_ads_grouping.py's module docstring), same split as
-# run_ait_ads_tabular.sh. Needs sklearn + xgboost installed in
-# thesis-alertbert too (usually already there from the tabular scripts'
-# setup -- see setup_container.sh's thesis-alertbert branch).
+# Environment: AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict the run.
 #
-# Does not abort on a single script's failure (no `set -e`) -- if one
-# script errors out, its exit code is logged and the run continues to the
-# next step (each script's own run_scenario() already skips single-class/
-# leakage combos gracefully on its own).
-#
-# Run:
-#   nohup src/thesis/shell-scripts/baselines/run_ait_ads_mining.sh > /dev/null 2>&1 &
+# Usage: src/thesis/shell-scripts/baselines/run_ait_ads_mining.sh
 
 set -uo pipefail
 

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 class MonitorState:
     """
     Consecutive-window elevation counters, scoped to one deployed Vk's
-    lifetime -- a fresh schema deploy means a fresh MonitorState, never an
+    lifetime, a fresh schema deploy means a fresh MonitorState, never an
     implicit carryover of stale drift history. run_monitor_window
     (monitor.monitor) asserts deployed_schema_version matches the schema
     being evaluated before advancing this state.

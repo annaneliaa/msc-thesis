@@ -1,47 +1,24 @@
 #!/usr/bin/env bash
+# Operational cost comparison: runs temporal_decay (never retrain),
+# rolling_walk_forward (always retrain) and monitor_drift (observe-only) back
+# to back, each narrowed to one config: mining setting gr3_md1_mda4_rounds2,
+# granularity 0.05, model rf, no baseline row, no SHAP/LIME. The three land on
+# comparable fast-route, funnel and adaptation-cost columns (see
+# experiments._shared.fast_route_and_funnel).
 #
-# System-operationality cost comparison: runs temporal_decay (never-retrain
-# anchor), rolling_walk_forward (always-retrain anchor), and monitor_drift
-# (observe-only -- feeds the Drift Signal EDA threshold sweep) back to back,
-# all narrowed to ONE config -- single mining setting
-# (gr3_md1_mda4_rounds2), single granularity (0.05), single model (rf), no
-# baseline row, no SHAP/LIME -- so the three points on the never-retrain <->
-# monitor <-> always-retrain spectrum finish in a manageable time and land
-# on directly comparable fast-route/funnel/adaptation-cost columns (see
-# thesis.experiments._shared.fast_route_and_funnel, shared by all three).
+# This is separate from run_temporal_decay.sh, run_rolling_walk_forward.sh and
+# run_monitor_drift.sh, which run the full {xgboost, rf} x {0.1, 0.05} grid.
+# The mining setting and source_split_mode are the same, so this run's
+# rf/0.05 point matches the corresponding cell of those runs.
 #
-# This is a SEPARATE, narrower run from run_temporal_decay.sh /
-# run_rolling_walk_forward.sh / run_monitor_drift.sh, which run the full
-# {xgboost,rf} x {0.1,0.05} grid for the decay-curve/importance analysis --
-# use those for that; use this one only for the operationality cost
-# comparison. Same mining setting and source_split_mode, so results from
-# this run's rf/gran=0.05 point are directly comparable to the corresponding
-# cell of the full-grid runs.
+# Monitor Attached is not included, because it needs thresholds selected from
+# the monitor_drift output. Run it afterwards with run_monitor_attached.sh,
+# setting its GRANULARITIES and MODELS arrays to (0.05) and (rf).
 #
-# Monitor Attached is NOT included here -- it needs psi_threshold/
-# cal_threshold selected by Drift Signal EDA's Analysis 3 sweep
-# (03_monitor_signal_drift.ipynb), which in turn needs this script's
-# monitor_drift run to have finished first. Run it as a separate, manual
-# step once you have those two numbers:
-#   src/thesis/shell-scripts/system_eval/run_monitor_attached.sh \
-#     <psi_threshold> <cal_threshold> 3 30 \
-#     --mining-settings src/thesis/configs/monitor_eda_mining_setting.yaml \
-#     --granularities 0.05 --models rf --source-split-mode baseline_split
-# (run_monitor_attached.sh doesn't take --granularities/--models overrides
-# directly -- edit its GRANULARITIES/MODELS arrays to (0.05) / (rf) for a
-# matching single-config run, same as this script does inline below.)
+# Each step mirrors its output to results/sys-eval/ as usual. This script also
+# copies this run's three outputs to results/sys-ops/<step>/cscas/<ts>/.
 #
-# Each step's own experiment module mirrors its output to results/sys-eval/
-# already (temporal_decay.py/rolling_walk_forward.py do this unconditionally
-# whenever --output-dir isn't passed; monitor_drift.py never mirrors at all
-# -- see each module's own docstring). That general mirror is unchanged by
-# this script. On top of it, this script ALSO copies all three of THIS run's
-# outputs into results/sys-ops/<step>/cscas/<ts>/ -- one dedicated,
-# uncluttered location for the operationality chapter to cite, separate from
-# results/sys-eval's history of full-grid runs.
-#
-# Usage:
-#   src/thesis/shell-scripts/system_eval/run_sysops_cost_comparison.sh
+# Usage: run_sysops_cost_comparison.sh
 
 set -uo pipefail
 
@@ -83,7 +60,7 @@ run_step() {
   total=$((total + 1))
   local log_file="$LOG_DIR/${RUN_TS}_${name}.log"
   echo "[$total] $name"
-  # -u: unbuffered stdout -- see run_monitor_drift.sh for why this matters
+  # -u: unbuffered stdout, see run_monitor_drift.sh for why this matters
   # when redirecting to a log file.
   python -u "$@" >"$log_file" 2>&1
   if [[ $? -ne 0 ]]; then
@@ -94,7 +71,7 @@ run_step() {
   echo "    OK — see $log_file"
 
   # Every experiment script prints its own "[<scenario>] <Name> results →
-  # <out_dir>" line right before exiting -- pull that path out rather than
+  # <out_dir>" line right before exiting, pull that path out rather than
   # re-deriving it (glob-guessing the newest artifacts/ subdir could grab a
   # concurrent, unrelated run).
   local out_dir

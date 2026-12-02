@@ -1,5 +1,5 @@
 """
-Mining comparison, Phase 4: one mini experiment per method on both datasets.
+Mining comparison, one mini experiment per method on both datasets.
 
 Purpose: confirm that every mining implementation produces usable features
 on the real data *before* the walk-forward comparison, i.e. that nothing like
@@ -9,7 +9,7 @@ model is trained.
 
 Windows (one mining window, one test window, per dataset):
   - CSCAS: W0 -> W1 of the paper's walk-forward (baseline_split scheme,
-    gran 0.05; same windows as Checks 1-3).
+    gran 0.05, same windows as Checks 1-3).
   - AIT-ADS: one scenario under cscas_grouping, chronological split
     (first train_frac of groups -> rest), the AIT-ADS baselines' convention.
 
@@ -20,12 +20,11 @@ pre-grouped rows with no raw per-alert stream, so there is no sequence to
 build (the paper states this as the reason the temporal arm is AIT-ADS only).
 
 Per (method, dataset) it records: pattern counts raw / after the precision
-gate (g = 2 on the mining window) / after the budget K; pattern length; how
-many budgeted features ever fire on the test window ("live"); test attack and
-benign coverage; test attack rate of attack-leaning features; the share of
+gate (g = 2 on the mining window) / after the budget K. Pattern length. How
+many budgeted features ever fire on the test window ("live"). Test attack and
+benign coverage. Test attack rate of attack-leaning features. The share of
 features that are single-signature restatements (fire on groups of exactly
-one signature in the mining window); runtime. Pass criterion (PLAN.md
-Phase 4): for each class, at least one budgeted feature that fires on the
+one signature in the mining window). Runtime. Pass criterion: for each class, at least one budgeted feature that fires on the
 test window and is not a single-signature restatement.
 """
 
@@ -93,7 +92,7 @@ class MiniWindow:
     # SignatureID) or a set of ids (AIT-ADS: the group's short codes).
     signature_of: Callable[[AlertGroup], object]
     exclude_fields: set[str] = field(default_factory=set)
-    # Opt-in candidate fields (coarse AIT-ADS token levels, Phase 4b).
+    # Opt-in candidate fields (coarse AIT-ADS token levels).
     include_fields: set[str] = field(default_factory=set)
     # Optional second identity reported alongside (cscas_grouping: alert name).
     name_signature_of: Callable[[AlertGroup], object] | None = None
@@ -137,7 +136,7 @@ class MiniConfig:
     prefixspan_min_support_diff: float = 0.05
     # Eclat's absolute floor on a pattern's count in its own class
     # (ItemsetFilterConfig.min_support_count). An int is used as is (10 = the
-    # existing filter configs); "relative" tunes it to the mining window:
+    # existing filter configs). "relative" tunes it to the mining window:
     # max(3, ceil(eclat_min_support * n_attack_train)).
     eclat_min_support_count: int | str = 10
     # Count features that fire on exactly the same mining-window groups once
@@ -225,7 +224,7 @@ def restatement_flags(
     signature s that every mining-window group it fires on contains, so the
     feature can never fire outside s. For single-signature groups (CSCAS,
     AIT-ADS cscas_grouping) that is "every group it fires on has the same
-    signature"; for multi-signature groups it generalises to "all of them
+    signature". For multi-signature groups it generalises to "all of them
     contain s". A feature that never fires is not a restatement."""
     sigs = [_as_set(signature_of(g)) for g in train]
     out = {}
@@ -249,8 +248,8 @@ def unseen_attack_masks(
       metric: under multi-code groupings (fixed_window, time_delta,
       AlertBERT) almost every group also contains a common, seen code, so
       "all unseen" is empty there.
-    - all: none of the group's signatures were seen (the Phase 4b fox run's
-      original definition). Equal to "any" for single-signature groups.
+    - all: none of the group's signatures were seen (the original
+      definition). Equal to "any" for single-signature groups.
     """
     seen = frozenset().union(*(_as_set(window.signature_of(g)) for g in window.train))
     any_unseen, all_unseen = [], []
@@ -262,7 +261,7 @@ def unseen_attack_masks(
     return np.array(any_unseen, dtype=bool), np.array(all_unseen, dtype=bool)
 
 
-# Backwards-compatible name (Phase 4 notebooks/tests).
+# Backwards-compatible name (older notebooks).
 single_signature_share = restatement_flags
 
 
@@ -318,7 +317,7 @@ def dedupe_firing(
     score order, a feature is dropped if its mining-window firing has
     Jaccard >= `jaccard` with a feature already kept (identical firing is
     Jaccard 1). Applied to every method alike, so no method fills its budget
-    with copies of one condition -- e.g. Eclat's many coarse-token variants of
+    with copies of one condition, e.g. Eclat's many coarse-token variants of
     the same big benign code under multi-code groupings. jaccard=1.0 keeps
     only exact duplicates out. `gated` must already be deduplicated by
     condition and ranked (dedupe_conditions), so its rows map 1:1, in order,
@@ -334,7 +333,7 @@ def dedupe_firing(
     # Greedy over blocks of features, each compared only with the features
     # already kept: the same decisions (same float32 arithmetic) as the full
     # pairwise Jaccard matrix, but memory is one block plus the kept columns
-    # instead of the whole (groups x features) firing matrix -- ~30k
+    # instead of the whole (groups x features) firing matrix, ~30k
     # PrefixSpan features on ~120k fixed_window groups took ~100 GB.
     n = len(train)
     kept_cols = np.zeros((n, 0), dtype=np.float32)
@@ -492,10 +491,10 @@ def write_cell_artifacts(
                   (dropped_gate / dropped_duplicate_condition /
                   dropped_duplicate_firing (Jaccard >= dedupe_jaccard with a
                   kept feature) / dropped_budget / kept) and, for
-                  kept ones, the schema feature name;
-    schema.json   the budgeted SymbolicFeatureSchema (reloadable with
-                  features.persistence.load_symbolic_feature_schema);
-    mining.json   method + its exact settings, the shared settings, the
+                  kept ones, the schema feature name.
+    Schema.json   the budgeted SymbolicFeatureSchema (reloadable with
+                  features.persistence.load_symbolic_feature_schema).
+    Mining.json   method + its exact settings, the shared settings, the
                   window, versions and this cell's summary row."""
     from thesis.features.persistence import save_symbolic_feature_schema
 
@@ -791,8 +790,8 @@ def evaluate(
             float(feats["single_signature_name"].mean()), 3
         )
     # Verdict (decided 2026-11-10): restatement is a reported metric, not a
-    # fail criterion. PASS = a live feature for each class; pass_strict
-    # keeps the Phase 4 rule (live AND not a restatement) for comparison.
+    # fail criterion. PASS = a live feature for each class. Pass_strict
+    # keeps the earlier rule (live AND not a restatement) for comparison.
     ok_attack, ok_benign = bool((live & attack).any()), bool((live & ~attack).any())
     row["pass_strict"] = bool((good & attack).any() and (good & ~attack).any())
     row["status"] = (
@@ -871,7 +870,7 @@ def run_mini(
     return pd.DataFrame(rows), pd.concat(feats, ignore_index=True)
 
 
-# --- Window builders ---------------------------------------------------------
+# Window builders
 
 
 def cscas_window(gran: float = 0.05) -> MiniWindow:
@@ -916,7 +915,7 @@ def _ait_signature(group: AlertGroup) -> str:
 
 def _ait_short_codes(group: AlertGroup) -> frozenset[str]:
     """Signature identity for AIT-ADS under every grouping: the group's short
-    codes. Every alert name maps to exactly one code (verified 2026-11-10;
+    codes. Every alert name maps to exactly one code (verified 2026-11-10,
     10 of 75 codes cover 2-6 names), so this is slightly coarser than the
     name and the restatement share is slightly overstated, never understated."""
     return frozenset(
@@ -924,7 +923,7 @@ def _ait_short_codes(group: AlertGroup) -> frozenset[str]:
     )
 
 
-# Phase 4b token arms: (include_fields, extra exclude_fields).
+# Token arms: (include_fields, extra exclude_fields).
 TOKEN_ARMS: dict[str, tuple[set[str], set[str]]] = {
     "T0": (set(), set()),
     "T1": ({"short_src", "short_cat"}, set()),
@@ -1023,7 +1022,7 @@ def reference_split_ts(
     scenario: str, reference: str = "cscas_grouping", train_frac: float = 0.7
 ) -> int:
     """The start time of the first test group when the reference grouping is
-    cut at train_frac by count; used as the common split for all groupings."""
+    cut at train_frac by count. Used as the common split for all groupings."""
     from thesis.paths import CACHE_DIR
     from thesis.pipeline.pipeline import load_or_build_alert_groups
 

@@ -7,8 +7,8 @@ class BaseFeatureSchema:
     features: list[str] = field(default_factory=list)
     # Which base encoder encode_alert_groups_for_schema uses:
     # "baseline" -> encoders.baseline (the deployment-realistic reduced
-    # column set); "cscas_full" -> encoders.cscas_full (the CSCAS paper's
-    # full 41-column set incl. SCAS + offline *Similarity scores -- a
+    # column set). "cscas_full" -> encoders.cscas_full (the CSCAS paper's
+    # full 41-column set incl. SCAS + offline *Similarity scores, a
     # non-deployable reference ceiling, used by the temporal-decay
     # experiment). Defaults to "baseline" so every existing caller is
     # unchanged.
@@ -19,7 +19,7 @@ class BaseFeatureSchema:
 # set: the encoder fires them only when each step is a subset of a strictly
 # later step of the group's sequence (context_steps, else sorted_items).
 #   item_sequence:    one item per step, itemset = (item, item, ...)
-#   itemset_sequence: several items per step; each element of `itemset` is
+#   itemset_sequence: several items per step. Each element of `itemset` is
 #                     one step, its items joined with STEP_ITEM_SEP
 #                     (sorted), e.g. ("short:A & short:B", "short:C").
 # Storing steps as joined strings keeps the existing schema JSON format.
@@ -53,8 +53,8 @@ class SymbolicFeature:
     # None means this is a plain AND feature (backward-compatible).
     clauses: tuple[tuple[str, ...], ...] | None = None
     # Chi-square significance for contrast-set predicates (mining_type=
-    # "contrast_categorical"); None when the significance filter wasn't used
-    # or isn't applicable. growth_rate is not stored -- it's trivially
+    # "contrast_categorical"). None when the significance filter wasn't used
+    # or isn't applicable. growth_rate is not stored, it's trivially
     # confidence_attack / confidence_benign.
     p_value: float | None = None
 

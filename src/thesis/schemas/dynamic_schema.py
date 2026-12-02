@@ -55,7 +55,7 @@ class DynamicSchema:
     version per mining run, no deployment/supersession concept).
 
     deployed_at/superseded_at are registry-owned: build_dynamic_schema
-    (features.dynamic_schema_builder) always produces them as None; only
+    (features.dynamic_schema_builder) always produces them as None. Only
     DynamicSchemaRegistry.deploy() sets them.
     """
 

@@ -1,56 +1,23 @@
-"""
-Zero-shot LLM baseline: no training step, so none of the three training-
-pool conditions (random/class-weighted/guided) apply here. The model is
-prompted directly with the same 6-field reduced text serialization
-cscas_bert.py/cscas_securebert.py use (no SignatureID/SCAS/Similarity --
-see cscas_base.py's module docstring for why; reused as the body of a
-prompt instead of fed straight to a fine-tuned classifier), and the
-generated label is parsed into precision/recall/f1. Single deterministic
-run -- greedy-equivalent decoding (temperature=0, fixed seed), no seed
-loop -- this is the one baseline script that stays single-condition/
-single-run (see Docs/Baselines.md: architecturally distinct from BERT/
-SecureBERT -- decoder/generative, not encoder/fine-tuned).
+"""Zero-shot LLM baseline on CSCAS. There is no training step, so the training
+pool conditions do not apply. The model is prompted with the same text
+serialization as cscas_bert.py, and its generated label is parsed into
+precision, recall and F1. The run is single and deterministic (temperature 0,
+fixed seed).
 
-Evaluates ONLY on the shared, frozen eval subsample (see
-_sampling.get_cscas_eval_subsample) -- mandatory here, not optional like
-the RF/LogReg/XGBoost/BERT/SecureBERT scripts, since prompting an LLM over
-the full 1.255M-row test set is not tractable.
+It evaluates only on the shared frozen eval subsample, because prompting an
+LLM over the full 1.255M-row test set is not tractable.
 
-Backend: inference is delegated to a locally running Ollama server rather
-than loading weights directly via `transformers` -- Ollama handles model
-loading, quantization, and GPU placement itself, and its model library
-sidesteps Hugging Face's gated-access flow for Llama.
+Inference goes through a local Ollama server, which handles model loading,
+quantization and GPU placement. It needs Ollama running on a host this
+machine can reach (OLLAMA_HOST, port 11434) and the model pulled once, for
+example with `ollama pull llama3.1:8b`.
+Set OLLAMA_MODEL to use another model.
 
-Requires:
-  1. Ollama installed and running on the DGX host (NOT inside this
-     container): `curl -fsSL https://ollama.com/install.sh | sh`, then
-     `ollama serve` (or the systemd service the installer sets up --
-     check `systemctl status ollama` first).
-  2. The target model pulled once on the host, e.g. `ollama pull
-     llama3.1:8b`. Swap OLLAMA_MODEL below (or the OLLAMA_MODEL env var)
-     to use qwen2.5:7b, llama3.1:70b, qwen2.5:72b, etc. -- no other code
-     changes needed, Ollama handles quantized weights for all of them.
-  3. This container launched with `--network host` (or otherwise able to
-     reach the host's Ollama port on 11434), so OLLAMA_HOST below
-     resolves. See dgx-spark-workflow.md.
-
-Run:
-    cd src/thesis/baselines
-    OLLAMA_MODEL=llama3.1:8b python cscas_zeroshot.py
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
-
-Before committing to the full 20,000-row eval subsample, set
-QUICK_SANITY_CHECK = True below for a cheap smoke check on a handful of
-rows (still drawn from the real shared eval subsample, just fewer of its
-rows, and not saved), then flip it back to False for real, reportable
-numbers. Prompting even an 8B-class model 20,000 times over a network call
-per request adds up -- GENERATION_BATCH_SIZE now controls how many
-in-flight concurrent requests are sent to Ollama at once, not a padded
-tensor batch (Ollama has no native equivalent of HF's batched
-model.generate) -- raise it only as far as OLLAMA_NUM_PARALLEL on the
-server side actually supports concurrently.
+Run from src/thesis/baselines with OLLAMA_MODEL=llama3.1:8b python
+cscas_zeroshot.py. The data path is relative to the working directory. Set
+QUICK_SANITY_CHECK = True for a smoke run on a few rows.
+GENERATION_BATCH_SIZE is the number of concurrent requests sent to Ollama, so
+keep it within the server's OLLAMA_NUM_PARALLEL.
 """
 
 import os
@@ -86,21 +53,19 @@ SYSTEM_PROMPT = (
     "Respond with exactly one word: ATTACK or BENIGN. Do not explain your reasoning."
 )
 
-# 1) Load and sort dataset
+# 1) Load and sort the dataset.
 
 df = pd.read_csv("../../../data/cscas/dataset-labeled-anon-ip.csv")
 df["Timestamp"] = pd.to_datetime(df["Timestamp"])
 df = df.sort_values("Timestamp").reset_index(drop=True)
 
-# 2) Verify dataset against paper's numbers
+# 2) Verify the dataset against the paper's numbers.
 assert len(df) == 1_395_324, f"got {len(df)}"
 assert df["Label"].sum() == 20_952, f"got {df['Label'].sum()}"
 assert df["SCAS"].sum() == 72_672, f"got {df['SCAS'].sum()}"
 
-# 3) Split into train and test sets based on timestamp -- identical boundary
-# to every other CSCAS baseline. Zero-shot has no training step, so this is
-# just a sanity check on the split itself (and to derive `test`); the train
-# side is never materialized since nothing here trains on it.
+# 3) Split by timestamp, as in the other CSCAS baselines. There is no training
+# step, so only the test side is materialized.
 split_time = pd.Timestamp("2022-01-26 06:23:21+02:00")
 
 n_train_rows = int((df["Timestamp"] <= split_time).sum())
@@ -110,7 +75,7 @@ assert n_train_rows == 139_532, f"got {n_train_rows}"
 assert len(test) == 1_255_792, f"got {len(test)}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# 4) Fields serialized into text -- identical to cscas_bert.py/cscas_securebert.py.
+# 4) Fields serialized into text, as in cscas_bert.py.
 DROP_COLS = ["Timestamp", "Label", "ExtIP", "IntIP", "SignatureID", "SCAS"]
 TEXT_FIELD_COLS = [
     c for c in df.columns if c not in DROP_COLS and not c.endswith("Similarity")
@@ -123,8 +88,7 @@ assert (
 
 
 def build_text_column(frame: pd.DataFrame) -> pd.Series:
-    """Same serialization as cscas_bert.py/cscas_securebert.py -- reused
-    here as the body of a prompt instead of raw classifier input."""
+    """Same serialization as cscas_bert.py, used as the body of a prompt."""
     parts = ["SignatureText: " + frame["SignatureText"].astype(str)]
     for col in TEXT_FIELD_COLS:
         if col == "SignatureText":
@@ -136,8 +100,8 @@ def build_text_column(frame: pd.DataFrame) -> pd.Series:
     return text
 
 
-# 5) Prepare the shared, frozen eval subsample -- mandatory here (see
-# module docstring), optionally truncated for a cheap smoke check.
+# 5) Prepare the shared frozen eval subsample, optionally truncated for a
+# smoke check.
 eval_df = get_cscas_eval_subsample(test)
 if QUICK_SANITY_CHECK:
     eval_df = eval_df.iloc[:QUICK_EVAL_N]
@@ -152,22 +116,21 @@ eval_df["_prompt_text"] = build_text_column(eval_df)
 
 
 def check_ollama_ready() -> None:
-    """Fail fast with a clear message rather than erroring 20,000 requests
-    in if Ollama isn't reachable or the model hasn't been pulled."""
+    """Fail fast if Ollama is unreachable or the model has not been pulled."""
     try:
         resp = requests.get(f"{OLLAMA_HOST}/api/tags", timeout=10)
         resp.raise_for_status()
     except requests.exceptions.RequestException as e:
         raise RuntimeError(
             f"Could not reach Ollama at {OLLAMA_HOST}. Is it running on the "
-            "DGX host, and was this container launched with --network host? "
+            "GPU host, and was this container launched with --network host? "
             f"Original error: {e}"
         ) from e
     available = [m["name"] for m in resp.json().get("models", [])]
     if not any(MODEL_NAME in m for m in available):
         raise RuntimeError(
             f"'{MODEL_NAME}' not found on the Ollama server at {OLLAMA_HOST}. "
-            f"Run `ollama pull {MODEL_NAME}` on the DGX host first. "
+            f"Run `ollama pull {MODEL_NAME}` on the GPU host first. "
             f"Available models: {available or '(none pulled yet)'}"
         )
 
@@ -177,9 +140,9 @@ check_ollama_ready()
 
 
 def build_prompt(alert_text: str) -> list[dict]:
-    """Message list for Ollama's /api/chat -- Ollama applies the target
-    model's own chat template server-side, so no tokenizer/
-    apply_chat_template call is needed here (unlike the HF version)."""
+    """Message list for Ollama's /api/chat. Ollama applies the model's chat template
+    on the server.
+    """
     return [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": alert_text},
@@ -187,9 +150,9 @@ def build_prompt(alert_text: str) -> list[dict]:
 
 
 def parse_label(generated_text: str) -> int | None:
-    """Parse the model's one-word reply into a 0/1 label. Returns None if
-    neither expected word is present (or both are) -- caller decides the
-    fallback."""
+    """Parse the model's one-word reply into a 0/1 label. Returns None if neither
+    expected word is present or both are.
+    """
     text = generated_text.strip().upper()
     has_attack = "ATTACK" in text
     has_benign = "BENIGN" in text
@@ -220,15 +183,14 @@ def generate_one(messages: list[dict]) -> str:
 
 
 def generate_batch(prompt_batches: list[list[dict]]) -> list[str]:
-    """Ollama serves one request per call -- there's no native equivalent
-    of HF's padded-tensor model.generate() batching. Fan requests out
-    across a thread pool instead for some concurrency; real throughput
-    still depends on OLLAMA_NUM_PARALLEL on the server side."""
+    """Ollama serves one request per call, so requests are fanned out across a
+    thread pool. Throughput depends on OLLAMA_NUM_PARALLEL on the server.
+    """
     with ThreadPoolExecutor(max_workers=len(prompt_batches)) as ex:
         return list(ex.map(generate_one, prompt_batches))
 
 
-# 6) Single deterministic pass over the eval set -- no seeds, no conditions.
+# 6) One deterministic pass over the eval set, with no seeds or conditions.
 prompts = [build_prompt(t) for t in eval_df["_prompt_text"]]
 labels = eval_df["Label"].astype(int).tolist()
 
@@ -272,9 +234,7 @@ if QUICK_SANITY_CHECK:
         "[QUICK_SANITY_CHECK] Not saving results -- these numbers are smoke-test only."
     )
 else:
-    # name includes the model so a multi-model sweep (see
-    # run_zeroshot_sweep.sh) writes one results/cscas_zeroshot_<model>.json
-    # per model instead of every run overwriting the same file.
+    # The name includes the model, so a sweep writes one result file per model.
     model_slug = MODEL_NAME.replace(":", "-").replace("/", "-")
     save_zeroshot_results(
         name=f"cscas_zeroshot_{model_slug}",

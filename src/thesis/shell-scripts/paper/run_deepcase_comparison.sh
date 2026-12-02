@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# DeepCASE comparison, step 5.2: frozen DeepCASE on CSCAS. Tunes context
+# DeepCASE comparison: frozen DeepCASE on CSCAS. Tunes context
 # length x tau x eps on W0 (paper App. D), trains on W0 x 5 seeds, simulated
 # analyst (10 samples/cluster + outliers = B0), scores the 54-day test period
 # per horizon window (gran 0.1).
@@ -8,11 +8,11 @@
 # ContextBuilders are cached in artifacts/cache/deepcase/, so a rerun only
 # repeats the attention query and the clustering.
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_deepcase_comparison.sh
 # Paper defaults, no tuning:
 #   NO_TUNE=1 src/thesis/shell-scripts/paper/run_deepcase_comparison.sh
-# Smoke test:
+# Smoke test
 #   SMOKE=1 src/thesis/shell-scripts/paper/run_deepcase_comparison.sh
 
 set -uo pipefail

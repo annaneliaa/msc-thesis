@@ -1,9 +1,9 @@
 """
-Ours vs DeepCASE end to end on AIT-ADS, frozen, same label budget -- see
+Ours vs DeepCASE end to end on AIT-ADS, frozen, same label budget, see
 thesis.system_eval.deepcase_ait_ads.
 
 DeepCASE trains once per seed on the training alerts of every pool scenario
-(the within-scenario 70/30 split of the mining comparison); our system
+(the within-scenario 70/30 split of the mining comparison). Our system
 (contrast tree + RF, and the no-mining arm, no hour_of_day) trains per
 scenario on DeepCASE's per-scenario label budget. Both are scored on the same
 test alerts (alert level) and test groups (group level).
@@ -13,7 +13,7 @@ alert_metrics.csv, group_metrics.csv, workload.csv, ours_step_rows.csv,
 bootstrap.csv, summary.txt and seed<k>/deepcase_*.parquet under
 artifacts/experiments/deepcase_ait_ads/<ts>/.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_deepcase_ait_ads.py
     # paper defaults for DeepCASE, no tuning:
     python src/thesis/scripts/system_eval/run_deepcase_ait_ads.py --no-tune

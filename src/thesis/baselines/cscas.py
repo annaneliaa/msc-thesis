@@ -1,34 +1,19 @@
-"""
-Reproduces the CSCAS paper's own two baselines (Table IV) -- random
-undersampling and guided by CSCAS's SCAS outlier clusters -- using the
-paper's own 42 raw feature columns and a RandomForestClassifier, averaged
-over 5 seeds. Also runs a third, non-paper condition (class-weighted,
-natural-ratio) alongside them, per the project's extended baseline design
-(see Docs/Baselines.md).
+"""Reproduces the CSCAS paper's two baselines (Table IV), random undersampling
+and guided by SCAS outlier clusters. Both use the paper's 42 raw feature
+columns and a RandomForestClassifier averaged over 5 seeds. A third,
+class-weighted condition on the natural ratio is run alongside them.
 
-All three conditions evaluate on the FULL test set, for all three -- this
-script is the anchor replication target, and matching the paper's published
-F1=0.908 (guided) requires exactly that protocol. The new class-weighted
-condition has no published target to match; it just needs to run cleanly.
+All three conditions evaluate on the full test set. Matching the published
+F1 of 0.908 for the guided baseline requires this protocol. The
+class-weighted condition has no published target.
 
-In addition to the paper's own 42-feature schema, this script also runs the
-exact same replication protocol (same POOL_BUILDERS, same RF params, same
-5 seeds, same eval sets) restricted to the reduced 5-feature base schema, so
-the comparison table has a "Paper (reproduced), Base (5)" row alongside the
-"Paper (reproduced), Full (42)" one -- both under the paper's own RF +
-pool-sampling method, differing only in which features it sees. Note this
-duplicates cscas_base.py's own computation (same code path, same numbers up
-to seed order): that script produces the same base-schema/full-test cell
-under the "Internal system" label; this one produces it again under the
-"Paper (reproduced)" label, for scripts/notebook cells that want the full
-replication story self-contained in this one file.
+The same protocol is also run on the reduced 5-feature base schema, so the
+comparison table has a "Paper (reproduced), Base (5)" row next to the
+"Paper (reproduced), Full (42)" one. This repeats the computation in
+cscas_base.py, which reports it under the "Internal system" label.
 
-Run:
-    cd src/thesis/baselines
-    python cscas.py
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
+Run from src/thesis/baselines with python cscas.py. The data path is
+relative to the working directory.
 """
 
 import pandas as pd
@@ -44,8 +29,8 @@ from thesis.baselines._sampling import (
     random_undersample_pool,
 )
 
-# RandomForestClassifier here is CPU-only -- no GPU/device selection in this
-# script -- printed for parity with the torch-based baselines' device line.
+# RandomForestClassifier is CPU only. The device line is printed for parity
+# with the torch baselines.
 print("Using device: cpu")
 
 # 1) Load and sort dataset
@@ -74,17 +59,12 @@ assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 DROP_COLS = ["Timestamp", "SignatureText", "Label", "ExtIP", "IntIP"]
 FEATURE_COLS = [c for c in df.columns if c not in DROP_COLS]
 
-# Sanity check: should be 42 columns
-# SignatureID, SignatureMatchesPerDay, AlertCount, Proto,
-# ExtPort, IntPort, Similarity, SCAS,
-# + 34 AttrSimilarity columns
+# Should be 42 columns, the 8 base fields plus 34 AttrSimilarity columns.
 print(f"Feature count: {len(FEATURE_COLS)}")
 print(FEATURE_COLS)
 
-# 4b) The same replication protocol, restricted to the reduced 5-feature base
-# schema (see module docstring). cscas_feature_cols is the same helper every
-# other CSCAS baseline uses for this, so the column set is identical to
-# cscas_base.py's.
+# 4b) The same protocol on the reduced 5-feature base schema. It uses the same
+# cscas_feature_cols helper as the other CSCAS baselines.
 FEATURE_COLS_BASE = cscas_feature_cols(df, schema="base")
 assert len(FEATURE_COLS_BASE) == 5, f"got {len(FEATURE_COLS_BASE)}"
 print(f"Base-schema feature count: {len(FEATURE_COLS_BASE)}")
@@ -100,8 +80,7 @@ if not force_recompute() and all(results_exist(n) for n in _ALL_OUTPUTS):
     print(f"[skip] {_ALL_OUTPUTS} already exist (CSCAS_FORCE=1 to re-run).")
     raise SystemExit(0)
 
-# 5) Verify training pools against Table IV (pool construction itself now
-# lives in _sampling.py -- these are just the sanity-check counts).
+# 5) Verify the training pools against Table IV.
 important = train[train["Label"] == 1]
 irr_inliers = train[(train["Label"] == 0) & (train["SCAS"] == 0)]
 irr_outliers = train[(train["Label"] == 0) & (train["SCAS"] == 1)]
@@ -110,12 +89,9 @@ assert len(important) == 1_765, f"got {len(important)}"
 assert len(irr_inliers) == 133_614, f"got {len(irr_inliers)}"
 assert len(irr_outliers) == 4_153, f"got {len(irr_outliers)}"
 
-# 6) Prepare test sets. The full test set is the replication protocol (see
-# docstring). We ALSO score every fitted model on the shared 20k eval
-# subsample -- same fitted models, a second .predict() -- so the 42-feature
-# RF has a cell in the shared-subsample comparison grid the other baselines
-# live in (-> results/cscas_subsample.json). The primary results/cscas.json
-# output is unchanged.
+# 6) Test sets. The full test set is the replication protocol. Every fitted
+# model is also scored on the shared 20k eval subsample so the 42-feature RF
+# has a cell in the shared comparison grid (results/cscas_subsample.json).
 X_test = test[FEATURE_COLS].values
 y_test = test["Label"].values
 
@@ -123,7 +99,7 @@ eval_sub = get_cscas_eval_subsample(test)
 X_sub = eval_sub[FEATURE_COLS].values
 y_sub = eval_sub["Label"].values
 
-# Same two eval sets, base-schema columns.
+# Same two eval sets with base-schema columns.
 X_test_base = test[FEATURE_COLS_BASE].values
 X_sub_base = eval_sub[FEATURE_COLS_BASE].values
 
@@ -191,10 +167,9 @@ for condition, build_pool in POOL_BUILDERS.items():
     )
 
 
-# 7b) Same protocol again, base-schema columns -- a separate RF fit per
-# (condition, seed), since a model fit on 42 columns can't predict from 5.
-# build_pool(seed) is deterministic (sample(random_state=seed)), so this
-# reuses the identical pools already built above, just re-sampled.
+# 7b) Same protocol on base-schema columns. This needs a separate RF fit per
+# (condition, seed) because a model fit on 42 columns cannot predict from 5.
+# build_pool(seed) is deterministic, so the pools are identical to the above.
 for condition, build_pool in POOL_BUILDERS.items():
     print(f"\n=== {condition} (base schema) ===")
 
@@ -230,7 +205,7 @@ for condition, build_pool in POOL_BUILDERS.items():
 # Scenario                          Expected P      Expected R  Expected F1
 # random (undersampling)            0.669           0.963       0.789
 # guided (by CSCAS)                 0.868           0.952       0.908
-# class_weighted                    -- no published target --
+# class_weighted has no published target
 
 save_baseline_results(
     name="cscas",

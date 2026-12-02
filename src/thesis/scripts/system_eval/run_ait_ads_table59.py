@@ -1,5 +1,5 @@
 """
-Fresh thesis Table 5.9 (AIT-ADS system robustness) on a fair protocol -- see
+Fresh baseline table (AIT-ADS system robustness) on a fair protocol, see
 thesis.system_eval.ait_ads_table59: mixed groups stay in the test set, scores at
 alert level (and group level) with flag-everything next to them, no hour_of_day.
 
@@ -7,7 +7,7 @@ Writes cells_<grouping>.csv, skips_<grouping>.csv, split_<grouping>.csv and,
 with --summarize, cells_mean.csv, table59_{alert,group,labelled}.csv and
 summary.txt under artifacts/experiments/ait_ads_table59/<ts>/ (or --out-dir).
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_ait_ads_table59.py --summarize
     # one grouping into an existing run folder (e.g. alertbert from its conda env):
     python src/thesis/scripts/system_eval/run_ait_ads_table59.py --groupings alertbert --out-dir <dir>
@@ -51,7 +51,7 @@ def main() -> None:
     ap.add_argument("--conditions", nargs="+", default=CONDITIONS, choices=CONDITIONS)
     ap.add_argument("--seeds", nargs="+", type=int, default=[0, 1, 2, 3, 4])
     ap.add_argument(
-        "--keep-hour", action="store_true", help="keep hour_of_day (thesis features)"
+        "--keep-hour", action="store_true", help="keep hour_of_day (baseline features)"
     )
     ap.add_argument("--out-dir", type=Path, default=None)
     ap.add_argument(

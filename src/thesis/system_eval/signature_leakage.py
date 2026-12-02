@@ -7,7 +7,7 @@ some of their values are near-pure, they're a SignatureID stand-in that every
 miner can exploit. This module holds the pieces of that check:
 
   Step 1 (this file, read-only): a purity table over the signature-derived
-  candidate fields on the training windows -- W0 (= W_src under
+  candidate fields on the training windows, W0 (= W_src under
   "baseline_split") and pooled over every walk-forward training window --
   with the number of distinct SignatureIDs behind each value, plus a
   coverage summary of how many groups / attack groups fall under a flagged
@@ -21,8 +21,8 @@ SignatureID isn't carried on AlertGroup (ingest hashes it into group_id), so
 key (preprocessing.parsing.cscas_group_id) and maps it back.
 
 Window scheme: "baseline_split" at the paper's granularity, identical to
-rolling_walk_forward.py's -- step 0 trains on the CSCAS baseline train period,
-step i>=1 on the i'th post-split window; the last window is test-only.
+rolling_walk_forward.py's, step 0 trains on the CSCAS baseline train period,
+step i>=1 on the i'th post-split window. The last window is test-only.
 """
 
 from __future__ import annotations
@@ -84,7 +84,7 @@ _CVE_AGE_EDGES = [0, 2, 5, 10, np.inf]
 _CVE_AGE_LABELS = ["0-2y", "2-5y", "5-10y", "10y+"]
 
 # Fields of the purity frame, i.e. the signature-derived candidate items as
-# the miner sees them (cve_age_years bucketed -- the miner thresholds it).
+# the miner sees them (cve_age_years bucketed, the miner thresholds it).
 PURITY_FIELDS: tuple[str, ...] = (
     "category",
     "ruleset",
@@ -95,17 +95,17 @@ PURITY_FIELDS: tuple[str, ...] = (
 )
 # Base(5) field reported alongside, but not a signature-text item: a
 # per-signature rate, so a reviewer may read it as a SignatureID fingerprint
-# too. Same in every ablation arm; diagnostic only.
+# too. Same in every ablation arm. Diagnostic only.
 DIAGNOSTIC_FIELDS: tuple[str, ...] = ("smpd_bin",)
 _SMPD_N_BINS = 20
 
 
-# --- SignatureID lookup ---------------------------------------------------
+# SignatureID lookup
 
 
 def load_cscas_signature_lookup(csv_path: Path = CSCAS_CSV_PATH) -> pd.Series:
     """group_id -> SignatureID, rebuilt from the raw CSCAS CSV with the same
-    key ingest uses (cscas_group_id; IntIP "-1"/"" -> None, exactly as
+    key ingest uses (cscas_group_id, IntIP "-1"/"" -> None, exactly as
     IncomingSuricataGroup.from_row does). Duplicate keys can only ever map to
     the same SignatureID (it's part of the key), so they're dropped."""
     # Default read_csv dtype/NA handling + str(), exactly as ingest's
@@ -123,7 +123,7 @@ def load_cscas_signature_lookup(csv_path: Path = CSCAS_CSV_PATH) -> pd.Series:
 
 def signature_ids_for(groups: list, lookup: pd.Series) -> np.ndarray:
     """SignatureID per group (in order). Raises if any group is missing from
-    the lookup -- a miss means the key reconstruction drifted from ingest."""
+    the lookup, a miss means the key reconstruction drifted from ingest."""
     sig = lookup.reindex([g.group_id for g in groups])
     n_miss = int(sig.isna().sum())
     if n_miss:
@@ -134,7 +134,7 @@ def signature_ids_for(groups: list, lookup: pd.Series) -> np.ndarray:
     return sig.astype(int).to_numpy()
 
 
-# --- Windows --------------------------------------------------------------
+# Windows
 
 
 def build_baseline_split_scheme(
@@ -158,14 +158,14 @@ def training_window_bounds(
     ]
 
 
-# --- Purity ---------------------------------------------------------------
+# Purity
 
 
 def signature_item_frame(groups: list, signature_ids: np.ndarray) -> pd.DataFrame:
     """One row per labeled group: label, signature_id and the signature-derived
     candidate items. Values computed with the same helpers
     compute_candidate_attribute_features uses (cve_age_years, _proto_mismatch,
-    QUALIFIER_WORDS), so they match what the miner sees; computed directly
+    QUALIFIER_WORDS), so they match what the miner sees. Computed directly
     rather than through it to skip its ~40 similarity columns per group."""
     labels, mask = labels_and_mask(groups)
     rows = []
@@ -250,7 +250,7 @@ def purity_table(
 
 def coverage_summary(frame: pd.DataFrame, table: pd.DataFrame) -> pd.DataFrame:
     """Share of all groups and of attack groups under at least one flagged
-    value, per direction (attack-pure / benign-pure / either) -- union over
+    value, per direction (attack-pure / benign-pure / either), union over
     the signature-derived fields only (diagnostic fields excluded).
     Also reports how many of those groups' signatures are single-signature
     values (n_signatures == 1: effectively SignatureID itself)."""
@@ -325,7 +325,7 @@ def run_purity_step(
     }
 
 
-# --- Walk-forward ablation (Check 3 steps 2-3, Check 2 step 3) ---------------
+# Walk-forward ablation (Check 3 steps 2-3, Check 2 step 3)
 #
 # An arm = (mining variant, precision gate). All arms: RF, class-weighted,
 # Base(5) base columns.
@@ -338,10 +338,10 @@ def run_purity_step(
 #            the RF fit.
 #
 # Per step i (train Wi, test Wi+1): each mining variant is mined + encoded
-# once and shared by every arm built on it; then one RF per (arm, seed)
+# once and shared by every arm built on it. Then one RF per (arm, seed)
 # (mining is deterministic and cached, so seeds measure classifier variance
 # only). Seen/unseen is per attack group in Wi+1: its SignatureID appeared in
-# Wi ("seen") -- plus a stricter "seen_prior" (anywhere before Wi+1). Each
+# Wi ("seen"), plus a stricter "seen_prior" (anywhere before Wi+1). Each
 # symbolic variant also logs every mined rule's attack rate on Wi and Wi+1
 # (rules.csv, rule_precision_gate.rule_table).
 
@@ -389,7 +389,7 @@ class SignatureAblationConfig:
     threshold_mode: str = "fixed"
     calibrated_recall_target: float = 0.9
     split_time: str = CSCAS_BASELINE_SPLIT_TIME
-    # None = all steps; an int caps the walk (smoke tests).
+    # None = all steps. An int caps the walk (smoke tests).
     max_steps: int | None = None
     force_remine: bool = False
     out_dir: Path | None = None
@@ -650,8 +650,8 @@ SUMMARY_METRICS = ["f1", "precision", "recall", "pr_auc", "auc", "fp_per_day"]
 
 def summarize_ablation(per_step: pd.DataFrame) -> pd.DataFrame:
     """One row per arm: per seed, metrics are averaged over steps and
-    seen/unseen recall is pooled over steps (sum tp / sum attacks -- unseen
-    attacks per step can be few); then mean and std over seeds."""
+    seen/unseen recall is pooled over steps (sum tp / sum attacks, unseen
+    attacks per step can be few). Then mean and std over seeds."""
     if per_step.empty:
         return pd.DataFrame()
     per_seed = per_step.groupby(["arm", "seed"])[SUMMARY_METRICS].mean()

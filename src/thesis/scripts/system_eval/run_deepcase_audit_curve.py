@@ -1,7 +1,7 @@
 """
 Audit-rate sweep for our system in the DeepCASE comparison: F1, updates and
 label budget per audit rate, for retrain-every-window and our monitor.
-Reads run_deepcase_ours.sh folders (stratified_b0); writes audit_curve.csv,
+Reads run_deepcase_ours.sh folders (stratified_b0). Writes audit_curve.csv,
 audit_curve_per_seed.csv, audit_curve.png, summary.txt.
 
   python src/thesis/scripts/system_eval/run_deepcase_audit_curve.py

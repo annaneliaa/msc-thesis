@@ -1,23 +1,19 @@
-"""Reduced-feature CSCAS baseline. Same setup as cscas.py (split, pool
-sampling, classifier, seeds) with two differences.
+"""Reduced-feature CSCAS baseline. Same setup as cscas.py (split, pool sampling,
+classifier, seeds) with two differences.
 
-FEATURE_COLS drops, besides the paper's DROP_COLS (Timestamp, SignatureText,
-Label, ExtIP, IntIP): SignatureID (a nominal identifier), SCAS (the paper's
-outlier flag, still used to build the "guided" pool but not given to the
-classifier) and every *Similarity column. A deployment could not compute
-these for a fresh alert without the answer or the paper's offline
-similarity pipeline. This is narrower than compute_cscas_baseline_features,
-so FEATURE_COLS here is the source of truth for the reduced baselines.
+FEATURE_COLS drops the paper's DROP_COLS (Timestamp, SignatureText, Label,
+ExtIP, IntIP) and also SignatureID (a nominal identifier), SCAS (the paper's
+outlier flag, still used to build the guided pool) and every *Similarity
+column. A deployment could not compute these for a fresh alert without the
+answer or the paper's offline similarity pipeline. This is narrower than
+compute_cscas_baseline_features, so FEATURE_COLS here is the source of truth
+for the reduced baselines.
 
 The eval set is the shared frozen subsample (_sampling.get_cscas_eval_subsample)
-rather than the full test set that cscas.py uses for paper replication.
+instead of the full test set that cscas.py uses for paper replication.
 
-Run:
-    cd src/thesis/baselines
-    python cscas_base.py
-
-The data path is relative to the working directory, so run from
-src/thesis/baselines/.
+Run from src/thesis/baselines with python cscas_base.py. The data path
+is relative to the working directory.
 """
 
 import pandas as pd
@@ -33,8 +29,8 @@ from thesis.baselines._sampling import (
     random_undersample_pool,
 )
 
-# RandomForestClassifier here is CPU-only -- no GPU/device selection in this
-# script -- printed for parity with the torch-based baselines' device line.
+# RandomForestClassifier is CPU only. The device line is printed for parity
+# with the torch baselines.
 print("Using device: cpu")
 
 # 1) Load and sort dataset
@@ -59,7 +55,7 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# 4) Define feature columns -- see module docstring for what's dropped and why.
+# 4) Define feature columns. See the module docstring for what is dropped.
 DROP_COLS = [
     "Timestamp",
     "SignatureText",
@@ -73,8 +69,8 @@ FEATURE_COLS = [
     c for c in df.columns if c not in DROP_COLS and not c.endswith("Similarity")
 ]
 
-# Sanity check: should be 5 columns -- SignatureMatchesPerDay, AlertCount,
-# Proto, ExtPort, IntPort
+# Should be 5 columns, SignatureMatchesPerDay, AlertCount, Proto, ExtPort and
+# IntPort.
 assert len(FEATURE_COLS) == 5, f"got {len(FEATURE_COLS)}"
 print(f"Feature count: {len(FEATURE_COLS)}")
 print(FEATURE_COLS)
@@ -87,8 +83,7 @@ if not force_recompute() and all(
     )
     raise SystemExit(0)
 
-# 5) Verify training pools against Table IV (pool construction itself now
-# lives in _sampling.py -- these are just the sanity-check counts).
+# 5) Verify the training pools against Table IV.
 important = train[train["Label"] == 1]
 irr_inliers = train[(train["Label"] == 0) & (train["SCAS"] == 0)]
 irr_outliers = train[(train["Label"] == 0) & (train["SCAS"] == 1)]
@@ -97,12 +92,9 @@ assert len(important) == 1_765, f"got {len(important)}"
 assert len(irr_inliers) == 133_614, f"got {len(irr_inliers)}"
 assert len(irr_outliers) == 4_153, f"got {len(irr_outliers)}"
 
-# 6) Prepare eval sets. Primary: the shared, frozen 20k subsample (the grid
-# every non-replication baseline lives in). We ALSO score every fitted model
-# on the FULL 1.26M-row test set (same fitted models, a second .predict())
-# so the reduced 5-feature schema has a cell in the paper's own full-test
-# protocol -> results/cscas_base_fulltest.json. results/cscas_base.json is
-# unchanged.
+# 6) Eval sets. The primary one is the shared frozen 20k subsample. Every fitted
+# model is also scored on the full 1.26M-row test set, so the reduced schema
+# has a cell in the paper's own protocol (results/cscas_base_fulltest.json).
 eval_df = get_cscas_eval_subsample(test)
 X_test = eval_df[FEATURE_COLS].values
 y_test = eval_df["Label"].values
@@ -113,7 +105,7 @@ print(
     f"  (+ full test set: {len(test)} rows, {int(test['Label'].sum())} positive)"
 )
 
-# 7) Three training-pool conditions
+# 7) The three training-pool conditions.
 POOL_BUILDERS = {
     "random": lambda seed: random_undersample_pool(train, important, seed),
     "class_weighted": lambda seed: class_weighted_pool(train, seed=seed),

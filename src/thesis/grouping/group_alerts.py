@@ -5,32 +5,32 @@ from typing import Protocol, runtime_checkable
 from thesis.schemas.groups import GroupingRecord, ManualReviewRecord
 
 
-# --- Fixed window -----------------------------------------------------------
+# Fixed window
 FIXED_WINDOW_METHOD = "fixed_window"
 FIXED_WINDOW_HOST_METHOD = "fixed_window_host"
 FIXED_WINDOW_SECONDS = 2
 
-# --- Time-delta --------------------------------------------------------------
+# Time-delta
 TIME_DELTA_METHOD = "time_delta"
 TIME_DELTA_HOST_METHOD = "time_delta_host"
 TIME_DELTA_SECONDS = 2.0
 
-# --- CSCAS grouping ------------------------------------------------------
+# CSCAS grouping
 CSCAS_PREGROUPED_METHOD = "cscas_pregrouped"
 CSCAS_METHOD = "cscas_grouping"
 # Values below match the authors' own validated production settings
-# (Vaarandi & Guerra-Manzanares 2024; "Evaluating explainable AI for
+# (Vaarandi & Guerra-Manzanares 2024, "Evaluating explainable AI for
 # deep learning-based NIDS alert classification"), not swept.
 CSCAS_SESSION_LENGTH_SECONDS = 300.0
 CSCAS_SESSION_TIMEOUT_SECONDS = 60.0
 
-# --- AlertBERT grouping -------------------------------------------------------
+# AlertBERT grouping
 ALERTBERT_METHOD = "alertbert"
 
-# --- DeepCASE grouping ---------------------------------------------------------
+# DeepCASE grouping
 DEEPCASE_METHOD = "deepcase"
 
-# --- Misc / legacy -----------------------------------------------------------
+# Misc / legacy
 TEMPORAL_METHOD = "temporal_grouping"
 
 
@@ -50,9 +50,7 @@ class GroupableAlert(Protocol):
     signature: str | None
 
 
-# =============================================================================
 # Shared helpers
-# =============================================================================
 
 
 def _host_key(alert: GroupableAlert) -> str:
@@ -86,10 +84,10 @@ def build_manual_review_records(
     Turns whichever GroupingRecords a method flagged is_outlier=True into the
     manual-inspection queue's shape, joining timestamp/host from `alerts` by
     alert_id. Method-agnostic: works for any grouping method's output, not
-    just DeepCASE's (the only method that sets is_outlier today) -- so
+    just DeepCASE's (the only method that sets is_outlier today), so
     "ungroupable" stays a general concept this layer understands rather than
     a DeepCASE special case. Ungroupable alerts skip group-based mining
-    (there's no real group to mine from), but aren't dropped -- this is
+    (there's no real group to mine from), but aren't dropped, this is
     where they surface instead, mirroring DeepCASE's own semi-automatic
     mode of deferring to an analyst.
     """
@@ -146,9 +144,7 @@ def _chain_by_gap(
     return assignments
 
 
-# =============================================================================
 # Fixed window
-# =============================================================================
 
 
 def fixed_window_group_id(ts: int, window_size: int = FIXED_WINDOW_SECONDS) -> str:
@@ -227,9 +223,7 @@ def group_alerts_fixed_window_host_by_group(
     return {gid: sorted(grp, key=lambda a: a.ts) for gid, grp in groups.items()}
 
 
-# =============================================================================
 # Time-delta
-# =============================================================================
 
 
 def group_alerts_time_delta(
@@ -238,10 +232,10 @@ def group_alerts_time_delta(
 ) -> list[GroupingRecord]:
     """
     Global time-delta grouping (Landauer et al., 2022): alerts sorted by
-    time; a new group starts whenever the gap to the previous alert
-    exceeds delta seconds. No cap on group span or size — a continuous,
+    time. A new group starts whenever the gap to the previous alert
+    exceeds delta seconds. No cap on group span or size, a continuous,
     dense stream with no delta-sized gap becomes one (potentially very
-    large) group. This is the plain, uncapped method; compare against
+    large) group. This is the plain, uncapped method. Compare against
     group_alerts_cscas for the capped, host+signature-split variant.
     """
     sorted_alerts = sorted(alerts, key=lambda a: a.ts)
@@ -306,21 +300,19 @@ def group_alerts_time_delta_host_by_group(
     return dict(groups)
 
 
-# =============================================================================
 # CSCAS grouping
-# =============================================================================
 
 
 def _fs_safe(text: str) -> str:
     """group_id ends up as a JSON filename verbatim (see
     caching.cache.TokenCache.write_group_entry: `group_store_dir /
-    f"{group_id}.json"`) -- '/' (and '\\' for Windows-safety) must not
+    f"{group_id}.json"`), '/' (and '\\' for Windows-safety) must not
     survive into it, or a signature like "ET POLICY GNU/Linux APT ..."
     silently turns group_id into a path through a nonexistent
     subdirectory and write_group_entry raises FileNotFoundError. Only
     used when building the group_id *string*, not the (host, signature)
     tuple _split_by_host_signature buckets alerts by, so this can't
-    change which alerts land in the same group -- only how that group's
+    change which alerts land in the same group, only how that group's
     on-disk identifier is spelled."""
     return text.replace("/", "_").replace("\\", "_")
 
@@ -336,7 +328,7 @@ def group_alerts_cscas(
     session starts whenever the gap to the previous alert exceeds
     session_timeout seconds, or the session's total span would exceed
     session_length seconds (whichever comes first). The host component is
-    taken from alert.host and the signature from alert.signature; missing
+    taken from alert.host and the signature from alert.signature. Missing
     values are treated as a single anonymous host/signature.
 
     Defaults match the authors' own validated production configuration
@@ -378,9 +370,7 @@ def group_alerts_cscas_by_group(
     return dict(groups)
 
 
-# =============================================================================
 # AlertBERT grouping
-# =============================================================================
 
 
 def group_alerts_alertbert(
@@ -393,11 +383,11 @@ def group_alerts_alertbert(
     Groups alerts using a pretrained AlertBERT masked-language-model
     checkpoint (no training happens here). Thin wrapper that defers the
     torch/alertbert import to call time, so importing this module doesn't
-    drag those (heavy, and graph-tool-requiring -- see
+    drag those (heavy, and graph-tool-requiring, see
     thesis.grouping.alertbert_grouping's module docstring for the required
     conda env) dependencies in for callers only using the other methods.
 
-    alerts must additionally expose `.short` (TokenizedAlert does; the
+    alerts must additionally expose `.short` (TokenizedAlert does, the
     generic GroupableAlert protocol above doesn't require it since the
     other methods don't need it).
     """
@@ -408,9 +398,7 @@ def group_alerts_alertbert(
     return _group_alerts_alertbert(alerts, delta=delta, theta=theta, **kwargs)
 
 
-# =============================================================================
 # DeepCASE grouping
-# =============================================================================
 
 
 def group_alerts_deepcase(
@@ -433,7 +421,7 @@ def group_alerts_deepcase(
     resolves to the same on-disk cache entry regardless of call order.
 
     alerts and train_alerts must additionally expose `.short` (TokenizedAlert
-    does; the generic GroupableAlert protocol above doesn't require it since
+    does, the generic GroupableAlert protocol above doesn't require it since
     the other methods don't need it).
     """
     from thesis.grouping.deepcase_grouping import (
@@ -443,9 +431,7 @@ def group_alerts_deepcase(
     return _group_alerts_deepcase(alerts, train_alerts, train_id, **kwargs)
 
 
-# =============================================================================
 # Legacy / misc
-# =============================================================================
 
 
 def group_alerts_temporal(
@@ -458,7 +444,7 @@ def group_alerts_temporal(
     stream instead of splitting first by host/signature: alerts are sorted
     by timestamp and grouped purely on temporal proximity, capped the same
     way as CSCAS (session_timeout gap, session_length span). Not part of
-    the 5-method grouping comparison; kept for other uses in the codebase.
+    the 5-method grouping comparison. Kept for other uses in the codebase.
     """
     sorted_alerts = sorted(alerts, key=lambda a: a.ts)
     assignments = _chain_by_gap(
@@ -474,9 +460,7 @@ def group_alerts_temporal(
     ]
 
 
-# =============================================================================
 # Dispatcher
-# =============================================================================
 
 
 def group_alerts(

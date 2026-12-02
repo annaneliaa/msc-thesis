@@ -1,8 +1,6 @@
-"""
-Shared device resolution for the torch-based grouping methods (AlertBERT,
-DeepCASE). Checks mps before cuda -- matches the fuller auto-detect chain
-already used by thesis.baselines.cscas_bert/cscas_securebert (the grouping
-methods previously only checked cuda->cpu).
+"""Shared device resolution for the torch-based grouping methods (AlertBERT,
+DeepCASE). It checks mps before cuda, like the baselines cscas_bert and
+cscas_securebert.
 """
 
 from __future__ import annotations
@@ -11,10 +9,8 @@ import torch
 
 
 def resolve_device(device: str | torch.device | None = None) -> torch.device:
-    """
-    None or "auto" -> mps if available, else cuda if available, else cpu.
-    Anything else is passed straight to torch.device(...) as an explicit
-    override (e.g. "cpu", "cuda:1").
+    """None or "auto" picks mps, else cuda, else cpu. Anything else is passed to
+    torch.device as an explicit override, for example "cpu" or "cuda:1".
     """
     if isinstance(device, torch.device):
         return device

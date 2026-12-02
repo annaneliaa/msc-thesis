@@ -1,65 +1,27 @@
-"""
-Anomaly-detection counterpart to baselines/ait_ads_mining.py, and the
-mining sibling of baselines/ait_ads_anomaly.py: the same 5-column AIT-ADS
-base schema extended with symbolic features mined by the attribute-mining
-pipeline (contrast-set + decision-tree rules) on the train split, but fit
-as a one-class OneClassSVM on benign-only rows instead of a
-RandomForestClassifier on a class-balanced pool.
+"""OneClassSVM anomaly baseline with mined features on AIT-ADS. It is the
+anomaly counterpart to ait_ads_mining.py and the mining sibling of
+ait_ads_anomaly.py. The 5-column base schema is extended with symbolic
+features mined from the train split and fit as a one-class model on benign
+rows only.
 
-Uses _ait_ads_data.load_ait_ads_baseline_split_with_groups -- the same
-group-returning loader ait_ads_mining.py uses, so this scores the
-identical rows every other ait_ads_*.py script does for a given
-(scenario, grouping_method).
+It uses load_ait_ads_baseline_split_with_groups, so it scores the same rows
+as the other ait_ads_* scripts. The guard checks the test side only, as in
+ait_ads_anomaly.py, so this is the only mining-based script that gives a
+result for harrison, santos and russellmitchell. Their train splits are 100%
+benign, so mining finds no predicates and the model falls back to the plain
+base schema.
 
-Guard is TEST-SIDE ONLY (test["Label"].nunique() < 2), same as
-ait_ads_anomaly.py -- not the train-side guard ait_ads_mining.py (and the
-other five classifier/LLM scripts) use. This is the only mining-based
-script that produces a result for harrison/santos/russellmitchell.
+There are no pool conditions or seeds, because the fit is deterministic. The
+IsolationForest version (ait_ads_mining_anomaly_iforest.py) runs 5 seeds.
+Each result also stores `workload_at_recall`. A combination is skipped if its
+result exists in the current format, and AIT_ADS_FORCE=1 reruns it.
 
-Mining still runs on the full train split (both classes, when present):
-for the 3 scenarios above, train is 100% benign, so
-run_alert_group_attribute_mining_job's contrast-set step has nothing to
-contrast against and mines 0 predicates (verified empirically -- it
-degrades gracefully rather than raising), so those 3 scenarios fall back
-to the plain 5-column base schema here, same numbers ait_ads_anomaly.py
-would produce. Every other scenario gets whatever mined features the
-attack-vs-benign contrast in its train split actually supports.
+Environment variables AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict
+the run. AIT_ADS_MINING_MODE selects the tree as in cscas_mining_anomaly.py.
+"two_tree" discards attack-leaning patterns before the schema is built and
+writes "_twotree"-suffixed files.
 
-No pool conditions, no seeds -- OneClassSVM is a deterministic convex fit
-(per-seed sd exactly 0), same "single deterministic run" precedent as
-ait_ads_anomaly.py/cscas_mining_anomaly.py. The IsolationForest sibling
-(ait_ads_mining_anomaly_iforest.py) runs the 5-seed protocol. Each result
-also stores `workload_at_recall` -- the tuned-threshold view (precision /
-FP / analyst-workload-reduction at each target recall).
-
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
-
-Resumable: skips a (grouping_method, scenario) combo whose results/*.json
-already exists *and is in the current format* (has workload_at_recall, and
-for the IsolationForest scripts a 5-seed breakdown) -- a stale-format
-result left over from an older run is recomputed automatically, no need to
-hand-delete it. Set AIT_ADS_FORCE=1 to force a full re-run.
-
-Two attribute-mining tree modes, via the AIT_ADS_MINING_MODE env var --
-exactly the same modes/config as cscas_mining_anomaly.py's own
-CSCAS_MINING_MODE (see baselines/_mining_modes.py). "single_tree" (default)
-mines with mining_attribute_config_anomaly("single_tree")'s defaults and
-keeps the mined patterns as-is (both benign- and attack-leaning) -- the
-original behavior, byte-reproducible with the existing
-ait_ads_mining_anomaly*.json files. "two_tree" is an add-on, not a
-replacement: it uses mining_attribute_config_anomaly("two_tree") and
-additionally calls discard_attack_patterns() to drop every attack-leaning
-mined pattern before the symbolic feature schema is built, so the anomaly
-detector's (base + mined) training matrix never carries attack-derived
-information, consistent with its benign-only .fit(). Writes
-"_twotree"-suffixed result files so single-tree results are never
-overwritten.
-
-Run:
-    cd src/thesis/baselines
-    python ait_ads_mining_anomaly.py                              # single-tree
-    AIT_ADS_MINING_MODE=two_tree python ait_ads_mining_anomaly.py  # two-tree add-on
+Run from src/thesis/baselines with python ait_ads_mining_anomaly.py.
 """
 
 import os
@@ -82,7 +44,10 @@ from thesis.baselines._mining_modes import (
     discard_attack_patterns,
     mining_attribute_config_anomaly,
 )
-from thesis.baselines._results import anomaly_results_current, save_anomaly_results
+from thesis.baselines._results import (
+    anomaly_results_current,
+    save_anomaly_results,
+)
 from thesis.configs import load_scenarios
 from thesis.encoders.symbolic import SymbolicFeatureEncoder
 from thesis.features.schema_builder import build_symbolic_feature_schema
@@ -113,10 +78,8 @@ GROUPING_METHODS = (
     else ALL_GROUPING_METHODS
 )
 
-# Mining tree mode -- AIT_ADS_MINING_MODE env var picks "single_tree"
-# (default, unchanged result files) or "two_tree" (add-on, "_twotree"-suffixed
-# result files) -- exactly the same modes/config as
-# cscas_mining_anomaly.py's CSCAS_MINING_MODE. See _mining_modes.py.
+# Mining tree mode. AIT_ADS_MINING_MODE picks "single_tree" (default) or
+# "two_tree", which writes "_twotree"-suffixed result files. See _mining_modes.py.
 MINING_MODE = active_mining_mode("AIT_ADS_MINING_MODE")
 MODE_SUFFIX = MINING_MODE_SUFFIX[MINING_MODE]
 print(f"Mining tree mode: {MINING_MODE}")
@@ -149,10 +112,8 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
         f"{int(train['Label'].sum())} train positive, "
         f"{int(test['Label'].sum())} test positive"
     )
-    # Test-side only -- see module docstring: unlike ait_ads_mining.py, a
-    # 0-attack train split is fine here (the model is fit on benign rows
-    # only regardless), and mining degrades to 0 predicates rather than
-    # raising when train has no attack rows to contrast against.
+    # The guard checks the test side only. A train split with no attacks is fine
+    # because the model fits on benign rows, and mining then yields 0 predicates.
     if test["Label"].nunique() < 2:
         print(f"  [skip] {run_tag}: single-class test split.")
         return
@@ -162,10 +123,8 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
         print(f"  [skip] {run_tag}: no benign rows in train split.")
         return
 
-    # train.index equals positional row order (fresh reset_index(drop=True)
-    # from load_ait_ads_baseline_split_with_groups), and train_groups is
-    # aligned 1:1 by position with train -- train_benign.index below gives
-    # positions into symbolic_train_df.
+    # train.index equals row positions and train_groups is aligned with train, so
+    # train_benign.index gives positions into symbolic_train_df.
     assert list(train.index) == list(range(len(train)))
 
     train_alert_groups_path = (
@@ -188,13 +147,9 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
     )
     print(f"    Mined {len(mining_result.predicates)} predicates from train split.")
 
-    # two_tree mode only: discard every attack-leaning mined pattern before
-    # building the symbolic schema -- this detector's own training is
-    # benign-only, so it should never be handed attack-derived features
-    # either, even though mining itself needed both classes' labels to find
-    # them. single_tree mode keeps mining_result as-is (byte-reproducible
-    # with the existing ait_ads_mining_anomaly*.json files). See
-    # _mining_modes.discard_attack_patterns.
+    # In two_tree mode, discard every attack-leaning mined pattern before the
+    # schema is built, so the benign-only detector gets no attack-derived features.
+    # Single-tree mode keeps the mining result as is.
     if MINING_MODE == "two_tree":
         mined_df, mined_predicates = discard_attack_patterns(
             mining_result.mined_df, mining_result.predicates
@@ -232,8 +187,8 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
     ).values
     y_test = test["Label"].values
 
-    # Same estimator as model_factory's "ocsvm", built inline to avoid the
-    # classifier factory's heavier deps. Deterministic convex fit, no seed.
+    # Same estimator as model_factory's "ocsvm", built inline. The fit is
+    # deterministic.
     model = Pipeline(
         [("scaler", StandardScaler()), ("clf", OneClassSVM(kernel="rbf", nu=0.05))]
     )

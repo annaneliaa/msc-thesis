@@ -4,7 +4,7 @@ run_mining_comparison_ait_ads.sh starts in parallel) into one run folder,
 then recompute summary.csv, helps_hurts.csv, stability.csv and stats.json on
 the whole (see thesis.system_eval.mining_comparison.merge_runs).
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/merge_mining_comparison.py \\
         --runs <run>/folds/fox <run>/folds/harrison ... --output-dir <run>
 """

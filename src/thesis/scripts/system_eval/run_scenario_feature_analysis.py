@@ -1,8 +1,8 @@
 """
-Per-scenario feature analysis — primarily used as a module by run_model_comparison.py.
+Per-scenario feature analysis, primarily used as a module by run_model_comparison.py.
 
 All analysis and plotting functions in this file are imported and called by
-run_model_comparison.py for its Phase 3 (per-model feature analysis).  The
+run_model_comparison.py for its per-model feature analysis.  The
 CLI entry point below is kept for manual inspection of a standalone run_compare
 result, but the script's primary role is as a utility module.
 
@@ -22,10 +22,10 @@ Key public API used by run_model_comparison.py:
     plot_sign_split_breakdown(...)   → sign_split_breakdown.png [logreg only]
 
 Standalone CLI (for manual inspection of a run_compare run):
-    python src/thesis/scripts/run_scenario_feature_analysis.py --all
-    python src/thesis/scripts/run_scenario_feature_analysis.py --all --run compare_20260603_185353
-    python src/thesis/scripts/run_scenario_feature_analysis.py fox harrison
-    python src/thesis/scripts/run_scenario_feature_analysis.py --list-runs
+    python src/thesis/scripts/system_eval/run_scenario_feature_analysis.py --all
+    python src/thesis/scripts/system_eval/run_scenario_feature_analysis.py --all --run compare_20260603_185353
+    python src/thesis/scripts/system_eval/run_scenario_feature_analysis.py fox harrison
+    python src/thesis/scripts/system_eval/run_scenario_feature_analysis.py --list-runs
 
 Output (standalone only, under artifacts/experiments/run_scenario_features/scenario_features_<ts>/):
     analysis_<ts>.txt
@@ -74,9 +74,7 @@ def _color(scenario: str) -> str:
     return _SCENARIO_COLORS.get(scenario, _DEFAULT_COLOR)
 
 
-# ---------------------------------------------------------------------------
 # Data loading
-# ---------------------------------------------------------------------------
 
 
 def _latest_run_dir() -> Path:
@@ -92,9 +90,9 @@ def _scenarios_in_run(run_dir: Path) -> list[str]:
     scenario_base = run_dir / "scenario"
     if not scenario_base.is_dir():
         return []
-    # New layout nests scenario dirs under a dataset dir (scenario/<dataset>/<scenario>);
+    # New layout nests scenario dirs under a dataset dir (scenario/<dataset>/<scenario>).
     # older runs have scenario dirs directly under scenario/<scenario>. A child with
-    # its own compare_*.json is a scenario dir; otherwise it's a dataset dir one
+    # its own compare_*.json is a scenario dir. Otherwise it's a dataset dir one
     # level up from the scenario dirs.
     scenarios: set[str] = set()
     for child in scenario_base.iterdir():
@@ -153,9 +151,7 @@ def load_all(
     return compare_by_scenario, symbolic_by_scenario
 
 
-# ---------------------------------------------------------------------------
 # Feature extraction helpers
-# ---------------------------------------------------------------------------
 
 
 def _i(v: Any) -> int:
@@ -281,9 +277,7 @@ def source_label_breakdown(
     return counts
 
 
-# ---------------------------------------------------------------------------
 # Console tables
-# ---------------------------------------------------------------------------
 
 
 def print_funnel_table(scenarios: list[str], funnels: dict[str, dict]) -> None:
@@ -461,9 +455,7 @@ def print_overlap_table(
     print()
 
 
-# ---------------------------------------------------------------------------
 # Plotting
-# ---------------------------------------------------------------------------
 
 
 def _filtered_label(filtered: bool, model_name: str = "") -> str:
@@ -1030,9 +1022,7 @@ def plot_sign_split_breakdown(
     print(f"  Saved → {out}")
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
 
 class _Tee:

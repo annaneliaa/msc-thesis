@@ -1,7 +1,7 @@
 """
 Logs every monitor signal ever considered (novelty + the noise-aware
 statistics with their day-by-day baselines), per window, for any monitor
-experiment -- observe-only: nothing here feeds classify_action. Shared by
+experiment, observe-only: nothing here feeds classify_action. Shared by
 system_eval.monitor_drift (one deployment for the whole walk) and
 system_eval.monitor_attached (redeploys on trigger), so both log exactly the
 same columns under the same baseline rules.
@@ -13,13 +13,13 @@ when the caller passes the encoded model inputs, and analyst-feedback
 precision (thesis.monitor.feedback): precision
 of the escalated, labelled groups vs the reference rows' precision.
 
-Baselines per deployment:
+Baselines per deployment
 * Initial deployment (mined/fit on W_src's train split): novelty reference =
-  the train split's firing patterns; noise-aware baseline = train + held-out
+  the train split's firing patterns. Noise-aware baseline = train + held-out
   split for input statistics, held-out split for output statistics (see
   thesis.monitor.noise_aware). The held-out split is horizon 0.
 * After a redeploy at window h (the new model/schema was fit on window h):
-  novelty reference = window h's groups; the noise-aware baseline is taken
+  novelty reference = window h's groups. The noise-aware baseline is taken
   from the NEXT window, the first data the new deployment hasn't seen
   (leak-free warm-up). That window is logged against itself and flagged
   signals_reference_window=True.
@@ -33,7 +33,9 @@ import numpy as np
 
 import pandas as pd
 
-from thesis.mining.common.attribute_features import compute_candidate_attribute_features
+from thesis.mining.common.attribute_features import (
+    compute_candidate_attribute_features,
+)
 from thesis.monitor.feature_psi import FEATURE_PSI_COLUMNS, FeaturePsiMonitor
 from thesis.monitor.feedback import (
     FEEDBACK_COLUMNS,
@@ -219,7 +221,7 @@ class SignalLog:
         pattern_records: list | None = None,
     ) -> dict:
         """All logged signal columns for one window (LOGGED_COLUMNS keys).
-        X: the window's encoded model inputs, aligned with `groups` (optional;
+        X: the window's encoded model inputs, aligned with `groups` (optional,
         per-feature PSI is skipped without it). pattern_records, if given,
         receives one row per mined pattern and label mode
         (pattern_validity.pattern_records)."""

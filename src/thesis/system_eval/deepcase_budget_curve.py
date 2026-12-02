@@ -7,10 +7,10 @@ Our runs: run_deepcase_ours.sh, POLICY=never, variants stratified_x<m>
 (random stratified sample of m x DeepCASE's per-seed B0) plus stratified_b0
 (= 1x). Scored with deepcase_frozen_comparison, so the metrics are exactly
 the B4 ones. Per budget we report:
-* F1 / recall / precision at our native threshold;
+* F1 / recall / precision at our native threshold.
 * recall at a fixed analyst workload (items per day, from the workload
   curve), which separates "how well it ranks" from "where the 0.5 threshold
-  lands" -- the clusters-only run showed the two can diverge.
+  lands", the clusters-only run showed the two can diverge.
 """
 
 from __future__ import annotations

@@ -87,7 +87,7 @@ def mine_or_disjunctions(
     Synthesize OR-of-AND patterns from already-filtered frequent itemsets.
 
     Each candidate is a disjunction of 2..max_or_arity AND-clauses.  Support
-    is computed via TID-set union — the natural dual of ECLAT's intersection.
+    is computed via TID-set union, the natural dual of ECLAT's intersection.
 
     Parameters
     ----------
@@ -104,8 +104,8 @@ def mine_or_disjunctions(
     min_confidence:
         At least one class confidence must exceed this threshold.
     direction:
-        'benign' — only keep patterns where support_target > support_other;
-        'attack' — only keep patterns where support_other > support_target;
+        'benign', only keep patterns where support_target > support_other.
+        'attack', only keep patterns where support_other > support_target.
         'both'   — keep either direction.
     remove_dominated:
         Drop OR patterns whose |support_diff| is no better than the best
@@ -113,7 +113,7 @@ def mine_or_disjunctions(
     jaccard_threshold:
         Remove OR patterns that are near-duplicates: if both target and other
         TID-sets have Jaccard similarity >= threshold with a previously kept
-        pattern, drop this one.  Range [0, 1]; 1.0 = only exact duplicates,
+        pattern, drop this one.  Range [0, 1]. 1.0 = only exact duplicates,
         0.98 removes patterns with >98% overlap.
 
     Returns

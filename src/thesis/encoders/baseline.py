@@ -5,9 +5,8 @@ import pandas as pd
 from thesis.schemas.groups import AlertGroup
 
 # AlertGroup.method of CSCAS's pre-grouped rows (group_alerts.py
-# CSCAS_PREGROUPED_METHOD); every other method comes from the AIT-ADS
-# alert-level grouping phase. Not just "cscas": AIT-ADS's "cscas_grouping"
-# (CSCAS-style grouping of AIT-ADS alerts) must get the AIT-ADS features.
+# CSCAS_PREGROUPED_METHOD). Every other method comes from the AIT-ADS grouping
+# phase, including "cscas_grouping", which must get the AIT-ADS features.
 _CSCAS_METHOD_PREFIX = "cscas_pregrouped"
 
 
@@ -16,10 +15,8 @@ def _count_items_with_prefix(items: set[str], prefix: str) -> int:
 
 
 def compute_ait_ads_baseline_features(tx: AlertGroup) -> dict[str, Any]:
-    """
-    Baseline features for AIT-ADS: summary stats over one grouping-phase
-    basket (fixed_window/time_delta/alertbert/...), since a basket there
-    aggregates many individual alerts rather than mirroring one CSV row.
+    """Baseline features for AIT-ADS, summary statistics over one grouping basket.
+    A basket aggregates many alerts instead of mirroring one CSV row.
     """
     items = set(tx.raw_items or [])
     hour_of_day = datetime.fromtimestamp(int(tx.start_ts), tz=timezone.utc).hour
@@ -34,26 +31,15 @@ def compute_ait_ads_baseline_features(tx: AlertGroup) -> dict[str, Any]:
 
 
 def compute_cscas_baseline_features(tx: AlertGroup) -> dict[str, Any]:
-    """
-    Baseline features for CSCAS: the paper's own per-row columns, taken as-is
-    off the CSV -- no bucketing, no derived multi_* flags. Those derived
-    features live in mining/common/attribute_features.py as mining candidates instead.
+    """Baseline features for CSCAS, the paper's per-row columns taken as-is off the
+    CSV with no bucketing and no derived multi_* flags. The derived features are
+    mining candidates in mining/common/attribute_features.py.
 
-    Deliberately excludes, same reduced-feature-set reasoning as
-    baselines/cscas_base.py's module docstring (none of these are things a
-    real deployment could compute for a fresh alert without already knowing
-    the answer or running CSCAS's offline similarity pipeline):
-      - SignatureID: a nominal identifier, not a real signal, and feeding
-        its raw integer value to RF/logreg risks encoding an arbitrary ID
-        ordering rather than anything meaningful. Not even carried through
-        the ingestion pipeline past IncomingSuricataGroup as a result (see
-        schemas/preprocessing.py).
-      - SCAS: the paper's own outlier/inlier flag, computed from the same
-        offline similarity pipeline as the *Similarity columns below.
-      - similarity, signature_id_similarity, and the 33 attr_value:*
-        columns (from ATTR_SIMILARITY_COLUMNS): CSCAS's own offline,
-        per-field similarity scores -- unrealistic for a real deployment to
-        have on hand for a fresh alert.
+    It excludes what a real deployment could not compute for a fresh alert (see
+    baselines/cscas_base.py). SignatureID is a nominal identifier and its raw
+    integer would encode an arbitrary ordering. SCAS is the paper's outlier flag
+    from the offline similarity pipeline. similarity, signature_id_similarity and
+    the 33 attr_value:* columns are CSCAS's offline per-field similarity scores.
     """
     return {
         "proto": tx.proto if tx.proto is not None else -1,
@@ -75,20 +61,14 @@ def compute_baseline_features(tx: AlertGroup) -> dict[str, Any]:
 
 
 class BaselineFeatureEncoder:
-    """
-    Stateless baseline feature encoder for training and inference.
-    """
+    """Stateless baseline feature encoder for training and inference."""
 
     def transform_one(self, tx: AlertGroup) -> pd.DataFrame:
-        """
-        Encode one alert_group into a 1-row feature DataFrame.
-        """
+        """Encode one alert_group into a 1-row feature DataFrame."""
         features = compute_baseline_features(tx)
         return pd.DataFrame([features])
 
     def transform(self, alert_groups: Iterable[AlertGroup]) -> pd.DataFrame:
-        """
-        Encode many alert_groups into a feature DataFrame.
-        """
+        """Encode many alert_groups into a feature DataFrame."""
         rows = [compute_baseline_features(tx) for tx in alert_groups]
         return pd.DataFrame(rows)

@@ -60,7 +60,7 @@ def process_suricata_group_batch(
     """
     Parse and ingest a batch of pre-grouped Suricata rows.
 
-    Each row is already a closed group; the grouping step is skipped entirely.
+    Each row is already a closed group. The grouping step is skipped entirely.
     Tokens are derived from SignatureText via the Suricata-specific tokenizer.
     Returns the number of rows successfully ingested.
     """
@@ -78,9 +78,7 @@ def process_suricata_group_batch(
     return len(entries)
 
 
-# ---------------------------------------------------------------------------
 # AIT-ADS ingestion (alert-by-alert stream, fixed_window/time_delta grouping)
-# ---------------------------------------------------------------------------
 
 
 def ensure_feature_manifest(scenario: str, root_dir: Path | None = None) -> None:
@@ -187,9 +185,9 @@ def ingest_ait_scenario(
     feature manifest exists, then build alert_groups from the closed groups.
 
     This is the same ingestion prefix run_baseline_experiment() performs
-    before training — factored out so scripts that only need alert_groups
-    (e.g. run_mining_window_sweep.py) don't have to run a full baseline
-    experiment (and train a model) just to populate the cache.
+    before training, factored out so scripts that only need alert_groups
+    don't have to run a full baseline experiment (and train a model) just to
+    populate the cache.
     """
     grouping = grouping or GroupingConfig()
     cache_dir = cache_dir or (
@@ -214,9 +212,7 @@ def ingest_ait_scenario(
     return out_path
 
 
-# ---------------------------------------------------------------------------
 # CSCAS ingestion (pre-grouped Suricata rows)
-# ---------------------------------------------------------------------------
 
 
 def ingest_cscas_scenario(
@@ -226,13 +222,13 @@ def ingest_cscas_scenario(
     """
     Parse data/cscas/dataset-labeled-anon-ip.csv into alert_groups_raw.json,
     the same artifact load_or_build_alert_groups() produces for AIT scenarios,
-    so downstream scripts (e.g. run_mining_window_sweep.py) can consume it.
+    so downstream scripts can consume it.
 
     CSCAS rows are already closed, pre-aggregated groups (one signature x
     external-IP cluster per row), unlike AIT's alert-by-alert stream. There is
     no incremental grouping step, so this skips TokenCache/GroupCacheEntry
-    storage entirely — writing ~1.4M individual per-group cache files would be
-    impractically slow — and builds AlertGroup objects directly in memory, one
+    storage entirely, writing ~1.4M individual per-group cache files would be
+    impractically slow, and builds AlertGroup objects directly in memory, one
     basket per CSV row (CSCAS_PREGROUPED_METHOD).
     """
     scenario = "cscas"
@@ -265,7 +261,7 @@ def ingest_cscas_scenario(
 def rows_to_cscas_alert_groups(rows: list[dict]) -> list[AlertGroup]:
     """
     Parse CSCAS CSV rows (as dicts, e.g. from `df.to_dict("records")`) into
-    AlertGroup objects, one per row (CSCAS_PREGROUPED_METHOD) -- the same
+    AlertGroup objects, one per row (CSCAS_PREGROUPED_METHOD), the same
     parsing ingest_cscas_scenario() uses for the full dataset, factored out
     so callers that already have a specific row subset in hand (e.g. a
     baseline script's train/eval split) can build AlertGroups directly from
@@ -320,9 +316,7 @@ def rows_to_cscas_alert_groups(rows: list[dict]) -> list[AlertGroup]:
     ]
 
 
-# ---------------------------------------------------------------------------
 # Convenience helpers used by CLI commands
-# ---------------------------------------------------------------------------
 
 
 def load_alert_rows_from_json(path: Path) -> list[dict]:
@@ -481,8 +475,7 @@ def compute_window_bounds(
     n_total: int, gran: float, win_idx: int
 ) -> tuple[int, int, int]:
     """Chronological window bounds for `win_idx` at granularity `gran`, over a
-    sequence of `n_total` items -- the same windowing convention used by
-    run_attribute_mining_window_sweep.py: n_windows = n_total // win_size windows of
+    sequence of `n_total` items, n_windows = n_total // win_size windows of
     ~win_size items each, with the last window absorbing any remainder so nothing at
     the end of the timeline is silently dropped. Returns (start, end, n_windows)."""
     win_size = max(1, int(gran * n_total))
@@ -523,7 +516,7 @@ def resolve_window_alert_groups_path(
     `alert_groups` at granularity `gran` to its own file, so it gets its own
     attribute-mining cache fingerprint (thesis.mining.atemporal.contrast_tree.attribute_schema_cache hashes
     alert_groups_path + config). Sibling to resolve_mining_alert_groups_path, which
-    always slices the first mine_frac fraction instead of an arbitrary window -- use
+    always slices the first mine_frac fraction instead of an arbitrary window, use
     this one to mine every window across the full timeline instead of just the first.
 
     Only writes the file if it doesn't already exist: the content is a
@@ -805,7 +798,10 @@ def combine_mining_results(
     Returns (combined_df, n_itemsets, n_sequences) where the counts reflect
     the post-filter sizes before merging.
     """
-    from thesis.mining.common.util import filter_mined_itemsets, filter_mined_sequences
+    from thesis.mining.common.util import (
+        filter_mined_itemsets,
+        filter_mined_sequences,
+    )
 
     eclat_df = eclat_mined_df.copy()
     item_seq_df = item_seq_mined_df.copy()

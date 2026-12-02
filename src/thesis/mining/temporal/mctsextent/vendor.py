@@ -2,7 +2,7 @@
 commit, without copying it into this repository.
 
 Why not a normal dependency: the upstream repo has no license (so its code
-is never committed here; external/MCTSExtent/ is gitignored), its setup.py
+is never committed here, external/MCTSExtent/ is gitignored), its setup.py
 installs a package name that doesn't exist ("mctsextend"), and it pins
 numpy 1.15 / pandas 0.23. Instead ensure_mctsextent() clones the repo at
 COMMIT into external/MCTSExtent, and load_launch_mcts() puts it on sys.path
@@ -13,7 +13,7 @@ The one compatibility patch, applied in memory (upstream files untouched):
 the code calls random.sample() on sets, which Python >= 3.11 rejects. The
 shim converts a set population to a sorted list: items sort directly, MCTS
 nodes sort by their pattern. Sorting (rather than list(set)) also makes a
-seeded run reproducible; with list(set) the node order follows memory
+seeded run reproducible. With list(set) the node order follows memory
 addresses and two identical runs gave different patterns. Upstream's random
 choices are otherwise unchanged.
 """
@@ -54,7 +54,7 @@ def ensure_mctsextent(path: Path = VENDOR_DIR, fetch: bool = True) -> Path:
 
 def _intent_key(node) -> tuple:
     """Order MCTS nodes by their pattern (unique per node: upstream keeps one
-    node per pattern in node_hashmap); the root's intent is None."""
+    node per pattern in node_hashmap). The root's intent is None."""
     intent = getattr(node, "intent", None)
     return tuple(tuple(sorted(step)) for step in intent) if intent else ()
 

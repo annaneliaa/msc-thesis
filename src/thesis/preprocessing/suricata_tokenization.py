@@ -7,7 +7,7 @@ import pandas as pd
 
 from thesis.preprocessing.tokenization import normalize_text
 
-# --- Constants ---
+# Constants
 
 # Words that carry no discriminating signal in Suricata rule descriptions.
 SIGNATURE_NOISE_WORDS = {
@@ -94,7 +94,7 @@ BIGRAM_SKIP_WORDS = {
     "based",
 }
 
-# Words that signal detection confidence — isolated so callers can test
+# Words that signal detection confidence, isolated so callers can test
 # whether including them improves or hurts downstream mining.
 QUALIFIER_WORDS = {
     "possible",
@@ -110,7 +110,7 @@ BRACKETED_TAG_PATTERN = re.compile(r"\[[^\]]+\]")
 RULESET_CATEGORY_PATTERN = re.compile(r"^(ET|ETPRO|GPL)\s+(\S+)\s+(.*)", re.DOTALL)
 
 
-# --- Data structures ---
+# Data structures
 
 
 @dataclass
@@ -124,7 +124,7 @@ class TokenizedSignature:
     tokens: set[str] = field(default_factory=set)  # unigrams + bigrams from description
 
 
-# --- Parsing helpers ---
+# Parsing helpers
 
 
 def parse_signature_text(text: str) -> tuple[str, str, str]:
@@ -160,7 +160,7 @@ def description_to_tokens(
     """
     Tokenize a description string into (token_set, qualifier_set).
 
-    CVE refs should be extracted before calling this — they are stripped here
+    CVE refs should be extracted before calling this, they are stripped here
     rather than tokenised, since they are handled separately.
     """
     # Remove CVE patterns before lowercasing so they don't produce noisy tokens
@@ -204,7 +204,7 @@ def description_to_tokens(
     return token_set, quals
 
 
-# --- Main entry points ---
+# Main entry points
 
 
 def tokenize_signature(
@@ -220,7 +220,7 @@ def tokenize_signature(
         include_qualifiers=include_qualifiers,
         include_bigrams=include_bigrams,
     )
-    # Category is a strong semantic signal; include it as a typed token
+    # Category is a strong semantic signal. Include it as a typed token
     if category:
         tokens.add(f"cat:{category}")
     # CVE refs as typed tokens alongside the structured cve_refs field

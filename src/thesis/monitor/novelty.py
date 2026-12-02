@@ -8,8 +8,8 @@ single predicates that hold for it. The reference is the set of patterns
 seen on the groups the schema was mined on (W_src's train split). Per window:
 
 * pattern_novelty_rate: share of groups whose firing pattern never occurred
-  in the reference -- traffic the schema has no precedent for.
-* no_fire_rate: share of groups on which no predicate fires at all -- traffic
+  in the reference, traffic the schema has no precedent for.
+* no_fire_rate: share of groups on which no predicate fires at all, traffic
   the schema has nothing to say about. Compared against the same rate on the
   reference (reference_no_fire_rate), so a shift is visible.
 
@@ -21,7 +21,7 @@ its own-input novelty: the share of events with predict code -2 (event type
 unknown or without training clusters).
 
 The signal itself is label-free. The per-class rates (novelty among attack /
-benign groups) are logged only for the frozen-pi check -- if novelty is
+benign groups) are logged only for the frozen-pi check, if novelty is
 driven by attacks alone, it's an attack-rate proxy, not drift detection.
 """
 
@@ -30,7 +30,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
-from thesis.mining.common.attribute_features import compute_candidate_attribute_features
+from thesis.mining.common.attribute_features import (
+    compute_candidate_attribute_features,
+)
 from thesis.monitor.predicate_eval import evaluate_condition
 from thesis.schemas.dynamic_schema import DynamicSchema
 from thesis.schemas.groups import AlertGroup
@@ -83,7 +85,7 @@ class NoveltySignal:
     reference_no_fire_rate: float
     n_reference_patterns: int
     n_novel_patterns: int  # distinct unseen patterns in this window
-    # Logging only (frozen-pi check); None when the window has no such label.
+    # Logging only (frozen-pi check). None when the window has no such label.
     pattern_novelty_rate_attack: float | None
     pattern_novelty_rate_benign: float | None
 

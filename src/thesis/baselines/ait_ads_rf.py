@@ -1,38 +1,19 @@
-"""
-AIT-ADS counterpart to baselines/cscas_base.py: RandomForestClassifier on
-the 5-column AIT-ADS base schema, evaluated per (grouping_method, scenario).
+"""AIT-ADS counterpart to cscas_base.py. A RandomForestClassifier on the
+5-column AIT-ADS base schema, evaluated per (grouping_method, scenario).
 
-Uses _ait_ads_data.load_ait_ads_baseline_split for both features and the
-train/test split -- the exact same function ait_ads_bert.py/
-ait_ads_securebert.py/ait_ads_zeroshot.py call, so this is scored on
-*identical* rows to those three for a given (scenario, grouping_method),
-not just a similarly-configured pipeline. This deliberately replaces the
-earlier approach of pulling RF/LogReg/XGBoost results from
-run_model_comparison_attribute.py (see git history for
-ait_ads_from_model_comparison.py) -- that pipeline is fixed_window-only and
-is a separate codepath from this one, so relying on it could only ever
-guarantee the splits stayed *similar*, not identical, and it can't be
-extended to the other 4 grouping methods without duplicating this same
-split logic anyway.
+It uses _ait_ads_data.load_ait_ads_baseline_split, the same loader as
+ait_ads_bert.py, ait_ads_securebert.py and ait_ads_zeroshot.py, so all of them
+score identical rows for a given scenario and grouping method.
 
-Two training-pool conditions only -- random undersampling and class-weighted
-(natural-ratio) -- not three: "guided" is CSCAS-only (no SCAS-equivalent
-outlier signal for AIT-ADS, see _sampling.py's own docstring).
+Only two pool conditions are run, random undersampling and class-weighted.
+The guided pool is CSCAS only because AIT-ADS has no SCAS signal. There is no
+shared eval subsample, since AIT-ADS scenarios are small enough to score on
+their full test split.
 
-No shared eval subsample (unlike CSCAS, whose 1.25M-row test set needs one):
-AIT-ADS scenarios are far smaller, so this scores each scenario's own full
-test split directly.
+Existing results are skipped. Set AIT_ADS_FORCE=1 to rerun everything.
+AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict the run.
 
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
-
-Resumable: skips a (grouping_method, scenario) combo whose results/*.json
-already exists, so a partial run followed by a restart doesn't redo
-everything from scratch. Set AIT_ADS_FORCE=1 to force a full re-run.
-
-Run:
-    cd src/thesis/baselines
-    python ait_ads_rf.py
+Run from src/thesis/baselines with python ait_ads_rf.py.
 """
 
 import os
@@ -48,15 +29,17 @@ from thesis.baselines._ait_ads_data import (
 )
 from thesis.baselines._ait_ads_grouping import LEAKAGE_SCENARIOS, LEARNED_METHODS
 from thesis.baselines._results import results_exist, save_baseline_results
-from thesis.baselines._sampling import class_weighted_pool, random_undersample_pool
+from thesis.baselines._sampling import (
+    class_weighted_pool,
+    random_undersample_pool,
+)
 from thesis.configs import load_scenarios
 
 FEATURE_COLS = ["hour_of_day", "n_alerts", "n_sigs", "n_hosts", "n_shorts"]
 N_SEEDS = 5  # same seed count as cscas_base.py
 
-# Skip a (grouping_method, scenario) combo whose results/*.json already
-# exists -- set AIT_ADS_FORCE=1 to redo everything from scratch (matches
-# scripts/system_eval/run_model_comparison_attribute.py's --force).
+# Skip a (grouping_method, scenario) combo whose result file exists.
+# AIT_ADS_FORCE=1 redoes everything.
 FORCE = os.environ.get("AIT_ADS_FORCE", "0") == "1"
 
 print("Using device: cpu")

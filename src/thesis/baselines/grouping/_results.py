@@ -1,12 +1,7 @@
-"""
-Save/load helpers for the grouping baseline scripts, mirroring
-thesis.baselines._results's sibling pattern (RESULTS_DIR next to the
-scripts, notebook-friendly load with a clear "run the script first" error)
-but rows-shaped rather than per-condition-shaped -- each grouping script
-produces one row per (method, param, scenario) setting via
-thesis.baselines.grouping._metrics.evaluate, not a handful of named
-conditions, so this is a genuinely different shape from
-thesis.baselines._results and not reused from there.
+"""Save and load helpers for the grouping baseline scripts. Each script writes
+one row per (method, param, scenario) setting, so the shape differs from
+thesis.baselines._results. Loading gives a clear "run the script first"
+error if the file is missing.
 """
 
 from __future__ import annotations
@@ -28,12 +23,9 @@ def save_grouping_results(
     rows: list[dict],
     size_arrays: dict[tuple, np.ndarray] | None = None,
 ) -> Path:
-    """
-    Writes results/{name}.json ({"name", "description", "rows": [...]}).
-    If size_arrays is given (raw per-setting group-size arrays, keyed by
-    (method, param, scenario)), also writes results/{name}_sizes.npz --
-    needed for the final boxplot, which needs full distributions, not just
-    the mean/median/max already in each row.
+    """Write results/{name}.json with name, description and rows. If size_arrays is
+    given, also write results/{name}_sizes.npz with the raw group sizes, which the
+    final boxplot needs.
     """
     RESULTS_DIR.mkdir(exist_ok=True)
     out_path = RESULTS_DIR / f"{name}.json"
@@ -71,8 +63,7 @@ def load_grouping_results(name: str) -> pd.DataFrame:
 
 
 def load_group_size_arrays(name: str) -> dict[tuple, np.ndarray]:
-    """{} if {name}_sizes.npz doesn't exist -- not every artifact has one
-    (e.g. cscas_grouping_sensitivity, deepcase_manual_review)."""
+    """Return {} if {name}_sizes.npz does not exist, since not every artifact has one."""
     sizes_path = RESULTS_DIR / f"{name}_sizes.npz"
     if not sizes_path.exists():
         return {}

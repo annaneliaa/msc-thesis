@@ -123,7 +123,7 @@ class TokenizedAlert:
 
 # Per-application-layer-protocol similarity columns in the CSCAS CSV. A value
 # of -1 means "not applicable" (this alert group's protocol doesn't populate
-# that attribute), not "zero similarity" — kept as a dict rather than one
+# that attribute), not "zero similarity", kept as a dict rather than one
 # dataclass field each so callers can iterate populated-vs-sentinel entries.
 ATTR_SIMILARITY_COLUMNS: list[str] = [
     "AppProtoSimilarity",
@@ -169,7 +169,7 @@ class IncomingSuricataGroup:
 
     Each row represents a cluster of alerts sharing the same signature and
     external IP, already aggregated by the source dataset. There are no
-    individual alert IDs — only the aggregate count and label are available.
+    individual alert IDs, only the aggregate count and label are available.
     """
 
     timestamp: str  # ISO 8601 with timezone, e.g. "2022-01-20T00:00:03+02:00"
@@ -240,7 +240,7 @@ class ParsedSuricataGroup:
     """
     Parsed representation of one pre-grouped Suricata row.
 
-    Produced by parse_suricata_group_row; consumed by the caching module to
+    Produced by parse_suricata_group_row. Consumed by the caching module to
     build a GroupCacheEntry. No cache-specific fields are present here.
     """
 

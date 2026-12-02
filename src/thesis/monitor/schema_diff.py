@@ -7,16 +7,16 @@ from thesis.schemas.dynamic_schema import DynamicSchema
 
 @dataclass(slots=True)
 class SchemaDiff:
-    """Predicate/rule-set churn between two DynamicSchema versions -- the
+    """Predicate/rule-set churn between two DynamicSchema versions, the
     "how much did the schema actually change" number a remine's cost gets
     regressed against (system-operationality Experiment 3: Retraining /
     remining cost). added/removed are plain set differences on predicate_id
-    / rule_id; "changed" is deliberately narrow -- a predicate/rule present
+    / rule_id. "changed" is deliberately narrow, a predicate/rule present
     in both versions whose *direction*/prediction flipped (attack<->benign)
     -- rather than a magnitude threshold on attack_support/confidence,
     which would need an arbitrary epsilon to justify. churn_frac follows
     the spec literally: predicate-level only, (added+removed+changed) /
-    predicates_before -- rules_* are reported alongside for reference but
+    predicates_before, rules_* are reported alongside for reference but
     don't feed the ratio."""
 
     predicates_added: int
@@ -33,7 +33,7 @@ class SchemaDiff:
 
 
 def diff_dynamic_schemas(old: DynamicSchema, new: DynamicSchema) -> SchemaDiff:
-    """Diff `old` (Vk) against `new` (Vk+1) -- order matters, added/removed
+    """Diff `old` (Vk) against `new` (Vk+1), order matters, added/removed
     are relative to `old`."""
     old_preds = {p.predicate_id: p for p in old.single_predicates}
     new_preds = {p.predicate_id: p for p in new.single_predicates}
@@ -78,7 +78,7 @@ def diff_dynamic_schemas(old: DynamicSchema, new: DynamicSchema) -> SchemaDiff:
 
 
 def zero_diff(schema: DynamicSchema) -> SchemaDiff:
-    """The no-op diff for a RETRAIN_ONLY event -- schema/Vk is untouched,
+    """The no-op diff for a RETRAIN_ONLY event, schema/Vk is untouched,
     so churn is 0 by construction, not merely "not computed"."""
     n_pred = len(schema.single_predicates)
     n_rules = len(schema.compound_rules)

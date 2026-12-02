@@ -4,10 +4,10 @@ Hardware and machine-load snapshot for runs that report timings.
 `write_hardware_info(out_dir)` writes hardware.json next to a run's
 config.json: CPU model and core count, total memory, GPU(s), OS, Python, the
 git commit, whether it ran in a container, and the machine's load (load
-average, available memory) twice -- when this module was first imported
-(~process start) and when the file is written. The DGX is shared, so the load
+average, available memory) twice, when this module was first imported
+(~process start) and when the file is written. The GPU server is shared, so the load
 says whether other users' work may have slowed the timed steps. Load average
-and /proc/meminfo are host-wide even inside the thesis-run container.
+and /proc/meminfo are host-wide even inside the run container.
 
 Every probe is best-effort: a missing tool or file gives null, never an error.
 """

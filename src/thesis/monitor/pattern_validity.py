@@ -1,27 +1,27 @@
 """
-Pattern validity: are the deployed mined patterns still USEFUL? (observe-only;
+Pattern validity: are the deployed mined patterns still USEFUL? (observe-only,
 logged by SignalLog.)
 
 Signal 1 asks "does each predicate fire as often as at mining time?", which
 reacts to harmless traffic-mix changes and misses a pattern that keeps
 firing but now fires on the other class (synthetic drift test, 2026-11-24).
-This signal asks the question the monitor is meant to answer -- "has the
-input changed such that the mined patterns stop working?" -- for every
+This signal asks the question the monitor is meant to answer, "has the
+input changed such that the mined patterns stop working?", for every
 pattern in Vk (single predicates AND compound rules), in its mined direction:
 
 * contrast validity: would the miner still keep it? Growth rate in the
   pattern's direction (support in its class / support in the other class)
-  >= MIN_GROWTH_RATE and coverage of its class >= MIN_COVERAGE -- the
+  >= MIN_GROWTH_RATE and coverage of its class >= MIN_COVERAGE, the
   contrast miner's own keep rule (filter_contrast_survivors, mining setting
   gr3_md1_mda4: min_growth_rate 3, coverage 0.05), failed only when broken
-  with 99% confidence (PatternStats.invalid_confident; the point-estimate
+  with 99% confidence (PatternStats.invalid_confident, the point-estimate
   version is still logged as *_point). Only patterns that pass
   on the reference rows are checked, so a pattern that never met the rule
-  outside its training rows can't fire the signal;
+  outside its training rows can't fire the signal.
 * precision drift: share of the pattern's firings that are its class,
   significantly lower than on the reference (one-sided two-proportion test
   at 99%, as feedback precision) AND at least PRECISION_DROP (delta_min)
-  lower -- large windows make tiny drops significant;
+  lower, large windows make tiny drops significant.
 * coverage: share of attacks on which at least one attack-direction pattern
   fires (and the same for benign), lower than on the reference by the same
   test. Catches traffic the patterns no longer describe.
@@ -29,22 +29,22 @@ pattern in Vk (single predicates AND compound rules), in its mined direction:
 pv_<mode>_elevated = precision OR coverage. Multiple testing: with
 correction="bonferroni" every test of that family (P precision tests + 2
 coverage tests) runs at ALPHA / (P + 2), so the family-wise false-alarm rate
-per window is at most ALPHA; "none" (the pre-2026-12-01 behaviour) tests
+per window is at most ALPHA. "none" (the pre-2026-12-01 behaviour) tests
 each at ALPHA. The z used is logged as pv_<mode>_z. Contrast is logged (and names the
 broken patterns) but is explanation only: on CSCAS small attack-side
 patterns (WEB_SERVER, ADWARE_PUP, multi_target) really do fail the keep rule
 on some days as campaigns come and go, even with the 99% bound, without any
-F1 effect -- 22-33% of clean windows (run 20261125_093649).
+F1 effect, 22-33% of clean windows (run 20261125_093649).
 
 Reference = the deployment's reference rows (W_src's held-out split, or the
 warm-up window after a redeploy), evaluated in the same label mode, so a
 label mode's own bias cancels.
 
 Needs labels. Three label modes, all logged:
-* oracle: every labelled group (upper bound; what Signal 2 uses);
-* escalated: only escalated groups (score >= threshold) -- what analysts
+* oracle: every labelled group (upper bound, what Signal 2 uses).
+* escalated: only escalated groups (score >= threshold), what analysts
   review anyway. Missed attacks are never labelled, so the benign class is
-  only the false positives;
+  only the false positives.
 * audit (and audit1/audit2/audit10, see AUDIT_RATES): escalated groups + a
   random AUDIT_RATE sample of the suppressed
   ones, weighted 1/AUDIT_RATE (inverse-probability weights), so class
@@ -75,20 +75,20 @@ MIN_COVERAGE = 0.05
 # 2's CALIBRATION_DRIFT_THRESHOLD (same value, but that one was swept on the
 # test horizons for a different signal). Synthetic drift run 20261201_162647
 # (5% audit, with or without Bonferroni): any value in [0.02, 0.15] gives
-# identical decisions on the un-injected stream and under every injection;
+# identical decisions on the un-injected stream and under every injection.
 # 0 adds alarms with no real (oracle) drop behind them. The DeepCASE monitor
 # shares it through _drop_significant.
 PRECISION_DROP = 0.05
 AUDIT_RATE = 0.05
 # Labelling budget: one audit label mode per rate (share of SUPPRESSED groups
 # an analyst reviews on top of the escalated ones). "audit" (5%) is the one
-# monitor_attached's combined trigger uses; the others give the
+# monitor_attached's combined trigger uses. The others give the
 # detection-vs-budget curve. The draws are nested (1% subset of 2% subset of
 # 5% subset of 10%), since they threshold the same per-group hash.
 AUDIT_RATES = {"audit1": 0.01, "audit2": 0.02, "audit": AUDIT_RATE, "audit10": 0.10}
 LABEL_MODES = ("oracle", "escalated", *AUDIT_RATES)
 _EPS = 1e-6
-# One-sided level of every drop test; Z_ONE_SIDED_99 is its z.
+# One-sided level of every drop test. Z_ONE_SIDED_99 is its z.
 ALPHA = 0.01
 Correction = Literal["none", "bonferroni"]
 CORRECTIONS: tuple[Correction, ...] = ("none", "bonferroni")
@@ -98,7 +98,7 @@ def drop_test_z(
     n_tests: int, correction: Correction = "none", alpha: float = ALPHA
 ) -> float:
     """One-sided z threshold for one test of a family of n_tests drop
-    tests. "none" keeps Z_ONE_SIDED_99 (exactly as before the option);
+    tests. "none" keeps Z_ONE_SIDED_99 (exactly as before the option).
     "bonferroni" tests each at alpha / n_tests."""
     if correction == "none" or n_tests <= 1:
         return Z_ONE_SIDED_99
@@ -341,7 +341,7 @@ def pattern_records(
     window summary (precision, growth rate, supports, effective firings, on
     the window and on the reference) and its per-pattern verdicts. `checked`
     = valid on the reference and the window has enough labels of both
-    classes (compare's n_checked set); `invalid` / `prec_drop` are the
+    classes (compare's n_checked set). `invalid` / `prec_drop` are the
     patterns compare() names."""
     if win is None or ref is None:
         return []

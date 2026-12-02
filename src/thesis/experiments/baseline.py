@@ -1,7 +1,7 @@
 """
 Baseline experiment: full pipeline for a given scenario.
 
-Steps:
+Steps
   1. Convert raw alerts CSV to JSON
   2. Process alert batch (tokenise + ingest into cache)
   3. Build alert_groups from closed groups and save raw JSON
@@ -41,9 +41,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 _EXPERIMENTS_DIR = _ROOT / "artifacts" / "experiments"
 
 
-# ---------------------------------------------------------------------------
 # Main entry point
-# ---------------------------------------------------------------------------
 
 
 def run_baseline_experiment(
@@ -84,7 +82,7 @@ def run_baseline_experiment(
     alert_groups = load_or_build_alert_groups(config.scenario, config.cache_dir)
 
     # Sort chronologically first, then shuffle if requested.
-    # The encoding will preserve this order; prepare_training_frame skips the
+    # The encoding will preserve this order. Prepare_training_frame skips the
     # timestamp sort when random_split=True so the shuffled order is kept intact.
     if config.random_split:
         alert_groups.sort(key=lambda t: t.start_ts or "")
@@ -152,8 +150,8 @@ def run_baseline_experiment(
             grouping_mode=config.grouping.mode,
         )
 
-    # AlertGroup.scas (CSCAS's own outlier-cluster flag; None for AIT-ADS)
-    # survives ingestion but is never a model feature -- captured here, in
+    # AlertGroup.scas (CSCAS's own outlier-cluster flag, None for AIT-ADS)
+    # survives ingestion but is never a model feature, captured here, in
     # alert_groups' current row order (post random-split shuffle above, if
     # any), only for the "guided" pool-sampling condition below. See
     # training/pool_sampling.guided_by_scas_pool. None (not an all-NaN array)

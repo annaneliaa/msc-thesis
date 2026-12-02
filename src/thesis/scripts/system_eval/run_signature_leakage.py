@@ -10,9 +10,9 @@ Writes per_step_results.csv, predictions.csv.gz (attack + FP rows, with
 seen/unseen-signature flags), ablation_summary.csv under
 artifacts/experiments/signature_leakage/<ts>/ (mirrored to
 results/paper/signature-leakage/<ts>/ for a full run). Analysis:
-notebooks/paper/03_signature_leakage.ipynb.
+notebooks/03_signature_leakage.ipynb.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_signature_leakage.py
     python src/thesis/scripts/system_eval/run_signature_leakage.py --max-steps 1 --seeds 0   # smoke test
 """

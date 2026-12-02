@@ -1,5 +1,5 @@
-"""Mlflow tracking is disabled -- these are no-ops so every mining job's
-`with start_run(...): log_params(...); log_metrics(...); ...` calls keep
+"""Mlflow tracking is disabled, these are no-ops so every mining job's
+`with start_run(...): log_params(...). Log_metrics(...). ...` calls keep
 working unchanged without touching mlflow or its sqlite store at all."""
 
 import contextlib

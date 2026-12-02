@@ -16,7 +16,7 @@ single anchor in the other stage instead of crossing the two. Every
 (window, config) result is cached, so reruns only mine what is missing, and
 duplicate jobs produced by overlapping axes are removed in `build_jobs`.
 
-Usage:
+Usage
   python src/thesis/scripts/mining_sweep/sweep_attribute_schema.py --workers 8
   python src/thesis/scripts/mining_sweep/sweep_attribute_schema.py --repair-missing
 
@@ -67,18 +67,17 @@ MINE_FRACS = [0.1, 0.25, 0.5]
 # STEP2_DEFAULT_CLASS_WEIGHT/min_samples_leaf match the freeze/vary analysis
 # in summaries/ATTRIBUTE_MINING_PARAMETER_ANALYSIS.md (built on the old
 # single-tree data, but nothing there depended on Step 2 being one tree
-# rather than two -- growth_rate/coverage never touched Step 2 either way).
+# rather than two, growth_rate/coverage never touched Step 2 either way).
 # STEP2_DEFAULT_MAX_DEPTH=1 and STEP2_DEFAULT_MAX_DEPTH_ATTACK=2 are the
-# two-tree EDA's resolved operating point (attribute_mining_sweep_eda.ipynb
-# sections 5.1/5.2): recall_benign collapses with depth so the benign tree
+# two-tree EDA's resolved operating point: recall_benign collapses with depth so the benign tree
 # stays at 1 (the only depth that clears the recall floor with low
-# per-window variance); precision_attack plateaus flat across
+# per-window variance). Precision_attack plateaus flat across
 # max_depth_attack in {2,3,4} with no interior peak, so the attack tree
-# takes the shallowest of that plateau (2 -- simplest, lowest
+# takes the shallowest of that plateau (2, simplest, lowest
 # precision_attack_std). This replaces the earlier =3 anchor, which was the
 # single-tree analysis's best guess and left sections 5.3/6.3 unable to
 # measure class_weight / min_growth_rate_attack at the depth actually
-# recommended -- moving the anchor to 2 closes those caveats.
+# recommended, moving the anchor to 2 closes those caveats.
 STEP1_DEFAULT_GROWTH_RATE = 3.0
 STEP1_DEFAULT_ATTACK_COVERAGE = 0.05
 STEP1_DEFAULT_BENIGN_COVERAGE = 0.05
@@ -88,7 +87,7 @@ STEP2_DEFAULT_CLASS_WEIGHT = "balanced"
 # min_samples_leaf: EDA section 5.4 found a small real gain (+0.02-0.03
 # precision_attack) at 10 vs 20, so the downstream grid
 # (configs/screening_mining_settings.yaml) uses 10. The sweep anchor stays
-# 20 (the value the bulk of the on-disk grid was mined at; msl is proven
+# 20 (the value the bulk of the on-disk grid was mined at, msl is proven
 # ~inert on every other axis, and the sweep mines through a different cache
 # key than the downstream experiments, so re-mining this grid at 10 buys
 # nothing). The {5,10} min_samples_leaf sweep below still brackets 10.
@@ -105,22 +104,20 @@ STEP2_DEFAULT_MIN_SAMPLES_LEAF = 20
 STEP1_GROWTH_RATES = [3.0, 10.0]
 # min_attack_coverage / min_benign_coverage: NO LONGER SWEPT. EDA section 4.2
 # found n_contrast (Step-1 survivor count) moves a lot with either threshold
-# but every Step-2 tree metric stays flat to 3 decimals -- coverage is a
+# but every Step-2 tree metric stays flat to 3 decimals, coverage is a
 # pure Step-1 size lever, redundant with growth_rate for that purpose. Both
 # are frozen at 0.05 (the add() default below). This list is retained
-# because attribute_mining_sweep_eda.ipynb imports it (its section 2.2/2.3
-# baseline draws these as reference lines over the un-windowed candidate
-# distribution) -- it is a reference grid, not an active sweep. Revisit the
+# as a reference grid, not an active sweep. Revisit the
 # freeze only if a later analysis needs to reason about *which* features
 # survive, not how many (mechanically the two filters select on different
-# properties -- see section 2.4).
+# properties, see section 2.4).
 STEP1_COVERAGE_GRID = [0.0, 0.05, 0.15, 0.30]
 # min_growth_rate_attack, swept alone at the min_growth_rate (benign-facing)
-# anchor -- see ContrastSetFilterConfig for why this split exists (mirrors
+# anchor, see ContrastSetFilterConfig for why this split exists (mirrors
 # max_depth/max_depth_attack: min_growth_rate stays the benign-facing
 # threshold, min_growth_rate_attack is the optional attack-facing override).
 # EDA section 4.3 found this a hard zero on every attack-tree metric at the
-# (old) max_depth_attack=3 anchor -- a second free schema-size lever. Reduced
+# (old) max_depth_attack=3 anchor, a second free schema-size lever. Reduced
 # to a single point (10.0): its purpose now is only to confirm that
 # zero-cost property still holds at the recommended max_depth_attack=2 anchor
 # (section 6.3 flagged that this was never measured there). 3.0 stays
@@ -128,32 +125,32 @@ STEP1_COVERAGE_GRID = [0.0, 0.05, 0.15, 0.30]
 # other job already does, but fingerprints as a hash-distinct duplicate.
 STEP1_GROWTH_RATES_ATTACK = [10.0]
 
-# Step 2 grid (decision tree, two trees now -- see module docstring).
-# max_depth (benign tree): EDA section 5.1 -- recall_benign crashes
+# Step 2 grid (decision tree, two trees now, see module docstring).
+# max_depth (benign tree): EDA section 5.1, recall_benign crashes
 # 0.989 -> 0.528 -> 0.326 at depth 1/2/3, and only depth 1 clears the 0.5
 # floor with low per-window variance (depth 2 passes on the mean only, std
-# 0.123). Depth 3 is dropped (well below the floor, nothing to learn); depth
+# 0.123). Depth 3 is dropped (well below the floor, nothing to learn). Depth
 # 2 is kept purely as the per-window variance check that is the actual
 # argument for pinning the anchor at 1.
 STEP2_MAX_DEPTHS = [1, 2]
-# max_depth_attack (attack tree): EDA section 5.2 -- precision_attack is
+# max_depth_attack (attack tree): EDA section 5.2, precision_attack is
 # 0.585 / 0.697 / 0.700 / 0.703 / 0.555 for depths 1..5. {2,3,4} are a flat
 # plateau, 1 and 5 clearly worse. This is the one remaining genuine quality
-# axis; the extremes are dropped, {2,3,4} kept.
+# axis. The extremes are dropped, {2,3,4} kept.
 STEP2_MAX_DEPTHS_ATTACK = [2, 3, 4]
 # class_weight: EDA section 5.3 found "balanced" vs "none" interacts with
 # depth (gap spans ~0.26, flips sign), so it can't be characterised by one
 # anchored sweep and frozen blind. Kept as a 2-point sweep, now anchored at
-# the resolved operating point (max_depth=1, max_depth_attack=2) -- this
+# the resolved operating point (max_depth=1, max_depth_attack=2), this
 # gives the direct balanced-vs-none measurement there that section 5.3 had
 # to interpolate. The earlier off-anchor class_weight="none" depth-check
 # points (max_depth in {2,3}, max_depth_attack in {1,5}) are already mined,
-# still on disk, and still back section 5.3's interaction plot -- they are
+# still on disk, and still back section 5.3's interaction plot, they are
 # absolute measurements, not anchor-relative, so they are not re-mined here.
 STEP2_CLASS_WEIGHTS = ["balanced", "none"]
-# min_samples_leaf: EDA section 5.4 -- nearly inert, small precision_attack
+# min_samples_leaf: EDA section 5.4, nearly inert, small precision_attack
 # gain at <= 10. Swept {5, 10} around the (unchanged) anchor of 20 so the
-# operating point has {5, 10, 20} coverage; the shipped config takes 10.
+# operating point has {5, 10, 20} coverage. The shipped config takes 10.
 STEP2_MIN_SAMPLES_LEAVES = [5, 10]
 
 MAX_WORKERS = 6
@@ -164,8 +161,8 @@ MINING_ROOT = REPO_ROOT / "artifacts" / "mining"
 
 # Matches both the old "symbolic_cscas_gran{g}_win{w}" run names and the
 # current run_job-produced ones, which insert the full config (gr/md/cw/msl/
-# ac/bc) between the scenario and "gran{g}_win{w}" -- see run_job's
-# docstring. Kept in sync with attribute_mining_sweep_eda.ipynb's copy.
+# ac/bc) between the scenario and "gran{g}_win{w}", see run_job's
+# docstring.
 RUN_NAME_RE = re.compile(
     rf"^\d{{8}}_\d{{6}}_symbolic_{SCENARIO}_.*gran([\d.]+)_win(\d+)$"
 )
@@ -173,10 +170,10 @@ RUN_NAME_RE = re.compile(
 
 class _ThreadLocalStream:
     """Proxy that makes print()/traceback output dispatch per-thread instead
-    of globally -- see the module docstring for why plain
+    of globally, see the module docstring for why plain
     contextlib.redirect_stdout is unsafe once multiple worker threads are
     each redirecting to their own log file at the same time. Install once
-    (as sys.stdout/sys.stderr) before starting the pool; each worker sets
+    (as sys.stdout/sys.stderr) before starting the pool. Each worker sets
     its own `.target` for the duration of one mining call and clears it
     after, in a try/finally.
     """
@@ -260,14 +257,14 @@ def window_fingerprint(
 def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
     jobs: list[MineJob] = []
     # Both stages' grids hold every axis but one at the *other* stage's
-    # anchor value -- whenever a swept axis's own grid also contains its
+    # anchor value, whenever a swept axis's own grid also contains its
     # stage's anchor value (e.g. 0.05 sitting in STEP1_COVERAGE_GRID, or
     # STEP2_DEFAULT_MAX_DEPTH sitting in STEP2_MAX_DEPTHS), that call
     # produces the exact (mine_frac, win_idx, config) combination another
     # axis's sweep already queued. Tracked here instead of hand-tuning each
     # grid to dodge the anchor, since that's what actually caused duplicate
     # "cache hit" log lines for two different-looking tags in an earlier
-    # version of this script -- same config, same window, mined/cached
+    # version of this script, same config, same window, mined/cached
     # twice for no reason.
     seen: set[tuple] = set()
 
@@ -308,7 +305,7 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
             growth_rate_attack=growth_rate_attack,
         )
         # Only jobs that actually set growth_rate_attack get the extra tag
-        # segment -- keeps every other job's tag (and thus its log file name)
+        # segment, keeps every other job's tag (and thus its log file name)
         # unchanged from before this axis existed.
         gra_tag = f"_gra{growth_rate_attack}" if growth_rate_attack is not None else ""
         base_tag = (
@@ -325,10 +322,10 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
                 )
             )
 
-    # Step 1 grid: growth_rate x granularity, at Step 2's anchor -- growth_rate's
+    # Step 1 grid: growth_rate x granularity, at Step 2's anchor, growth_rate's
     # own effect on Step-1 metrics doesn't depend on either tree's depth/
     # class_weight (EDA sections 3.1/3.3, confirmed under two-tree fitting), so
-    # one Step-2 anchor point is enough; no cross product with
+    # one Step-2 anchor point is enough. No cross product with
     # STEP2_MAX_DEPTHS/STEP2_MAX_DEPTHS_ATTACK needed here.
     for growth_rate in STEP1_GROWTH_RATES:
         for mine_frac in MINE_FRACS:
@@ -346,7 +343,7 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
     # See STEP1_COVERAGE_GRID's comment.
 
     # Step 1 grid: min_growth_rate_attack, swept alone at the min_growth_rate
-    # (benign-facing) anchor and the Step-2 anchor -- see
+    # (benign-facing) anchor and the Step-2 anchor, see
     # STEP1_GROWTH_RATES_ATTACK's own comment for why 3.0 isn't in this list.
     for growth_rate_attack in STEP1_GROWTH_RATES_ATTACK:
         for mine_frac in MINE_FRACS:
@@ -360,7 +357,7 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
             )
 
     # Step 2 grid: max_depth (benign-facing tree) x granularity, at Step 1's
-    # anchor and the attack tree's default depth -- {1, 2} only, see
+    # anchor and the attack tree's default depth, {1, 2} only, see
     # STEP2_MAX_DEPTHS's comment (depth 2 kept purely as the per-window
     # variance check behind pinning the anchor at 1).
     for max_depth in STEP2_MAX_DEPTHS:
@@ -376,8 +373,8 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
             )
 
     # Step 2 grid: max_depth_attack (attack-facing tree) x granularity, at
-    # Step 1's anchor and the benign tree's default depth -- {2, 3, 4}, the
-    # precision_attack plateau (EDA section 5.2); the extremes 1 and 5 are
+    # Step 1's anchor and the benign tree's default depth, {2, 3, 4}, the
+    # precision_attack plateau (EDA section 5.2). The extremes 1 and 5 are
     # dropped. This is the one remaining genuine quality axis.
     for max_depth_attack in STEP2_MAX_DEPTHS_ATTACK:
         for mine_frac in MINE_FRACS:
@@ -392,13 +389,13 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
             )
 
     # Step 2 grid: class_weight, one axis at a time, same Step-1 anchor and
-    # both trees' default depths -- which are now the resolved operating point
+    # both trees' default depths, which are now the resolved operating point
     # (max_depth=1, max_depth_attack=2), so this IS the direct
     # balanced-vs-none measurement there that EDA section 5.3 had to
     # interpolate. The earlier off-anchor class_weight="none" depth-check
     # points (max_depth in {2,3}, max_depth_attack in {1,5}) are already on
     # disk and still back section 5.3's interaction plot as absolute
-    # measurements -- not re-mined here.
+    # measurements, not re-mined here.
     for mine_frac in MINE_FRACS:
         for class_weight in STEP2_CLASS_WEIGHTS:
             add(
@@ -411,7 +408,7 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
                 benign_coverage=STEP1_DEFAULT_BENIGN_COVERAGE,
             )
 
-    # Step 2 grid: min_samples_leaf -- {5, 10} around the anchor of 20, so the
+    # Step 2 grid: min_samples_leaf, {5, 10} around the anchor of 20, so the
     # operating point has {5, 10, 20} coverage (EDA section 5.4: small
     # precision_attack gain at <= 10).
     for mine_frac in MINE_FRACS:
@@ -429,7 +426,7 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
 
     # The growth_rate x max_depth_attack cross-check is dropped: EDA section
     # 3.3 ran it and its assert passed (spread < 0.01 on both Step-2 metrics
-    # across growth_rate, jointly with max_depth_attack) -- the orthogonality
+    # across growth_rate, jointly with max_depth_attack), the orthogonality
     # argument is now verified under two-tree fitting, same call the
     # single-tree script made once it was confirmed there.
 
@@ -438,7 +435,7 @@ def build_jobs(mine_fracs_windows: dict[float, int]) -> list[MineJob]:
 
 def job_key(config: AttributeMiningConfig, mine_frac: float, win_idx: int) -> tuple:
     """Identity of a (config, window) mining input, independent of run_name/
-    timestamp -- the same fields --repair-missing reads back out of an
+    timestamp, the same fields --repair-missing reads back out of an
     existing run_dir's config.yaml in scan_existing_job_keys, so the two are
     directly comparable."""
     return (
@@ -455,10 +452,8 @@ def job_key(config: AttributeMiningConfig, mine_frac: float, win_idx: int) -> tu
     )
 
 
-# CSVs attribute_mining_sweep_eda.ipynb reads out of every run_dir -- kept in
-# sync with that notebook's cells 4/5 (mined_attribute_features.csv,
-# contrast_stats_all.csv) and its Step-1-vs-survivors sections
-# (contrast_survivors.csv).
+# CSVs read out of every run_dir (mined_attribute_features.csv,
+# contrast_stats_all.csv, contrast_survivors.csv).
 _RUN_DIR_CSVS = [
     "mined_attribute_features.csv",
     "contrast_stats_all.csv",
@@ -488,8 +483,8 @@ def _run_dir_is_valid(mining_dir: Path) -> bool:
 
 def scan_existing_job_keys() -> set[tuple]:
     """(config, window) combos that already have a valid run_dir on disk,
-    read from each run_dir's own config.yaml -- not inferred from the
-    run_name -- since the collision run_job's docstring describes could
+    read from each run_dir's own config.yaml, not inferred from the
+    run_name, since the collision run_job's docstring describes could
     leave a directory whose *contents* belong to a different config than an
     old-style name would imply. Used by --repair-missing to skip everything
     that's already fine and only force-remine what isn't.
@@ -593,7 +588,7 @@ def main() -> None:
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     run_ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
 
-    # Installed once, single-threaded, before the pool starts -- see
+    # Installed once, single-threaded, before the pool starts, see
     # _ThreadLocalStream's docstring for why this is safe under threads
     # while contextlib.redirect_stdout per-call is not.
     sys.stdout = _ThreadLocalStream(sys.stdout)

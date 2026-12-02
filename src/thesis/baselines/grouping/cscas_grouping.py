@@ -1,12 +1,10 @@
-"""
-CSCAS-style grouping baseline: single fixed configuration -- the authors'
-own validated production settings (SessionLength=300s, SessionTimeout=60s),
-not swept. See cscas_grouping_sensitivity.py for the separate robustness
-check on those two parameters. Writes results/cscas_grouping.json
-(+ _sizes.npz).
+"""CSCAS-style grouping baseline with a single fixed configuration, the authors'
+validated production settings (SessionLength=300s, SessionTimeout=60s). See
+cscas_grouping_sensitivity.py for the robustness check on those parameters.
+Writes results/cscas_grouping.json and a _sizes.npz file.
 
-Named cscas_grouping.py, not cscas.py, to avoid clashing with the unrelated
-classification baseline src/thesis/baselines/cscas.py.
+It is named cscas_grouping.py to avoid clashing with the unrelated
+classification baseline cscas.py.
 """
 
 from __future__ import annotations

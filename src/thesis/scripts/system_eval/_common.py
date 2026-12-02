@@ -42,7 +42,7 @@ def build_shortlist_from_mining_grid(
     include_cscas_full_symbolic: bool = False,
 ) -> pd.DataFrame:
     """Cross every named entry in the mining-settings YAML
-    (configs/screening_mining_settings.yaml -- the curated downstream
+    (configs/screening_mining_settings.yaml, the curated downstream
     parameter grid) with `granularities` x `models` to build a
     shortlist.csv-shaped DataFrame directly. This is the single input to the
     system-eval experiments (temporal decay, rolling walk-forward, drift
@@ -50,11 +50,11 @@ def build_shortlist_from_mining_grid(
     no real-evaluation ranking. Each row's `mining_setting` is the entry's
     own `name`, resolved back to its full two-tree AttributeMiningConfig at
     run time by experiments._shared.load_scenario_context (which loads the
-    same YAML) -- so the name here is guaranteed to resolve, unlike the old
+    same YAML), so the name here is guaranteed to resolve, unlike the old
     structural-CSV path where the CSV and the YAML could drift apart. Shared
     by all three runners so their grid expansion stays identical.
 
-    To change what gets evaluated, edit the YAML -- add/remove entries, or
+    To change what gets evaluated, edit the YAML, add/remove entries, or
     point --mining-settings at a different file."""
     names = [s.name for s in load_mining_settings(mining_settings_path)]
     rows = []

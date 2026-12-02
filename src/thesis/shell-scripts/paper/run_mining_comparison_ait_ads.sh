@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Mining comparison, AIT-ADS arm (paper plan 7.6): one step per AIT-ADS
+# Mining comparison, AIT-ADS arm: one step per AIT-ADS
 # scenario (cscas_grouping, token arm T2), all five methods + "none" x SEEDS,
 # run in two stages so mining and training are separate jobs.
 #
-# AIT_PROTOCOL (default split): split = the thesis's within-scenario
+# AIT_PROTOCOL (default split): split = our within-scenario
 # chronological 70/30 split (scenarios with no attack in their first 70% are
-# skipped: their job writes skipped.csv and the merge lists them); loso =
+# skipped: their job writes skipped.csv and the merge lists them). Loso =
 # leave-one-scenario-out (train on the other scenarios, test on the held-out
-# one's whole timeline; the earlier main runs).
+# one's whole timeline. The earlier main runs).
 #
 #   0. prepare  one job: build the per-scenario look-back cache
 #               (artifacts/cache/<scenario>/lookback/), so later jobs only read it.
@@ -22,10 +22,10 @@
 # The mining cache persists across runs: rerunning after a crash only mines
 # what's missing, and K / model variants (TRAIN_ONLY=1, K=...) skip mining.
 #
-# Memory safety (added after the 2026-11-16 run froze the shared DGX: 8 folds
+# Memory safety (added after the 2026-11-16 run froze the shared GPU server: 8 folds
 # started at once, each holding every scenario's data, all reached their
 # memory peak together):
-#   - MINE_PARALLEL / TRAIN_PARALLEL jobs at a time; the rest queue.
+#   - MINE_PARALLEL / TRAIN_PARALLEL jobs at a time. The rest queue.
 #   - A queued job starts only STAGGER_SECONDS after the last start AND when
 #     MemAvailable >= START_FREE_GB, so peaks don't line up.
 #   - A watchdog kills the newest running job (its whole process group) when
@@ -33,7 +33,7 @@
 #     before the next stage. Better one lost job than a frozen machine.
 #   - Each job's peak memory is logged (GNU time -v on Linux, time -l on
 #     macOS) to its log and summarised in peak_memory.txt.
-# The memory checks read /proc/meminfo (Linux only); elsewhere they're off.
+# The memory checks read /proc/meminfo (Linux only). Elsewhere they're off.
 #
 # Measure peak memory before a full run (sizes the *_PARALLEL settings):
 #   TEST_SCENARIOS=fox SEEDS=0 MINE_PARALLEL=1 TRAIN_PARALLEL=1 \
@@ -48,14 +48,14 @@
 #   mine__<scenario>__<method>.log, train__<scenario>.log, merge.log,
 #   peak_memory.txt, killed.txt (watchdog kills, if any)
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_mining_comparison_ait_ads.sh
 # Settings-sensitivity variants (output under mining_comparison_ait_ads_settings_<v>/):
 #   SETTINGS_VARIANT=low  src/thesis/shell-scripts/paper/run_mining_comparison_ait_ads.sh
 #   SETTINGS_VARIANT=high src/thesis/shell-scripts/paper/run_mining_comparison_ait_ads.sh
 # Other groupings (output under mining_comparison_ait_ads_grouping_<g>/):
 #   GROUPING=fixed_window src/thesis/shell-scripts/paper/run_mining_comparison_ait_ads.sh
-# Smoke test:
+# Smoke test
 #   SCENARIOS="fox wilson" SEEDS="0" METHODS="eclat prefixspan" \
 #     src/thesis/shell-scripts/paper/run_mining_comparison_ait_ads.sh
 
@@ -87,7 +87,7 @@ fi
 
 # split | loso (see the header).
 AIT_PROTOCOL="${AIT_PROTOCOL:-split}"
-# The scenarios to run (split) / the pool every fold trains on (loso); jobs
+# The scenarios to run (split) / the pool every fold trains on (loso). Jobs
 # run for all of them unless TEST_SCENARIOS narrows it.
 SCENARIOS="${SCENARIOS:-fox harrison russellmitchell santos shaw wardbeck wheeler wilson}"
 TEST_SCENARIOS="${TEST_SCENARIOS:-$SCENARIOS}"
@@ -98,13 +98,13 @@ K="${K:-}"               # empty = COMPARISON_K
 TRAIN_ONLY="${TRAIN_ONLY:-0}"   # 1 = skip prepare + mine (everything must be cached)
 # Mining settings grid point (settings-sensitivity check): low | default | high.
 SETTINGS_VARIANT="${SETTINGS_VARIANT:-default}"
-# Grouping of the alert groups (grouping x mining, GM_PLAN.md): cscas_grouping
+# Grouping of the alert groups (grouping x mining): cscas_grouping
 # (the main comparison), fixed_window, time_delta, ...
 GROUPING="${GROUPING:-cscas_grouping}"
 # 1 = label mixed (benign + attack) groups attack instead of dropping them
-# (label-purity runs, GM_PLAN.md).
+# (label-purity runs).
 MIXED_AS_ATTACK="${MIXED_AS_ATTACK:-0}"
-# Shortcut checks (FINDINGS.md 2026-11-22): 1 = leave the host item out of
+# Shortcut checks : 1 = leave the host item out of
 # the item table (NO_HOST) / hour_of_day out of the base schema (NO_HOUR).
 NO_HOST="${NO_HOST:-0}"
 NO_HOUR="${NO_HOUR:-0}"

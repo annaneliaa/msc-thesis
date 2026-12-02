@@ -9,9 +9,9 @@ purely within that window, alongside a no-symbolic baseline pass. See
 experiments/screening_sweep.py's module docstring for the full experiment
 design.
 
-Usage:
-  # CSCAS (pre-grouped Suricata scenario) -- run once first:
-  #   python src/thesis/scripts/run_ingest_cscas.py
+Usage
+  # CSCAS (pre-grouped Suricata scenario), run once first:
+  #   python src/thesis/scripts/ingest/run_ingest_cscas.py
   # Default mining settings (configs/screening_mining_settings.yaml: the
   # min_growth_rate x max_depth grid from shell-scripts/sweep_attribute_schema.sh)
   # and default granularities (0.1 0.2 0.33 0.5 1.0, that same script's MINE_FRACS):

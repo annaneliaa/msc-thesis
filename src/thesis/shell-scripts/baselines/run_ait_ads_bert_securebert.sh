@@ -1,57 +1,28 @@
 #!/usr/bin/env bash
-# Overnight batch runner for the AIT-ADS BERT/SecureBERT baselines
-# (ait_ads_bert.py, ait_ads_securebert.py) -- the AIT-ADS counterpart to
-# baselines/run_overnight.sh. Each script already loops every AIT-ADS
-# scenario x grouping method internally (AIT_ADS_SCENARIOS /
-# AIT_ADS_GROUPING_METHODS below to run a subset of either), so this
-# script only needs run_step calls per model x env, not loops of its own.
+# AIT-ADS BERT and SecureBERT baselines (ait_ads_bert.py,
+# ait_ads_securebert.py). Each script loops over every scenario and grouping
+# method.
 #
-# alertbert grouping needs the `thesis-alertbert` conda env (graph-tool --
-# see _ait_ads_grouping.py's module docstring), same as run_grouping.sh's
-# own alertbert_sweep.py step -- but BERT/SecureBERT fine-tuning itself
-# (transformers/torch) needs the plain venv's package set. Since
-# ait_ads_bert.py/ait_ads_securebert.py do grouping AND fine-tuning in one
-# process, this script runs each script TWICE: once for
-# fixed_window/time_delta/cscas_grouping/deepcase in the plain venv, once
-# for alertbert alone via `conda run -n thesis-alertbert` -- so whichever
-# env this script itself is launched from, both halves still work. This
-# only works if thesis-alertbert also has this project's other deps
-# (transformers, datasets, torch) installed -- see setup_container.sh's
-# thesis-alertbert branch, or install them there yourself if running
-# locally without that script.
+# Fine-tuning needs the plain environment (transformers, torch) but alertbert
+# grouping needs the `alertbert` conda env (graph-tool), and each script does
+# both in one process. So each script runs twice: once for fixed_window,
+# time_delta, cscas_grouping and deepcase, and once for alertbert via
+# `conda run -n alertbert`. The alertbert env must also have transformers,
+# datasets and torch installed.
 #
-# Does NOT run ait_ads_zeroshot.py (separate Ollama dependency -- see
-# run_ait_ads_zeroshot.sh) or re-execute the comparison notebook: unlike
-# cscas_baseline_comparison.ipynb (single dataset),
-# ait_ads_baseline_comparison.ipynb is SCENARIO/GROUPING_METHOD-
-# parameterized (its own Settings cell) -- there's no single "the" notebook
-# run across every combination to automate here. Open it manually per
-# (scenario, grouping method) once these scripts finish.
+# ait_ads_zeroshot.py is run by run_ait_ads_zeroshot.sh because it needs a
+# local Ollama server.
 #
-# class_weighted is capped at AIT_ADS_CLASS_WEIGHTED_POOL_CAP rows -- default
-# 15000 (see ait_ads_bert.py's module docstring): measured ~100x longer fit
-# time per seed uncapped vs. the random condition's small capped pool. Set
-# AIT_ADS_CLASS_WEIGHTED_POOL_CAP=none before calling this script for the old
-# uncapped behavior, or to a different integer to change the cap.
+# Environment
+#   AIT_ADS_SCENARIOS, AIT_ADS_GROUPING_METHODS  restrict the run.
+#   AIT_ADS_CLASS_WEIGHTED_POOL_CAP              cap on the class-weighted
+#       pool (default 15000, "none" removes it, which is about 100x slower).
+#   AIT_ADS_REQUIRE_GPU=1                        abort if torch sees neither
+#       mps nor cuda, instead of fine-tuning on CPU.
 #
-# AIT_ADS_REQUIRE_GPU=1 makes each script fail immediately at startup if
-# neither MPS nor CUDA is visible to torch, instead of silently fine-tuning
-# on CPU for hours/days -- worth setting once you've confirmed this DGX
-# container actually exposes its GPU to torch, so a future regression is
-# caught in seconds. Not set by default here since this script doesn't know
-# whether that's been confirmed yet on whatever machine it's running on.
+# A failing script does not stop the run.
 #
-# Does not abort on a single script's failure (no `set -e`) -- if one
-# script errors out (e.g. one scenario has a single-class split, or an
-# alertbert/deepcase leakage scenario, both of which each script's own
-# run_scenario() already skips gracefully), its exit code is logged and
-# the run continues to the next step.
-#
-# Run:
-#   nohup src/thesis/shell-scripts/baselines/run_ait_ads_bert_securebert.sh > /dev/null 2>&1 &
-# (or just `./run_ait_ads_bert_securebert.sh &` in a terminal you're about
-# to close -- nohup is the safer bet so a closed terminal/SSH session
-# doesn't kill it)
+# Usage: src/thesis/shell-scripts/baselines/run_ait_ads_bert_securebert.sh
 
 set -uo pipefail
 
@@ -65,15 +36,15 @@ mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/ait_ads_bert_securebert_$(date +%Y%m%d_%H%M%S).log"
 
 export AIT_ADS_QUICK_SANITY_CHECK=0
-# Default matches ait_ads_bert.py's own default (15000) -- this only needs to
+# Default matches ait_ads_bert.py's own default (15000), this only needs to
 # be here at all so a caller's explicit override (including "none" for
-# uncapped) is visible in the summary line below; an unset var would work
+# uncapped) is visible in the summary line below. An unset var would work
 # the same via the Python-side default.
 export AIT_ADS_CLASS_WEIGHTED_POOL_CAP="${AIT_ADS_CLASS_WEIGHTED_POOL_CAP:-15000}"
 export AIT_ADS_REQUIRE_GPU="${AIT_ADS_REQUIRE_GPU:-0}"
 export AIT_ADS_SCENARIOS="${AIT_ADS_SCENARIOS:-}"  # empty = every AIT-ADS scenario
 # Non-alertbert methods run in whatever env this script itself is invoked
-# with; alertbert always runs separately via conda run below, so it's
+# with. Alertbert always runs separately via conda run below, so it's
 # excluded here regardless of what AIT_ADS_GROUPING_METHODS the caller set.
 NON_ALERTBERT_METHODS="${AIT_ADS_GROUPING_METHODS:-fixed_window,time_delta,cscas_grouping,deepcase}"
 NON_ALERTBERT_METHODS="${NON_ALERTBERT_METHODS//alertbert/}"

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 #
-# DeepCASE comparison, our side (implementation plan B3, and the B6 grid via
-# POLICY/AUDIT): our system (RF + XGBoost, base(5) + mined, combined monitor)
+# DeepCASE comparison, our side (baseline B3, and the B6 grid via POLICY/AUDIT): our system (RF + XGBoost, base(5) + mined, combined monitor)
 # on CSCAS under DeepCASE's label budget, matched per seed to a finished
-# deepcase_comparison run (step 5.2):
+# deepcase_comparison run:
 #   * all 6 days of W_src are training (TRAIN_FRAC=1.0, no held-out window 0),
-#     like DeepCASE; horizons at granularity 0.1;
+#     like DeepCASE. Horizons at granularity 0.1.
 #   * the initial fit only sees B0 labels (one run per VARIANT):
 #       stratified_b0            random stratified sample, size = DeepCASE's B0
 #                                (cluster samples + outliers) for that seed
@@ -14,23 +13,23 @@
 #                                clusters-only budget (10 per cluster)
 #       deepcase_cluster_samples exactly DeepCASE's 10-per-cluster samples
 #       stratified_x<m>          random stratified sample of m x DeepCASE's B0
-#                                (label-budget curve, plan step 5.7), e.g.
+#                                (label-budget curve), e.g.
 #                                stratified_x0.25 ... stratified_x4
-#   * updates (if the policy has any) train on the cumulative analyst pool;
+#   * updates (if the policy has any) train on the cumulative analyst pool.
 #   * per-row predictions are saved for the seen/unseen-signature split (B4).
 #
-# POLICY: never (frozen, B3; default) | schedule (every window) | combined
+# POLICY: never (frozen, B3, default) | schedule (every window) | combined
 # (the monitor). AUDIT: auto (only combined audits) | on | off.
 #
 # Output: artifacts/experiments/deepcase_comparison_ours/cscas/
 #   <POLICY>_audit-<AUDIT>/<VARIANT>/seed<k>/cscas/<ts>/
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_deepcase_ours.sh
 #   POLICY=schedule AUDIT=on src/thesis/shell-scripts/paper/run_deepcase_ours.sh
 # Audit-rate sweep (writes <POLICY>_audit-<AUDIT>_rate-<r>/):
 #   VARIANTS=stratified_b0 POLICY=combined AUDIT_RATE=0.02 src/thesis/shell-scripts/paper/run_deepcase_ours.sh
-# Label-budget curve (5.7; 1x = stratified_b0):
+# Label-budget curve (1x = stratified_b0):
 #   VARIANTS="stratified_x0.25 stratified_x0.5 stratified_x2 stratified_x4" \
 #     src/thesis/shell-scripts/paper/run_deepcase_ours.sh
 # Smoke test (one seed, one variant):
@@ -75,7 +74,7 @@ budget_for() {  # budget_for <seed> <column>
     "$DEEPCASE_RUN/budget.csv" "$1" "$2"
 }
 
-# The default 5% audit keeps the plain folder name (B3/B6 runs); any other
+# The default 5% audit keeps the plain folder name (B3/B6 runs). Any other
 # rate gets a suffix so audit-rate runs never overwrite each other.
 RUN_NAME="${POLICY}_audit-${AUDIT}"
 [[ "$AUDIT_RATE" != "0.05" ]] && RUN_NAME="${RUN_NAME}_rate-${AUDIT_RATE}"

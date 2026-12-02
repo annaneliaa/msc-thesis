@@ -6,12 +6,12 @@
 # src/thesis/system_eval/deepcase_ait_ads.py.
 #
 #   * DeepCASE: one ContextBuilder + Interpreter per seed on the training
-#     alerts of all 8 scenarios pooled; tuned on those alerts (each
-#     scenario's training part split 50:50 by time) unless NO_TUNE=1;
+#     alerts of all 8 scenarios pooled. Tuned on those alerts (each
+#     scenario's training part split 50:50 by time) unless NO_TUNE=1.
 #     simulated analyst (10 samples/cluster + outliers = B0).
 #   * Ours: contrast tree + RF (and the no-mining arm) per scenario on
 #     DeepCASE's per-scenario budget (stratified_b0, deepcase_items) and on
-#     all training labels (full); scenarios without training attacks
+#     all training labels (full). Scenarios without training attacks
 #     (harrison, russellmitchell, santos) are DeepCASE-only.
 #   * One process, sequential: GPU for DeepCASE, CPU for the RF/mining.
 #
@@ -20,7 +20,7 @@
 # MINING_CACHE_DIR reuses the AIT-ADS mining comparison's contrast-tree cache
 # for the "full" variant (same training rows and settings).
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_deepcase_ait_ads.sh
 # Paper defaults for DeepCASE, no tuning:
 #   NO_TUNE=1 src/thesis/shell-scripts/paper/run_deepcase_ait_ads.sh

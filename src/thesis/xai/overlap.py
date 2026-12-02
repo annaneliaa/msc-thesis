@@ -37,11 +37,11 @@ def compare_model_importances(
     """
     Pairwise Jaccard overlap and Spearman rank correlation across models.
 
-    Args:
+    Args
         importances: {model_name: {feature_name: importance_value}}
         top_k: number of top features to use for Jaccard
 
-    Returns:
+    Returns
         DataFrame with columns: model_a, model_b, jaccard_top_k, spearman_rho,
         shared_features, top_k
     """
@@ -73,11 +73,11 @@ def feature_rank_table(
     """
     Side-by-side ranking table: each model gets a feature and importance column.
 
-    Args:
+    Args
         importances: {model_name: {feature_name: importance_value}}
         top_k: number of top features per model to include
 
-    Returns:
+    Returns
         DataFrame with columns <model>_feature and <model>_importance for each model
     """
     cols: dict[str, list] = {}

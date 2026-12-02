@@ -1,48 +1,36 @@
 #!/usr/bin/env bash
-#
 # Monitor Attached: for each scenario, runs run_monitor_attached.py over the
-# parameter grid -- MINING_SETTINGS below crossed with GRANULARITIES x
-# MODELS. Locked to the same "monitor EDA" scope as run_temporal_decay.sh /
-# run_rolling_walk_forward.sh / run_monitor_drift.sh (see those scripts' own
-# comments) so all four experiments' horizons/configs line up and can be
-# overlaid directly: single mining setting gr3_md1_mda4_rounds2 (="two_tree"),
-# models in {xgboost, rf}, granularities in {0.1, 0.05}, source window
-# anchored to the CSCAS baseline's own train/test boundary
-# (source_split_mode=baseline_split). Only feature_set='symbolic' configs
-# ever produce a DynamicSchema, so the derived shortlist is filtered to
-# those (see run_monitor_attached.py).
+# grid MINING_SETTINGS x GRANULARITIES x MODELS. The scope matches
+# run_temporal_decay.sh, run_rolling_walk_forward.sh and run_monitor_drift.sh
+# so the four experiments can be overlaid: mining setting gr3_md1_mda4_rounds2
+# (two_tree), models xgboost and rf, granularities 0.1 and 0.05, and a source
+# window anchored to the CSCAS baseline split (source_split_mode=baseline_split).
+# Only feature_set "symbolic" produces a DynamicSchema, so only those configs
+# run.
 #
-# For each config, mines/fits once on W_src's train split -- identical setup
-# to run_monitor_drift.py -- then walks the schema/model/Vk forward one
-# window at a time, but here a sustained monitor signal actually retrains or
-# remines in place instead of only being logged. Every horizon is timed
-# (fast-route serving cost, workload funnel) and every retrain/remine event
-# is timed and diffed against the schema it replaced.
+# Each config is mined and fitted once on W_src's train split, as in
+# run_monitor_drift.py, then walked forward one window at a time. Unlike
+# run_monitor_drift.py, a sustained signal retrains or remines in place. Every
+# horizon is timed (serving cost, workload funnel), and each retrain or remine
+# event is timed and compared with the schema it replaced.
 #
-# PSI_THRESHOLD/CAL_THRESHOLD/CONSECUTIVE_WINDOWS/MIN_SAMPLES_SIGNAL_2 are
-# required arguments, not defaults baked into this script: PSI_THRESHOLD and
-# CAL_THRESHOLD gate real retrain/remine actions here (unlike
-# run_monitor_drift.py's purely diagnostic `elevated` column), so they must
-# be the values Drift Signal EDA's threshold sweep actually selected
-# (03_monitor_signal_drift.ipynb, Analysis 3) -- there is no "untuned
-# default" that's safe to silently fall back to for a real run.
+# The thresholds are required arguments because they gate real retrain and
+# remine actions: use the values selected by the threshold sweep.
 #
-# Usage:
-#   src/thesis/shell-scripts/system_eval/run_monitor_attached.sh \
-#     <psi_threshold> <cal_threshold> <consecutive_windows> <min_samples_signal_2>
+# Usage
+#   run_monitor_attached.sh <psi_threshold> <cal_threshold> <consecutive_windows> <min_samples_signal_2>
+# Example
+#   run_monitor_attached.sh 0.15 0.12 3 30
 #
-# Example:
-#   src/thesis/shell-scripts/system_eval/run_monitor_attached.sh 0.15 0.12 3 30
+# TRIGGER (env, default "feedback") selects what acts: analyst-feedback
+# precision (FEEDBACK_CONSECUTIVE_WINDOWS in a row triggers FEEDBACK_ACTION),
+# or "signals" (the Signal 1/2 table, gated by the thresholds). The other
+# decision is still logged every window. "combined": pattern validity
+# (PATTERN_LABEL_MODE labels, default audit) triggers REMINE_AND_RETRAIN, else
+# feedback precision triggers RETRAIN_ONLY.
 #
-# TRIGGER (env, default "feedback") picks what acts: analyst-feedback
-# precision (FEEDBACK_CONSECUTIVE_WINDOWS in a row -> FEEDBACK_ACTION) or
-# "thesis" (the Signal 1/2 table, gated by the positional thresholds). The
-# other decision is still logged every window. "combined": pattern validity
-# (PATTERN_LABEL_MODE labels, default audit) -> REMINE_AND_RETRAIN, else
-# feedback precision -> RETRAIN_ONLY.
-#
-# Edit SCENARIOS/MINING_SETTINGS below, or set GRANULARITIES, MODELS or
-# FEATURE_SETS (space-separated) in the environment, to change what else runs.
+# Set SCENARIOS, MINING_SETTINGS, GRANULARITIES, MODELS or FEATURE_SETS
+# (space-separated) to change what runs.
 
 set -uo pipefail
 
@@ -77,7 +65,7 @@ UPDATE_LABELS="${UPDATE_LABELS:-window_full}"
 INITIAL_BUDGET_MODE="${INITIAL_BUDGET_MODE:-full}"
 AUDIT_RATE="${AUDIT_RATE:-0.05}"
 AUDIT="${AUDIT:-auto}"  # auto = only under TRIGGER=combined; on/off force it
-# TRAIN_FRAC=1.0: train on all of W_src (no held-out window 0) -- DeepCASE comparison.
+# TRAIN_FRAC=1.0: train on all of W_src (no held-out window 0), DeepCASE comparison.
 TRAIN_FRAC="${TRAIN_FRAC:-0.7}"
 read -r -a MODELS <<< "${MODELS:-xgboost rf}"
 # FEATURE_SETS: any of baseline symbolic cscas_full cscas_full_symbolic.
@@ -107,7 +95,7 @@ for scenario in "${SCENARIOS[@]}"; do
     continue
   fi
 
-  # -u: unbuffered stdout -- see run_monitor_drift.sh for why this matters
+  # -u: unbuffered stdout, see run_monitor_drift.sh for why this matters
   # when redirecting to a log file.
   cmd=(python -u "$REPO_ROOT/src/thesis/scripts/system_eval/run_monitor_attached.py" \
     "$scenario" \

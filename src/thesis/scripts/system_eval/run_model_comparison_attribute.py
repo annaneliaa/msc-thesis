@@ -4,9 +4,9 @@ mining (per-alert-group contrast-set + decision-tree rule mining) instead of
 Eclat/PrefixSpan cross-signature co-occurrence mining.
 
 This is the attribute-mining counterpart to run_model_comparison.py, which
-covers the eclat/prefixspan cross-signature path. Phase 1 (running the
-baseline + symbolic experiments) is reimplemented here with
-mining_strategy="attribute"; Phases 2-4 (performance comparison, per-model
+covers the eclat/prefixspan cross-signature path. The experiment run step (baseline +
+symbolic experiments) is reimplemented here with
+mining_strategy="attribute". The later steps (performance comparison, per-model
 feature analysis, cross-model feature analysis) are identical between the
 two mining strategies and are reused directly from run_model_comparison.py
 so the plotting/analysis code isn't duplicated.
@@ -15,11 +15,11 @@ Anomaly models (bernoulli_oc, autoencoder_oc, ocsvm) aren't wired for
 attribute mining yet (run_anomaly_experiment always mines cooccurrence
 schemas) and are not offered here.
 
-Usage:
-  python src/thesis/scripts/run_model_comparison_attribute.py fox wheeler harrison
-  python src/thesis/scripts/run_model_comparison_attribute.py --all --filtered naive50
-  python src/thesis/scripts/run_model_comparison_attribute.py cscas --models logreg mlp
-  python src/thesis/scripts/run_model_comparison_attribute.py fox \
+Usage
+  python src/thesis/scripts/system_eval/run_model_comparison_attribute.py fox wheeler harrison
+  python src/thesis/scripts/system_eval/run_model_comparison_attribute.py --all --filtered naive50
+  python src/thesis/scripts/system_eval/run_model_comparison_attribute.py cscas --models logreg mlp
+  python src/thesis/scripts/system_eval/run_model_comparison_attribute.py fox \
     --min-growth-rate 4.0 --max-depth 5 --min-samples-leaf 10
   python src/thesis/scripts/system_eval/run_model_comparison_attribute.py cscas \
     --train-frac 0.1 --test-frac 0.9 --mine-frac 0.1  # reproduce CSCAS paper split: 6 of 60 days train, rest test, mine on first 6 days
@@ -39,18 +39,18 @@ Train/test split (--test-frac / --train-frac):
   is actually used for training, in the same units as --test-frac.
 
   --test-frac 0.3                          (default)
-    Train: [0%, 70%)     Test: [70%, 100%)   -- train on everything before test
+    Train: [0%, 70%)     Test: [70%, 100%), train on everything before test
 
   --train-frac 0.1 --test-frac 0.9
-    Train: [0%, 10%)     Test: [90%, 100%)   -- CSCAS paper's 6-of-60-day split
+    Train: [0%, 10%)     Test: [90%, 100%), CSCAS paper's 6-of-60-day split
 
   --train-frac 0.1 --test-frac 0.7
-    Train: [60%, 70%)    Test: [70%, 100%)   -- fixed-size train window, with an
+    Train: [60%, 70%)    Test: [70%, 100%), fixed-size train window, with an
                                                  unused gap [0%, 60%) before it
 
   --train-frac composes with --mine-frac/--no-overlap's own exclusion of the
-  mining window from training (whichever pushes the train start later wins);
-  when --train-frac is unset, training uses everything from the mine-window
+  mining window from training (whichever pushes the train start later wins).
+  When --train-frac is unset, training uses everything from the mine-window
   boundary (or 0) up to the test split.
 
 Output (under artifacts/experiments/run_model_comparison_attribute/comparison_<ts>/):
@@ -91,8 +91,8 @@ COMPARISON_BASE = _REPO / "artifacts" / "experiments" / "run_model_comparison_at
 MODELS = ["logreg", "rf", "mlp", "xgboost", "torch_nn", "rf_gpu"]
 
 # Training-pool conditions (see training/pool_sampling.py). "guided" is
-# CSCAS-only -- AIT-ADS has no SCAS-equivalent outlier signal (see
-# baselines/_sampling.py's module docstring; generalizing it is an explicit
+# CSCAS-only, AIT-ADS has no SCAS-equivalent outlier signal (see
+# baselines/_sampling.py's module docstring. Generalizing it is an explicit
 # non-goal). Iterated as the outer loop in main() below: each condition gets
 # its own run_dir/<condition>/ subtree, so a scenario mix spanning both
 # CSCAS and AIT-ADS just skips "guided" for the AIT-ADS scenarios within
@@ -115,9 +115,7 @@ def _load_rmc():
 rmc = _load_rmc()
 
 
-# ---------------------------------------------------------------------------
-# Phase 1: Running experiments (attribute mining)
-# ---------------------------------------------------------------------------
+# Running experiments (attribute mining)
 
 
 def _run_for_model(
@@ -253,9 +251,7 @@ def _run_for_model(
     }
 
 
-# ---------------------------------------------------------------------------
 # Main
-# ---------------------------------------------------------------------------
 
 
 def main() -> None:
@@ -447,7 +443,7 @@ examples:
         run_dir = COMPARISON_BASE / f"{dir_prefix}{run_ts}"
 
     # This run_dir's own "plots" holds only the shared log across every pool
-    # condition below -- each condition gets its own run_dir/<condition>/plots
+    # condition below, each condition gets its own run_dir/<condition>/plots
     # subtree for its actual comparison tables/plots (see ALL_POOL_CONDITIONS).
     log_dir = run_dir / "plots"
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -502,7 +498,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path, condition: str) -> None:
     attribute_mining_config.tree.min_samples_leaf = args.min_samples_leaf
     attribute_mining_config.tree.class_weight = args.class_weight
 
-    # ── Phase 1: Run ──────────────────────────────────────────────────────────
+    # Run
     if not args.no_run:
         schema_cache: dict[str, Path] = {}
         for model in models:
@@ -559,7 +555,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path, condition: str) -> None:
                     traceback.print_exc()
 
     # ── Phase 2: Performance comparison ───────────────────────────────────────
-    print(f"\n{'=' * 60}\n  PHASE 2: PERFORMANCE COMPARISON\n{'=' * 60}")
+    print(f"\n{'=' * 60}\n  PERFORMANCE COMPARISON\n{'=' * 60}")
     all_results = rmc._load_all_results(run_dir, scenarios, models=models)
     df = rmc._build_comparison_df(all_results)
 
@@ -595,7 +591,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path, condition: str) -> None:
         )
 
     # ── Phase 3: Per-model feature analysis ───────────────────────────────────
-    print(f"\n{'=' * 60}\n  PHASE 3: PER-MODEL FEATURE ANALYSIS\n{'=' * 60}")
+    print(f"\n{'=' * 60}\n  PER-MODEL FEATURE ANALYSIS\n{'=' * 60}")
     for model in models:
         print(f"\n  [{model}]")
         try:
@@ -611,7 +607,7 @@ def _run_main(args, run_dir: Path, plots_dir: Path, condition: str) -> None:
             traceback.print_exc()
 
     # ── Phase 4: Cross-model feature analysis ─────────────────────────────────
-    print(f"\n{'=' * 60}\n  PHASE 4: CROSS-MODEL FEATURE ANALYSIS\n{'=' * 60}")
+    print(f"\n{'=' * 60}\n  CROSS-MODEL FEATURE ANALYSIS\n{'=' * 60}")
     all_imps = rmc._collect_importances(
         run_dir, scenarios, experiment="baseline", models=models
     )

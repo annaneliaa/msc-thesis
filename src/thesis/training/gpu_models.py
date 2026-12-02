@@ -5,7 +5,7 @@ into the existing fit/predict_proba/joblib-persistence/SHAP contract that
 training/train.py and training/explain.py already dispatch on.
 
 cuml is imported lazily inside CuMLRandomForestClassifierWrapper (not at
-module top level) since RAPIDS is Linux+NVIDIA-only -- this module (and
+module top level) since RAPIDS is Linux+NVIDIA-only, this module (and
 therefore model_factory.py, which imports it) must stay importable on a
 plain Mac dev machine with no cuml installed at all.
 """
@@ -21,7 +21,7 @@ from thesis.grouping._device import resolve_device
 class TorchMLPClassifier(BaseEstimator, ClassifierMixin):
     """Simple torch feedforward NN, GPU-trained via resolve_device()
     (mps -> cuda -> cpu). Architecture mirrors the existing sklearn "mlp"
-    factory (hidden_layer_sizes=(128, 64)) for a fair comparison; the only
+    factory (hidden_layer_sizes=(128, 64)) for a fair comparison. The only
     reason for a second NN entry at all is that sklearn's MLPClassifier has
     no GPU path.
 
@@ -53,7 +53,7 @@ class TorchMLPClassifier(BaseEstimator, ClassifierMixin):
         self.random_state = random_state
         # Class-imbalance weighting for BCEWithLogitsLoss, set by the active
         # pool-sampling condition (model_factory.py passes
-        # scale_pos_weight through as this constructor kwarg) -- read at
+        # scale_pos_weight through as this constructor kwarg), read at
         # fit() time rather than passed to fit() directly, matching sklearn's
         # convention of keeping hyperparameters on __init__, not fit().
         self.pos_weight = pos_weight
@@ -182,20 +182,20 @@ class TorchMLPClassifier(BaseEstimator, ClassifierMixin):
 class CuMLRandomForestClassifierWrapper(BaseEstimator, ClassifierMixin):
     """Wraps cuml.ensemble.RandomForestClassifier for GPU-accelerated
     RandomForest training. n_estimators/max_depth match the existing sklearn
-    "rf" factory for comparability -- cuML's own default (max_depth=16, at
+    "rf" factory for comparability, cuML's own default (max_depth=16, at
     least through cuml 26.06) is NOT unlimited like sklearn's, so leaving it
     unset would silently cap tree depth relative to "rf" and skew any
     rf-vs-rf_gpu comparison. Pinned explicitly here rather than left to
     cuML's default, which is also scheduled to change (to None) in a future
-    release -- see cuml.ensemble.RandomForestClassifier's own FutureWarning.
+    release, see cuml.ensemble.RandomForestClassifier's own FutureWarning.
 
     shap.TreeExplainer does not understand cuML's tree format, so this
     exposes get_shap_values() explicitly (using shap's model-agnostic
-    Permutation explainer against predict_proba) -- explain.py's dispatch
+    Permutation explainer against predict_proba), explain.py's dispatch
     checks hasattr(model, "get_shap_values") first, before ever considering
     TreeExplainer, so this path is picked automatically.
 
-    cuml's RandomForestClassifier has no class_weight equivalent -- see
+    cuml's RandomForestClassifier has no class_weight equivalent, see
     model_factory.get_model_factory's per-model handling for the
     class_weighted pool condition's fallback.
     """

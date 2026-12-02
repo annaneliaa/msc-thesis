@@ -4,7 +4,7 @@ Paper Check 2: do weak rules get in, and should every method get a precision gat
 Step 1 (code reading, recorded here so the paper text can cite it):
 
   * decision_tree_rule_mining.extract_leaf_rules counts each leaf's groups
-    from tree.apply(X) -- RAW counts, not tree_.value's class-weighted sums.
+    from tree.apply(X), RAW counts, not tree_.value's class-weighted sums.
   * A leaf's polarity (source_label) is "attack" iff
     confidence_attack > confidence_benign, and both are per-class RECALL
     (n_class_in_leaf / n_class_total). recall_attack > recall_benign is
@@ -93,14 +93,14 @@ def passes_gate(
     g: float,
     benign_g: float | None = None,
 ) -> pd.Series:
-    """Gate per rule. A rule that never fires fails; "mixed" rules (no
+    """Gate per rule. A rule that never fires fails. "mixed" rules (no
     leaning class) are kept, since the gate is defined per leaning class.
 
     benign_g (default: g) sets the benign side separately: benign-leaning
     rules need attack rate <= pi / benign_g. The mining comparison uses
     benign_g = 1 on AIT-ADS, whose time-window labels mark background alerts
     during attack phases as attacks, so a routine benign pattern can't reach
-    pi / 2 (see PLAN.md, "AIT-ADS label noise")."""
+    pi / 2 ."""
     benign_g = g if benign_g is None else benign_g
     rate = attack_rate.astype(float)
     attack_ok = (source_label == "attack") & (rate >= g * base_rate)
@@ -148,7 +148,7 @@ def rule_table(
     """Rule log for one walk-forward step: each symbolic feature's attack rate
     on its mining window Wi and on the next window Wi+1, gate pass/fail per g
     (on Wi), and whether it stays on the same side of the base rate on Wi+1
-    (each window against its own pi) -- the stability the monitor's
+    (each window against its own pi), the stability the monitor's
     calibration signal watches."""
     tr = rule_attack_rates(schema, X_fit, y_fit)
     if tr.empty:

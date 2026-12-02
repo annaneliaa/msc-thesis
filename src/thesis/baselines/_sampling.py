@@ -1,22 +1,13 @@
-"""
-Shared training-pool construction for every trainable CSCAS baseline
-(cscas.py, cscas_base.py, cscas_bert.py, cscas_logreg.py, cscas_xgboost.py,
-cscas_securebert.py, ...), plus the shared, frozen evaluation subsample
-every CSCAS baseline scores on.
+"""Training-pool construction shared by the trainable CSCAS baselines, plus the
+frozen evaluation subsample every CSCAS baseline scores on.
 
-Three pool-construction strategies, one function each:
-  - random_undersample_pool: naive random undersampling of the majority
-    class down to len(important) rows (paper's Baseline 1).
-  - guided_by_cscas_pool: CSCAS-guided undersampling using the SCAS inlier /
-    outlier split (paper's Baseline 2 / "Imbalanced-0.5"). CSCAS-only by
-    design -- AIT-ADS has no SCAS-equivalent column and generalizing this
-    function is an explicit non-goal for now.
-  - class_weighted_pool: natural-ratio pool (no undersampling) plus ready-
-    to-use class-imbalance kwargs for sklearn/XGBoost. Dataset-agnostic.
+There are three pool strategies. random_undersample_pool is naive
+undersampling of the majority class. guided_by_cscas_pool uses the SCAS
+inlier/outlier split and is CSCAS only. class_weighted_pool keeps the natural
+ratio and returns class-imbalance kwargs for sklearn and XGBoost.
 
-All three return (pool, extra_kwargs) so every caller can loop over
-conditions with one call pattern, even though random_undersample_pool and
-guided_by_cscas_pool always return extra_kwargs={}.
+All three return (pool, extra_kwargs) so callers can loop over conditions
+with one call pattern.
 """
 
 import json
@@ -33,24 +24,11 @@ def random_undersample_pool(
     seed: int,
     label_col: str = "Label",
 ) -> tuple[pd.DataFrame, dict]:
-    """Baseline 1: random undersampling.
+    """Baseline 1, random undersampling.
 
-    Extracted as-is from cscas.py's inline block, generalizing the
-    hardcoded n=1_765 to len(important) -- same `.sample(random_state=seed)`
-    semantics, no algorithm change, *when* the irrelevant (label==0) class
-    is the majority -- true for every CSCAS split by construction, so this
-    path is unchanged there.
-
-    Some AIT-ADS (scenario, grouping_method) combinations flip that: e.g.
-    deepcase grouping can concentrate far more/larger benign alerts into
-    far fewer groups, leaving `important` (label==1) as the actual
-    majority in `train`. Sampling `n=len(important)` irrelevant rows
-    without replacement then raises ValueError ("Cannot take a larger
-    sample than population") -- seen for real on 'fox' grouped with
-    deepcase. Undersample whichever class is actually the majority down to
-    the minority's count instead, keeping every minority-class row, so
-    "random undersampling" means the same thing regardless of which label
-    happens to be more numerous in a given split.
+    The majority class is sampled down to the size of the minority class. Some
+    AIT-ADS grouping methods make the label==1 class the majority, so the
+    majority is not always label==0. All minority rows are kept.
     """
     irrelevant = train[train[label_col] == 0]
     if len(irrelevant) >= len(important):
@@ -67,13 +45,9 @@ def guided_by_cscas_pool(
     label_col: str = "Label",
     scas_col: str = "SCAS",
 ) -> tuple[pd.DataFrame, dict]:
-    """Baseline 2: guided by CSCAS (Imbalanced-0.5, CSCAS-only).
+    """Baseline 2, guided by CSCAS (Imbalanced-0.5).
 
-    n_inliers/n_outliers generalized from hardcoded 882/883 to
-    n_inliers = len(important) // 2; n_outliers = len(important) - n_inliers
-    (reproduces 882/883 exactly for len(important) == 1_765). CSCAS-only
-    intentionally -- do not generalize further; AIT-ADS analog is a
-    separate, open decision.
+    Takes len(important) // 2 SCAS inliers and the rest as outliers. CSCAS only.
     """
     irr_inliers = train[(train[label_col] == 0) & (train[scas_col] == 0)]
     irr_outliers = train[(train[label_col] == 0) & (train[scas_col] == 1)]
@@ -92,15 +66,11 @@ def class_weighted_pool(
     cap: int | None = None,
     seed: int = 0,
 ) -> tuple[pd.DataFrame, dict]:
-    """Third condition: natural-ratio pool, no undersampling.
+    """Natural-ratio pool with no undersampling.
 
-    Returns the full `train` pool unchanged by default, plus ready-to-use
-    imbalance-handling kwargs (class_weight='balanced' for sklearn,
-    scale_pos_weight for XGBoost). When `cap` is supplied, samples `cap`
-    rows via stratified proportional capping -- not rebalancing -- so the
-    natural ratio is preserved and the class weights still do the
-    correction. Dataset-agnostic: label_col is a parameter, reused later
-    for AIT-ADS where the minority class flips between attack/benign.
+    Returns the train pool plus class-imbalance kwargs (class_weight="balanced"
+    for sklearn, scale_pos_weight for XGBoost). If cap is given, rows are
+    sampled with stratified proportional capping so the natural ratio is kept.
     """
     n_positive = int((train[label_col] == 1).sum())
     n_negative = int((train[label_col] == 0).sum())
@@ -132,23 +102,12 @@ def get_cscas_eval_subsample(
     n: int = EVAL_SUBSAMPLE_SIZE,
     seed: int = EVAL_SUBSAMPLE_SEED,
 ) -> pd.DataFrame:
-    """Shared, frozen stratified-proportional subsample of the CSCAS test
-    set. Every CSCAS baseline scores on it: it is the primary eval for the
-    non-replication baselines and mandatory for zero-shot, and cscas.py /
-    cscas_base.py additionally score their fitted models here (as well as on
-    the full test set) so the feature-schema x test-set comparison grid has
-    every cell filled.
+    """Frozen stratified subsample of the CSCAS test set, shared by all baselines.
 
-    Builds once with a fixed seed and persists row indices to disk on
-    first call; every later call across every script loads the same rows
-    rather than resampling.
-
-    Persisted indices are `test`'s DataFrame index *labels* (not
-    positions) -- stable only as long as `test` is rebuilt via the same
-    recipe every script already uses (read_csv -> parse Timestamp ->
-    sort_values("Timestamp") -> reset_index(drop=True) on the full
-    dataset -> chronological split), so `test`'s labels are deterministic
-    row identifiers even though they aren't 0..len(test)-1.
+    It is built once with a fixed seed and its row index labels are saved to
+    disk. Later calls load the same rows. The labels are only stable if test is
+    rebuilt with the usual recipe (read_csv, parse Timestamp, sort, reset_index,
+    chronological split).
     """
     if EVAL_SUBSAMPLE_PATH.exists():
         indices = json.loads(EVAL_SUBSAMPLE_PATH.read_text(encoding="utf-8"))

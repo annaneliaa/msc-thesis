@@ -3,11 +3,11 @@
 `per_window_results.csv` (see `thesis.experiments.screening_sweep`) contains,
 for each (scenario, granularity, window_id, model), one `feature_set="baseline"`
 row (no symbolic features) and one `feature_set="symbolic"` row per mining
-setting -- all evaluated on the exact same window's train/test split. Because
+setting, all evaluated on the exact same window's train/test split. Because
 the split is identical, a symbolic row can be compared directly against its
 baseline row without any renormalization.
 
-`pair_with_baseline` does that join and computes per-window deltas;
+`pair_with_baseline` does that join and computes per-window deltas.
 `summarize_comparison` collapses the pairs into one row per symbolic config
 (mirroring `config_selection.summarize_configs`'s grouping), for feeding into
 a table or a plot next to the ranked-config comparison.
@@ -32,14 +32,14 @@ def pair_with_baseline(
     Only `join_cols` / `metric_cols` present in `per_window` are used (mirrors
     `summarize_configs`'s handling of missing columns, so the same call works
     across scenarios with e.g. a single model). Baseline metric columns are
-    suffixed `_base`, symbolic ones `_sym`; all other symbolic-side columns
+    suffixed `_base`, symbolic ones `_sym`. All other symbolic-side columns
     (`mining_setting`, `feature_set`, window context, ...) are kept unsuffixed.
 
     Adds delta columns: `auc_delta`, `precision_delta`, `recall_delta`
     (symbolic - baseline), `fp_reduction` / `fn_increase` (count deltas,
     positive = symbolic removed FPs / symbolic missed more attacks
     respectively), and `fp_reduction_pct` (`fp_reduction` relative to
-    baseline FP count; NaN where baseline had zero FPs).
+    baseline FP count, NaN where baseline had zero FPs).
     """
     join_cols = [c for c in join_cols if c in per_window.columns]
     metric_cols = [c for c in metric_cols if c in per_window.columns]

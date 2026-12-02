@@ -1,8 +1,7 @@
-"""
-Time-delta grouping baseline: log-scale sweep matching the original
-method's own validated evaluation protocol (`delta = a * 2**i` for
-`i = -7 ... 13`, `a in {1, 1.5}`), both host-split variants, every
-TEST_SCENARIOS entry. Writes results/time_delta.json (+ _sizes.npz).
+"""Time-delta grouping baseline. A log-scale sweep following the original
+method's own evaluation protocol, delta = a * 2**i for i from -7 to 13 and a
+in {1, 1.5}. Both host-split variants and every TEST_SCENARIOS entry are run.
+Writes results/time_delta.json and a _sizes.npz file.
 """
 
 from __future__ import annotations

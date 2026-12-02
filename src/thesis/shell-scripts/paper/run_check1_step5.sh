@@ -8,12 +8,12 @@
 # seeds) with arms b (gate off) and b_g2 (Check 2's precision gate, g = 2),
 # which share each step's mining. Output: artifacts/experiments/check1_step5/
 # <ts>/ per setting (config.json names the setting), mirrored to
-# results/paper/check1-step5/. Analysis: notebooks/paper/01_mining_setting_
-# selection.ipynb, step-5 section.
+# results/paper/check1-step5/. Analysis: step 5 of
+# notebooks/01_mining_setting_selection.ipynb.
 #
-# Usage (on the DGX):
+# Usage (on the GPU server):
 #   src/thesis/shell-scripts/paper/run_check1_step5.sh
-# Smoke test:
+# Smoke test
 #   MAX_STEPS=1 SEEDS="0" src/thesis/shell-scripts/paper/run_check1_step5.sh
 
 set -uo pipefail

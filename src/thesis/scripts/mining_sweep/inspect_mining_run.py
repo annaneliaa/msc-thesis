@@ -1,7 +1,7 @@
 """
 Inspect a single mining run and produce plots + tables.
 
-Usage:
+Usage
     python inspect_mining_run.py <run_dir> [--out <output_dir>] [--diff-threshold 0.05]
 
 <run_dir> is a directory under artifacts/mining/, e.g.:
@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-# ── colour palette ────────────────────────────────────────────────────────────
+# colour palette
 C_BENIGN = "#2166ac"
 C_ATTACK = "#d6604d"
 C_NEUTRAL = "#aaaaaa"
@@ -34,7 +34,7 @@ C_OR = "#8e44ad"
 ALPHA_DENSE = 0.35
 
 
-# ── data loading ──────────────────────────────────────────────────────────────
+# data loading
 
 
 def _load_csv(path: Path) -> pd.DataFrame:
@@ -106,7 +106,7 @@ def load_run(run_dir: Path, threshold: float) -> dict:
     return raw
 
 
-# ── helpers ───────────────────────────────────────────────────────────────────
+# helpers
 
 
 def _parse_tokens(itemset_str: str) -> list[str]:
@@ -127,7 +127,7 @@ def _token_counts(df: pd.DataFrame, col: str = "itemset") -> pd.Series:
     return tokens.value_counts()
 
 
-# ── Figure 1: support scatter ─────────────────────────────────────────────────
+# Figure 1: support scatter
 
 
 def plot_support_scatter(raw: dict, threshold: float, out: Path) -> None:
@@ -249,7 +249,7 @@ def plot_support_scatter(raw: dict, threshold: float, out: Path) -> None:
     print(f"  Saved: {out / '01_support_scatter.png'}")
 
 
-# ── Figure 2: support_diff histogram ─────────────────────────────────────────
+# Figure 2: support_diff histogram
 
 
 def plot_support_diff_hist(raw: dict, threshold: float, out: Path) -> None:
@@ -310,18 +310,18 @@ def plot_support_diff_hist(raw: dict, threshold: float, out: Path) -> None:
     print(f"  Saved: {out / '02_support_diff_hist.png'}")
 
 
-# ── Figure 3: direction filter yield (100% stacked horizontal bar) ───────────
+# Figure 3: direction filter yield (100% stacked horizontal bar)
 
 
 def plot_feature_counts(raw: dict, threshold: float, out: Path) -> None:
     """
-    100% stacked horizontal bar chart — one bar per mining pass + type.
+    100% stacked horizontal bar chart, one bar per mining pass + type.
 
     Each bar shows what fraction of the raw mined patterns fall into each
     direction bucket:
       - Benign-leaning  (support_diff >= +threshold): kept as benign features
       - Attack-leaning  (support_diff <= -threshold): kept as attack features
-      - Neutral         (|support_diff| < threshold):  discarded — too common in both classes
+      - Neutral         (|support_diff| < threshold):  discarded, too common in both classes
 
     This makes ECLAT and PrefixSpan visually comparable despite their very
     different absolute counts (76k vs ~500).  Absolute totals are annotated
@@ -417,7 +417,7 @@ def plot_feature_counts(raw: dict, threshold: float, out: Path) -> None:
     print(f"  Saved: {out / '03_feature_counts.png'}")
 
 
-# ── Figure 4: alert token frequency ──────────────────────────────────────────
+# Figure 4: alert token frequency
 
 
 def plot_token_frequency(
@@ -492,7 +492,7 @@ def plot_token_frequency(
     print(f"  Saved: {out / '04_token_frequency.png'}")
 
 
-# ── Tables ────────────────────────────────────────────────────────────────────
+# Tables
 
 
 def print_tables(raw: dict, threshold: float, n: int = 20) -> str:
@@ -503,7 +503,7 @@ def print_tables(raw: dict, threshold: float, n: int = 20) -> str:
         lines.append(f"  {title}")
         lines.append("=" * 70)
 
-    # ── Pipeline funnel ──
+    # Pipeline funnel
     section("PIPELINE FUNNEL")
     for key, label in [
         ("eclat", "ECLAT (benign)"),
@@ -533,7 +533,7 @@ def print_tables(raw: dict, threshold: float, n: int = 20) -> str:
             for label, count in final["source_label"].value_counts().items():
                 lines.append(f"    source={label:<18}  {count:,}")
 
-    # ── Top benign features ──
+    # Top benign features
     section(f"TOP {n} BENIGN-LEANING ITEMSETS (by support_diff)")
     df = raw.get("eclat", pd.DataFrame())
     if not df.empty and "support_diff" in df.columns:
@@ -542,7 +542,7 @@ def print_tables(raw: dict, threshold: float, n: int = 20) -> str:
         cols = [c for c in cols if c in top.columns]
         lines.append(top[cols].to_string(index=False))
 
-    # ── Top attack features ──
+    # Top attack features
     section(f"TOP {n} ATTACK-LEANING ITEMSETS (by |support_diff|)")
     df = raw.get("eclat", pd.DataFrame())
     if not df.empty and "support_diff" in df.columns:
@@ -559,7 +559,7 @@ def print_tables(raw: dict, threshold: float, n: int = 20) -> str:
         cols = [c for c in cols if c in top.columns]
         lines.append(top[cols].to_string(index=False))
 
-    # ── Top discarded (neutral) features ──
+    # Top discarded (neutral) features
     section(f"TOP {n} DISCARDED (NEUTRAL) ITEMSETS — most common in both classes")
     df = raw.get("eclat", pd.DataFrame())
     if not df.empty and "support_diff" in df.columns:
@@ -582,7 +582,7 @@ def print_tables(raw: dict, threshold: float, n: int = 20) -> str:
     return "\n".join(lines)
 
 
-# ── main ──────────────────────────────────────────────────────────────────────
+# main
 
 
 def main() -> None:

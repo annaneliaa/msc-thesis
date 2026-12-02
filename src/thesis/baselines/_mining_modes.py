@@ -1,30 +1,23 @@
-"""
-Attribute-mining tree-mode config, shared identically by every mining
-baseline across both datasets: cscas_mining.py / cscas_mining_anomaly.py /
-cscas_mining_anomaly_iforest.py (CSCAS) and ait_ads_mining.py /
-ait_ads_mining_anomaly.py / ait_ads_mining_anomaly_iforest.py (AIT-ADS).
-Extracted out of _cscas_schema.py (which still re-exports everything here
-for its own three scripts, unchanged) so the two datasets' mining baselines
-run through one definition of "single_tree" and "two_tree" instead of two
-copies that could drift apart.
+"""Attribute-mining tree mode config, shared by every mining baseline on both
+datasets. These are cscas_mining.py, cscas_mining_anomaly.py and
+cscas_mining_anomaly_iforest.py for CSCAS, and ait_ads_mining.py,
+ait_ads_mining_anomaly.py and ait_ads_mining_anomaly_iforest.py for AIT-ADS.
+It was extracted from _cscas_schema.py, which still re-exports it, so both
+datasets use one definition of "single_tree" and "two_tree".
 
-Two modes:
-  - "single_tree" (default): AttributeMiningConfig()'s plain defaults
-    (max_depth=4, no attack-facing tree, min_samples_leaf=20) -- the
-    original config every existing *_mining*.json result was produced with.
-  - "two_tree": an add-on, not a replacement -- writes to separate
-    "_twotree"-suffixed result files (MINING_MODE_SUFFIX) so single_tree's
-    results are never overwritten. mining_attribute_config() (classifier
-    scripts) and mining_attribute_config_anomaly() (the two one-class
-    scripts per dataset, which always call discard_attack_patterns()
-    afterward) use different depths for it -- see each function's own
-    docstring for why.
+"single_tree" is the default. It uses AttributeMiningConfig's plain defaults
+(max_depth=4, no attack-facing tree, min_samples_leaf=20) and produced every
+existing *_mining*.json result.
 
-Selected per-process via an env var, one per dataset so a two-tree rerun on
-one doesn't accidentally flip the other: CSCAS_MINING_MODE for the CSCAS
-scripts, AIT_ADS_MINING_MODE for the AIT-ADS ones. Both default to
-"single_tree", so a bare invocation of any of the six scripts reproduces
-its existing result files unchanged.
+"two_tree" is an add-on. It writes "_twotree"-suffixed result files
+(MINING_MODE_SUFFIX) so single_tree results are never overwritten.
+mining_attribute_config (classifier scripts) and
+mining_attribute_config_anomaly (one-class scripts) use different depths for
+it.
+
+The mode is read from an env var per dataset, CSCAS_MINING_MODE or
+AIT_ADS_MINING_MODE. Both default to "single_tree", so a bare run of any
+script reproduces its existing result files.
 """
 
 from __future__ import annotations
@@ -36,10 +29,9 @@ MINING_MODE_SUFFIX = {"single_tree": "", "two_tree": "_twotree"}
 
 
 def active_mining_mode(env_var: str) -> str:
-    """Which attribute-mining tree config this process should use, from
-    `env_var` (e.g. "CSCAS_MINING_MODE" or "AIT_ADS_MINING_MODE"). Defaults
-    to "single_tree" so a bare invocation reproduces existing result files
-    unchanged."""
+    """Mining tree config for this process, read from env_var (CSCAS_MINING_MODE or
+    AIT_ADS_MINING_MODE). Defaults to "single_tree".
+    """
     mode = os.environ.get(env_var, "single_tree").strip().lower()
     if mode not in MINING_MODES:
         raise ValueError(
@@ -49,48 +41,31 @@ def active_mining_mode(env_var: str) -> str:
 
 
 def mining_attribute_config(mode: str):
-    """AttributeMiningConfig for the given mining mode -- shared by every
-    classifier mining baseline (cscas_mining.py, ait_ads_mining.py). The
-    anomaly-detector siblings (mining_attribute_config_anomaly below) always
-    call discard_attack_patterns() after mining, before building the
-    symbolic schema, so their model never trains on attack-derived features
-    -- mining itself is identical between the classifier and anomaly paths
-    within a dataset.
+    """AttributeMiningConfig for the given mining mode, shared by the classifier
+    mining baselines (cscas_mining.py, ait_ads_mining.py).
 
-    "two_tree" is the gr3_md1_mda4 point from
-    configs/screening_mining_settings.yaml (the project's own two-tree
-    feasible grid, from attribute_mining_sweep_eda.ipynb section 5.3/6.3):
-    max_depth=1 for the benign-facing tree (far more stable across windows
-    than max_depth=2 per that notebook's addendum -- recall_benign mean 0.99,
-    std 0.005 vs. mean 0.546, std 0.123), max_depth_attack=4 (matches
-    single_tree's own max_depth exactly, so the attack-facing tree isn't
-    additionally shallower than the baseline it's being compared against),
-    min_samples_leaf=10 (that grid's own anchor; single_tree uses 20).
-    Contrast-stage thresholds and class_weight are left at
-    AttributeMiningConfig's defaults, identical between both modes and both
-    datasets (min_growth_rate=3.0, min_attack_coverage=min_benign_coverage=
-    0.05).
+    "two_tree" is the gr3_md1_mda4 point from configs/screening_mining_settings.yaml.
+    The benign tree has max_depth=1, which was far more stable across windows than
+    depth 2 (recall_benign mean 0.99, std 0.005 against mean 0.546, std 0.123).
+    The attack tree has max_depth_attack=4, equal to single_tree's depth, and
+    min_samples_leaf is 10 (single_tree uses 20). Contrast thresholds and
+    class_weight stay at the defaults in both modes.
 
-    max_diverse_rounds=2 (round_min_coverage/round_min_growth_rate left at
-    DecisionTreeRuleConfig's defaults, 0.05/3.0, matching Step 1's own
-    ContrastSetFilterConfig defaults): after the depth=1 benign tree and the
-    depth=4 attack tree above are fit, each is refit once more with its
-    already-used feature column(s) excluded, on the same population, to
-    surface a second independent characterization instead of just the
-    dominant one (see decision_tree_rule_mining._fit_class_rounds). Swept
-    max_diverse_rounds in {1, 2, 3} on CSCAS's guided-pool condition, 5-seed
-    mean F1 on the eval subsample:
-        rounds=1: rf base 0.7147, xgb base 0.7269, rf full 0.8966, xgb full 0.9264
-        rounds=2: rf base 0.7936, xgb base 0.7594, rf full 0.9068, xgb full 0.9324
-        rounds=3: rf base 0.7890, xgb base 0.7447, rf full 0.9015, xgb full 0.9280
-    rounds=2 beats both rounds=1 and rounds=3 on all four cells -- rounds=3's
-    added rule (proto=6-based) is individually significant but redundant in
-    signal with rounds=2's winning rule (a NOT_proto=17-based rule; proto=6
-    is a large chunk of "not proto=17"), so it adds correlated dimensionality
-    rather than new information. Not swept beyond 3. Not independently
-    re-validated on AIT-ADS -- applied there identically on the "exactly the
-    same as CSCAS" premise, not because AIT-ADS's own rounds sweep agreed."""
-    from thesis.schemas.mining import AttributeMiningConfig, DecisionTreeRuleConfig
+    max_diverse_rounds is 2. Each tree is refit once with its used feature
+    columns excluded, which gives a second independent characterization. On the
+    CSCAS guided pool (5-seed mean F1 on the eval subsample) rounds=2 beat rounds=1
+    and rounds=3 on all four cells. Rounds=3 adds a rule that is largely redundant
+    with the second round's rule. The sweep was not repeated on AIT-ADS, where the
+    same setting is applied for consistency.
+
+            rounds=1  rf base 0.7147, xgb base 0.7269, rf full 0.8966, xgb full 0.9264
+            rounds=2  rf base 0.7936, xgb base 0.7594, rf full 0.9068, xgb full 0.9324
+            rounds=3  rf base 0.7890, xgb base 0.7447, rf full 0.9015, xgb full 0.9280
+    """
+    from thesis.schemas.mining import (
+        AttributeMiningConfig,
+        DecisionTreeRuleConfig,
+    )
 
     if mode == "single_tree":
         return AttributeMiningConfig()
@@ -109,15 +84,18 @@ def mining_attribute_config(mode: str):
 def mining_attribute_config_anomaly(mode: str):
     """AttributeMiningConfig for the one-class anomaly scripts.
 
-    These scripts discard attack-leaning patterns after mining, so the tree
-    only has to yield a rich benign-only feature set. "single_tree" uses the
-    defaults. "two_tree" uses depth 4 with no attack-facing tree, since that
-    tree's output would be discarded anyway. Depth 1 (the classifier's
-    two-tree setting) was tried and rejected: after discarding, it leaves
-    OneClassSVM with a single informative feature (AUC 0.71 vs 0.92 at
-    depth 4), while IsolationForest is nearly insensitive to depth.
+    These scripts discard attack-leaning patterns after mining, so the tree only
+    has to yield a rich benign feature set. "single_tree" uses the defaults.
+    "two_tree" uses depth 4 with no attack-facing tree, since its output would be
+    discarded anyway. Depth 1, the classifier's two-tree setting, was rejected
+    because after discarding it leaves OneClassSVM with a single informative
+    feature (AUC 0.71 against 0.92 at depth 4). IsolationForest is nearly
+    insensitive to depth.
     """
-    from thesis.schemas.mining import AttributeMiningConfig, DecisionTreeRuleConfig
+    from thesis.schemas.mining import (
+        AttributeMiningConfig,
+        DecisionTreeRuleConfig,
+    )
 
     if mode == "single_tree":
         return AttributeMiningConfig()
@@ -129,32 +107,23 @@ def mining_attribute_config_anomaly(mode: str):
 
 
 def discard_attack_patterns(mined_df, predicates):
-    """Drop every attack-leaning row from a mining job's mined_df (Step 1
-    contrast-set survivors + Step 2 decision-tree leaf rules, concatenated,
-    each already tagged with a "source_label" of "attack" or "benign"), and
-    the predicates that only those rows referenced -- called by every
-    one-class anomaly mining script (CSCAS and AIT-ADS alike), right after
-    run_alert_group_attribute_mining_job and before
-    build_symbolic_feature_schema.
+    """Drop every attack-leaning row from a mining job's mined_df (the contrast-set
+    survivors and decision-tree leaf rules, each tagged with a source_label of
+    "attack" or "benign"), and the predicates only those rows used. Every
+    one-class anomaly mining script calls it after
+    run_alert_group_attribute_mining_job and before build_symbolic_feature_schema.
 
-    Mining itself (both the contrast-set stage and the decision tree's own
-    fit, single-tree or two-tree) needs both classes' labels to run at all --
-    that's unavoidable and unrelated to what reaches the anomaly detector
-    afterwards. This is the actual enforcement point for "the anomaly model
-    only ever sees benign-only training data": every attack-leaning mined
-    pattern -- including, in two_tree mode, the entire attack-facing tree's
-    leaves -- is discarded here, before a single symbolic feature is built
-    from it, so the resulting (base + mined) feature matrix the OneClassSVM/
-    IsolationForest fits on carries no attack-derived information at all.
+    Mining itself needs both classes' labels. This is the point that ensures the
+    anomaly model only sees benign-derived features. Every attack-leaning pattern,
+    including the whole attack-facing tree in two_tree mode, is dropped before a
+    symbolic feature is built from it.
 
-    Predicate tokens are shared between Step 1's categorical-predicate
-    itemsets and Step 2's AttributePredicate.token (both keyed off the same
-    build_categorical_predicate_matrix column names), so filtering
-    `predicates` to only tokens still present in a kept (benign) row's
-    itemset is a safe, class-collision-free way to prune the alphabet down
-    to what the surviving features actually use.
+    Predicate tokens are shared between the contrast-set itemsets and
+    AttributePredicate.token, so keeping only tokens that still appear in a
+    benign row's itemset prunes the alphabet safely.
 
-    Returns (benign_mined_df, benign_predicates)."""
+    Returns (benign_mined_df, benign_predicates).
+    """
     is_benign = mined_df["source_label"] == "benign"
     n_dropped = int((~is_benign).sum())
     benign_df = mined_df[is_benign].reset_index(drop=True)

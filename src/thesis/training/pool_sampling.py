@@ -4,7 +4,7 @@
 Generalizes baselines/_sampling.py's three pool-construction strategies from
 "operate on a raw CSV DataFrame with Label/SCAS columns" to "operate on
 already-train-split (y_train, scas_train) arrays, return row indices /
-ready-to-use imbalance kwargs". Semantics are ported as-is -- see
+ready-to-use imbalance kwargs". Semantics are ported as-is, see
 _sampling.py's module docstring for the original Baseline 1/2/reasoning.
 
 guided_by_scas_pool is CSCAS-only (same reasoning as _sampling.py: AIT-ADS
@@ -28,13 +28,13 @@ def random_undersample_pool(y: np.ndarray, seed: int) -> np.ndarray:
 
 def guided_by_scas_pool(y: np.ndarray, scas: np.ndarray, seed: int) -> np.ndarray:
     """Baseline 2: guided by CSCAS's own SCAS outlier/inlier split
-    (Imbalanced-0.5). CSCAS-only -- `scas` must not contain None/NaN.
+    (Imbalanced-0.5). CSCAS-only, `scas` must not contain None/NaN.
 
-    n_inliers = len(positive) // 2; n_outliers = len(positive) - n_inliers,
+    n_inliers = len(positive) // 2. N_outliers = len(positive) - n_inliers,
     matching _sampling.guided_by_cscas_pool exactly. If the training window
     is small enough that the outlier or inlier pool can't supply the
-    requested count (comfortable at full-CSCAS scale -- 4,153 outliers vs.
-    133,614 inliers -- not guaranteed in a narrow mined window), clamp to
+    requested count (comfortable at full-CSCAS scale, 4,153 outliers vs.
+    133,614 inliers, not guaranteed in a narrow mined window), clamp to
     what's available and warn rather than raising.
     """
     rng = np.random.RandomState(seed)
@@ -64,7 +64,7 @@ def guided_by_scas_pool(y: np.ndarray, scas: np.ndarray, seed: int) -> np.ndarra
 
 
 def class_weighted_extra_kwargs(y: np.ndarray) -> dict:
-    """Third condition: natural-ratio pool (no resampling -- caller keeps
+    """Third condition: natural-ratio pool (no resampling, caller keeps
     every row), plus ready-to-use imbalance-handling kwargs for whichever
     model factory can use them (class_weight for sklearn, scale_pos_weight
     for XGBoost/torch_nn). Dataset-agnostic."""

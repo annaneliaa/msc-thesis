@@ -4,7 +4,7 @@ Fairness rule 1 of the mining comparison: every method sees the same binary
 items plus the same numeric fields. This builds them once per mining window
 from the exact candidate space the contrast-set + decision-tree miner already
 uses (build_categorical_predicate_matrix over compute_candidate_attribute_features),
-so the thesis method and the new methods can't drift apart on inputs.
+so our method and the new methods can't drift apart on inputs.
 
 Two views of the same window:
   - X_cat + X_num: categorical items (one per field value, "category=EXPLOIT",
@@ -56,14 +56,14 @@ def _gt(attr: str, x: float) -> AttributePredicate:
 
 def quantile_bin_edges(values: np.ndarray, n_bins: int) -> np.ndarray:
     """Interior cut points for n_bins quantile bins. Ties collapse cut points,
-    so a field with heavy mass at one value gets fewer bins; a constant field
+    so a field with heavy mass at one value gets fewer bins. A constant field
     gets none (no item, it would fire on every group)."""
     values = np.asarray(values, dtype=float)
     if values.size == 0 or n_bins < 2:
         return np.array([])
     qs = np.quantile(values, np.linspace(0, 1, n_bins + 1)[1:-1])
     edges = np.unique(qs)
-    # A cut at the maximum leaves an empty top bin; drop it.
+    # A cut at the maximum leaves an empty top bin. Drop it.
     return edges[edges < values.max()]
 
 
@@ -159,8 +159,8 @@ def build_item_table(
     )
     # Drop items that are constant on this window: one that fires on every
     # group carries no information but gets padded onto every Eclat itemset
-    # (on AIT-ADS the CSCAS-only fields are constant -- "category=",
-    # "proto=-1", ... -- and filled the budget with copies of one condition);
+    # (on AIT-ADS the CSCAS-only fields are constant, "category=",
+    # "proto=-1", ..., and filled the budget with copies of one condition).
     # one that never fires can't be mined. Neither can change the contrast
     # tree's output (Step 1 can't pass a constant, the tree can't split on it).
     if len(X_cat):

@@ -4,36 +4,36 @@ plan B6 / comparison plan step 5.6): the same three policies and label
 accounting as our system's monitor_attached budget mode.
 
 Starting point = the frozen step-5.2 setup for each seed (same tuned
-context length / tau / eps, read from that run's config.json; same cached
-W0 ContextBuilder; same W0 manual mode), so `policy="never"` reproduces the
+context length / tau / eps, read from that run's config.json, same cached
+W0 ContextBuilder, same W0 manual mode), so `policy="never"` reproduces the
 5.2 numbers.
 
 Policies (per test window h, after scoring it):
-* never: frozen;
+* never: frozen.
 * schedule: update every window with `schedule_action` (default
-  REMINE_AND_RETRAIN = DeepCASE's own Table V update);
+  REMINE_AND_RETRAIN = DeepCASE's own Table V update).
 * combined: our monitor (thesis.system_eval.deepcase_monitor signals, now
   acted on): cluster precision or coverage drop -> REMINE_AND_RETRAIN, else
   feedback precision drop -> RETRAIN_ONLY. The reference is the first window
   after the last update (warm-up), as for our system.
 
 Update actions (DeepCASE's own update procedure):
-* RETRAIN_ONLY ("add clusters"): keep the ContextBuilder; cluster the events
+* RETRAIN_ONLY ("add clusters"): keep the ContextBuilder. Cluster the events
   DeepCASE could not decide since the last update (confident, known event
-  type -- code -3 / DBSCAN noise) and label the new clusters with the
+  type, code -3 / DBSCAN noise) and label the new clusters with the
   simulated analyst (10 samples per cluster, highest label). Those events
   were in the manual queue, so their labels are already known: no extra
   labels unless a sample was never reviewed.
 * REMINE_AND_RETRAIN ("retrain + recluster"): retrain the ContextBuilder on
-  W0 + every window so far (self-supervised, no labels; vocabulary = every
+  W0 + every window so far (self-supervised, no labels, vocabulary = every
   SignatureID seen so far), recompute attention, and redo manual mode over
   that data. Inspected rows (cluster samples + outliers) without a known
   label are extra update labels.
 
 Label accounting (same rule as label_budget for our system):
-* budget = B0 (W0 manual mode) + audit labels + extra update labels;
+* budget = B0 (W0 manual mode) + audit labels + extra update labels.
 * workload = analyst items per window (auto-attack + manual queue), whose
-  labels are free;
+  labels are free.
 * the audit (`audit_rate` of the auto-benign events, same group_id hash as
   ours) runs under `audit="auto"` only for the combined policy, or is
   forced on/off.
@@ -102,8 +102,8 @@ class UpdateConfig:
     validity_correction: str = "none"
     # False: every REMINE_AND_RETRAIN becomes RETRAIN_ONLY (keep the
     # ContextBuilder, add clusters). A full retrain on W0 + all windows costs
-    # ~2 min/epoch per 265k rows on the DGX, so >100 GPU-h per seed under a
-    # schedule; DeepCASE's own paper found its update gains came from new
+    # ~2 min/epoch per 265k rows on the GPU server, so >100 GPU-h per seed under a
+    # schedule. DeepCASE's own paper found its update gains came from new
     # clusters, not from the retrained ContextBuilder (decided 2026-11-25).
     allow_remine: bool = True
     out_dir: str | None = None
@@ -279,7 +279,7 @@ def run_seed(
         budget["audit"] += n_audit
         budget["workload"] += int(analyst.sum())
 
-        # Monitor (always logged; acted on only by the combined policy).
+        # Monitor (always logged, acted on only by the combined policy).
         w = label_weights(codes, audited, "audit", cfg.audit_rate)
         stats = window_stats(lab, codes, clus, w)
         fb = _feedback(lab, analyst)

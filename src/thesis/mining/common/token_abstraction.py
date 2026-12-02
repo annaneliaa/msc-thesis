@@ -73,7 +73,7 @@ def abstract_mail_hosts_mined_df(
     """
     Apply mail host abstraction to mined itemset patterns post-mining.
 
-    Updates k column; collapses identical patterns (keeps highest |support_diff|).
+    Updates k column. Collapses identical patterns (keeps highest |support_diff|).
     """
     if df.empty or column not in df.columns:
         return df.copy()
@@ -104,7 +104,7 @@ def abstract_mail_hosts_or_clauses_df(df: pd.DataFrame) -> pd.DataFrame:
     """
     Apply mail host abstraction to OR-clause patterns post-mining.
 
-    Each AND-clause is abstracted independently; duplicate clauses within a row
+    Each AND-clause is abstracted independently. Duplicate clauses within a row
     are dropped.
     """
     if df.empty or "clauses" not in df.columns:
@@ -148,8 +148,8 @@ def abstract_mail_hosts_item_sequence_df(
     """
     Apply mail host abstraction to mined item-level sequence patterns.
 
-    Each step is a single token; host:*_mail → host:mail_host.
-    Updates sequence_str and k columns; collapses duplicate patterns.
+    Each step is a single token. Host:*_mail → host:mail_host.
+    Updates sequence_str and k columns. Collapses duplicate patterns.
     """
     if df.empty or column not in df.columns:
         return df.copy()
@@ -185,7 +185,7 @@ def abstract_mail_hosts_itemset_sequence_df(
     """
     Apply mail host abstraction to mined itemset-level sequence patterns.
 
-    Each step is a frozenset; abstraction (including multiple_mail_hosts detection)
+    Each step is a frozenset. Abstraction (including multiple_mail_hosts detection)
     is applied independently per step.
     """
     if df.empty or column not in df.columns:
@@ -307,7 +307,7 @@ def abstract_mined_df(
     - Drops patterns that become empty.
     - Collapses rows that become identical (keeps highest |support_diff|).
 
-    Returns a new DataFrame; does not modify df in place.
+    Returns a new DataFrame. Does not modify df in place.
     """
     if df.empty or column not in df.columns:
         return df.copy()
@@ -350,7 +350,7 @@ def abstract_or_clauses_df(
     Apply token abstraction to OR-clause patterns.
 
     Each row's 'clauses' column is a tuple[tuple[str, ...], ...]. Each
-    AND-clause is abstracted independently; duplicate clauses within a row are
+    AND-clause is abstracted independently. Duplicate clauses within a row are
     dropped.  Rows whose clause set becomes identical after abstraction are
     collapsed (highest |support_diff| wins).
     """

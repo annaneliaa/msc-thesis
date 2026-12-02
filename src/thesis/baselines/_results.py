@@ -1,10 +1,6 @@
-"""
-Shared helper for the trainable CSCAS baseline scripts (cscas.py,
-cscas_base.py, cscas_bert.py, and future cscas_logreg.py / cscas_xgboost.py
-/ cscas_securebert.py) to persist their averaged per-condition metrics to
-disk, for cscas_zeroshot.py to persist its single-shot flat metrics, and
-for the comparison notebook (notebooks/cscas_baseline_comparison.ipynb) to
-load either shape back.
+"""Helpers that save and load baseline metrics for the comparison notebooks.
+Trainable baselines save averaged per-condition metrics, zero-shot and
+anomaly detectors save flat metrics.
 """
 
 import json
@@ -20,11 +16,8 @@ def save_baseline_results(
     description: str,
     results: dict[str, list[dict[str, float]]],
 ) -> Path:
-    """Save averaged per-seed metrics for every trainable-baseline
-    condition, e.g. {"random": [...5 seed dicts...],
-    "class_weighted": [...], "guided": [...]}. Accepts an arbitrary
-    conditions dict so the number of conditions can change without a
-    signature change.
+    """Save averaged per-seed metrics for every condition, for example
+    {"random": [...], "class_weighted": [...], "guided": [...]}.
     """
     RESULTS_DIR.mkdir(exist_ok=True)
     out_path = RESULTS_DIR / f"{name}.json"
@@ -59,10 +52,8 @@ def save_zeroshot_results(
     description: str,
     metrics: dict[str, float],
 ) -> Path:
-    """Save zero-shot's flat {precision, recall, f1} -- no conditions, no
-    seed-averaging (zero-shot runs once against the shared eval
-    subsample). Deliberately not routed through save_baseline_results:
-    the shape is genuinely different, not just a smaller case of it.
+    """Save zero-shot's flat {precision, recall, f1}. It has no conditions or
+    seeds, so it is not routed through save_baseline_results.
     """
     RESULTS_DIR.mkdir(exist_ok=True)
     out_path = RESULTS_DIR / f"{name}.json"
@@ -92,27 +83,16 @@ def save_anomaly_results(
     seeds: list[dict[str, float]] | None = None,
     workload: dict[str, dict | None] | None = None,
 ) -> Path:
-    """Save the anomaly-detector baseline's flat {auc, precision, recall,
-    f1} -- no pool conditions, same "no three-condition structure" shape as
-    save_zeroshot_results, but with `auc` included (this method's headline
-    metric) and an optional per-seed breakdown.
+    """Save an anomaly detector's flat {auc, precision, recall, f1}.
 
-    Pass `seeds` (a list of per-seed {auc, precision, recall, f1} dicts) to
-    record the same 5-seed protocol the trainable baselines use: the
-    headline auc/precision/recall/f1 become the seed mean and the raw
-    per-seed dicts are persisted under "seeds" so the comparison notebook
-    can report mean +/- sd. Pass `metrics` instead for a genuinely
-    single-run detector (e.g. OneClassSVM, a deterministic convex fit with
-    no random_state -- its "sd" is exactly 0). Exactly one of
-    `metrics`/`seeds` must be given.
+    Pass seeds (a list of per-seed dicts) for the 5-seed protocol. The headline
+    metrics become the seed mean and the per-seed dicts are kept under "seeds".
+    Pass metrics instead for a single deterministic run such as OneClassSVM.
+    Exactly one of the two must be given.
 
-    `workload` (a training.workload.compute_workload_at_recall result, or a
-    seed-averaged one via average_workload_at_recall) is persisted under
-    "workload_at_recall": precision / FP / analyst-workload-reduction at the
-    threshold that hits each target recall. The headline precision/recall/f1
-    above are still at the model's own default cut (nu / contamination =
-    0.05); this is the tuned-operating-point view that's comparable to the
-    classifier baselines.
+    workload, if given, is stored under "workload_at_recall" and holds precision,
+    FP and workload reduction at each target recall. The headline metrics stay at
+    the model's own default cut (nu or contamination of 0.05).
     """
     if (metrics is None) == (seeds is None):
         raise ValueError("pass exactly one of `metrics` or `seeds`")
@@ -151,33 +131,24 @@ def load_baseline_results(name: str) -> dict:
 
 
 def is_zero_shot(data: dict) -> bool:
-    """True if `data` (as returned by load_baseline_results) is a flat
-    zero-shot result rather than a trainable multi-condition result."""
+    """True if data is a flat zero-shot result."""
     return data.get("kind") == "zero_shot"
 
 
 def is_anomaly(data: dict) -> bool:
-    """True if `data` (as returned by load_baseline_results) is a flat
-    anomaly-detector result -- same "no conditions" shape as
-    is_zero_shot, but a semantically distinct kind (carries `auc`, comes
-    from a benign-only-trained one-class model, not a prompted LLM)."""
+    """True if data is a flat anomaly-detector result (it carries auc)."""
     return data.get("kind") == "anomaly"
 
 
 def results_exist(name: str) -> bool:
-    """True if RESULTS_DIR/{name}.json already exists -- for callers that
-    want to skip already-computed (condition/scenario/grouping_method/...)
-    combos on a resumed run, the same way
-    scripts/system_eval/run_model_comparison_attribute.py skips existing
-    compare_*.json files unless --force is passed."""
+    """True if RESULTS_DIR/{name}.json exists. Used to skip finished runs."""
     return (RESULTS_DIR / f"{name}.json").exists()
 
 
 def anomaly_results_current(name: str, *, require_seeds: bool = False) -> bool:
-    """Like results_exist(), but also checks that the stored anomaly result is in
-    the current format: it has `workload_at_recall` and, when `require_seeds`
-    (IsolationForest scripts), a non-trivial `seeds` list. Stale files return
-    False so the caller recomputes them.
+    """Like results_exist, but also checks that the file has workload_at_recall and,
+    if require_seeds is set, a non-trivial seeds list. Stale files return False
+    so they get recomputed.
     """
     path = RESULTS_DIR / f"{name}.json"
     if not path.exists():

@@ -2,7 +2,7 @@
 Synthetic drift test for the monitor on frozen DeepCASE: inject controlled
 drift into the CSCAS test events (labels unchanged) and check which monitor
 signals fire. Reuses a deepcase_comparison run's tuned settings and cached
-W0 ContextBuilders; one attention query per (seed, injection) on the GPU.
+W0 ContextBuilders. One attention query per (seed, injection) on the GPU.
 
   python src/thesis/scripts/system_eval/run_deepcase_synthetic_drift.py
   python src/thesis/scripts/system_eval/run_deepcase_synthetic_drift.py --seeds 0 1 2

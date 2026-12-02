@@ -1,26 +1,24 @@
 """Shared AIT-ADS data loader for the ait_ads_*.py baseline scripts.
 
 AIT-ADS has no single raw CSV, so alert groups come from the ingest,
-tokenize, group, encode pipeline (steps 1-5 of experiments/baseline.py, with
-schema_name="base"), cached under CACHE_DIR/<scenario>/groups/<method>. The
-alertbert and deepcase groupings are first materialized into the same cache
+tokenize, group and encode pipeline (steps 1 to 5 of experiments/baseline.py
+with schema_name="base"), cached under CACHE_DIR/<scenario>/groups/<method>.
+The alertbert and deepcase groupings are first written to the same cache
 format (see _ait_ads_grouping.py), so all five grouping methods share one
-code path downstream.
+code path.
 
-Returns (train, test) DataFrames compatible with _sampling.py:
-  - Label: int 0/1 from AlertGroup.group_label; unlabelled or mixed rows
-    are dropped.
-  - text: the group's raw_items tokens plus n_alerts and hour_of_day, used
-    by the BERT, SecureBERT and zero-shot scripts.
-Every model script calls this function, so all models score identical rows
-for a given (scenario, grouping_method).
+It returns (train, test) DataFrames compatible with _sampling.py. Label is
+the int 0/1 from AlertGroup.group_label, and unlabelled or mixed rows are
+dropped. text is the group's raw_items tokens plus n_alerts and hour_of_day,
+used by the BERT, SecureBERT and zero-shot scripts. Every model script calls
+this function, so all models score identical rows.
 
-Known exclusion: harrison and santos produce no baseline under any grouping
-method, and russellmitchell only under deepcase. The split is a fixed
-chronological cut, and in these scenarios every attack group falls in the
-final test_frac, so train is 100% benign. Callers detect this
-(train["Label"].nunique() < 2) and skip. The split point is deliberately not
-searched for, so the other scenarios keep a clean 70/30 split.
+Harrison and santos produce no baseline under any grouping method, and
+russellmitchell only under deepcase. The split is a fixed chronological cut
+and in these scenarios every attack group falls in the final test_frac, so
+train is 100% benign. Callers detect this with train["Label"].nunique() < 2
+and skip. The split point is not searched for, so the other scenarios keep a
+clean 70/30 split.
 """
 
 from __future__ import annotations
@@ -57,10 +55,9 @@ _LABEL_MAP = {"benign": 0, "attack": 1}
 
 
 def _build_text_column(alert_groups: list[AlertGroup]) -> list[str]:
-    """One serialized string per alert_group: its raw_items tokens (the
-    AIT-ADS analog of CSCAS's SignatureText -- see module docstring) plus
-    n_alerts/hour_of_day, mirroring compute_ait_ads_baseline_features'
-    own field choice (encoders/baseline.py)."""
+    """One serialized string per alert group. It holds the raw_items tokens plus
+    n_alerts and hour_of_day, the AIT-ADS analog of CSCAS's SignatureText.
+    """
     texts = []
     for tx in alert_groups:
         tokens = " ".join(sorted(tx.raw_items or []))
@@ -77,10 +74,10 @@ def load_ait_ads_alert_groups(
     grouping_method: str,
     cache_dir: Path | None = None,
 ) -> list[AlertGroup]:
-    """Every alert_group of `scenario` under `grouping_method` (mixed and
-    unlabelled ones included), ingesting/materializing the grouping first if
-    it isn't cached. The first half of _load_encoded_ait_ads, without the
-    base-schema encoding or the label filter."""
+    """Every alert group of scenario under grouping_method, including mixed and
+    unlabelled ones. The grouping is ingested first if it is not cached. This is
+    the first half of _load_encoded_ait_ads, without encoding or label filtering.
+    """
     if grouping_method not in GROUPING_METHODS:
         raise ValueError(
             f"Unknown grouping_method {grouping_method!r}, expected one of {GROUPING_METHODS}"
@@ -109,13 +106,12 @@ def _load_encoded_ait_ads(
     grouping_method: str,
     cache_dir: Path | None,
 ) -> tuple[pd.DataFrame, list[AlertGroup]]:
-    """Ingest (if not already cached) + encode `scenario` under the AIT-ADS
-    base schema for `grouping_method`, returning the labeled df (`Label`/
-    `text` columns added, unlabelled/mixed rows dropped) alongside the
-    AlertGroup list filtered and ordered to match it 1:1 by position --
-    the shared core both load_ait_ads_baseline_split and
-    load_ait_ads_baseline_split_with_groups slice identically, so the two
-    functions can never disagree about which rows a given split contains.
+    """Ingest (if needed) and encode scenario under the AIT-ADS base schema.
+
+    Returns the labeled df (Label and text columns added, unlabelled and mixed
+    rows dropped) and the AlertGroup list filtered and ordered to match it by
+    position. Both public loaders slice this the same way, so they cannot
+    disagree about which rows a split contains.
     """
     cache_dir = cache_dir or (CACHE_DIR / scenario / "groups" / grouping_method)
     alert_groups = load_ait_ads_alert_groups(scenario, grouping_method, cache_dir)
@@ -124,9 +120,8 @@ def _load_encoded_ait_ads(
         scenario, alert_groups, "base", cache_dir
     )
     df = df.reset_index(drop=True)
-    # encode_and_cache_alert_groups's df rows are in the same order as the
-    # alert_groups list passed in (its meta_df/feature_df are both built
-    # directly from it) -- safe to zip text back on by position.
+    # The df rows follow the order of the alert_groups list passed in, so text
+    # can be zipped back on by position.
     df["text"] = _build_text_column(alert_groups)
     df["Label"] = df["group_label"].map(_LABEL_MAP)
 
@@ -149,20 +144,15 @@ def load_ait_ads_baseline_split(
     test_frac: float = 0.3,
     cache_dir: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Ingest (if not already cached) + encode `scenario` under the AIT-ADS
-    base schema for the given `grouping_method`, chronologically split
-    train/test, return (train, test) DataFrames with `Label` (0/1) and
-    `text` columns.
+    """Ingest (if needed), encode and chronologically split scenario. Returns
+    (train, test) DataFrames with Label (0/1) and text columns.
 
-    grouping_method must be one of GROUPING_METHODS. alertbert/deepcase
-    raise ValueError for scenario in
-    thesis.baselines._ait_ads_grouping.LEAKAGE_SCENARIOS -- see that
-    module's docstring.
+    grouping_method must be one of GROUPING_METHODS. alertbert and deepcase raise
+    ValueError for scenarios in _ait_ads_grouping.LEAKAGE_SCENARIOS.
 
-    Mirrors experiments/baseline.py's steps 1-5 (same ingest/cache calls,
-    same schema_name="base") for fixed_window/time_delta/cscas_grouping, so
-    this is scored on the identical alert_groups every other AIT-ADS
-    experiment already uses for this (scenario, grouping_method) pair.
+    For fixed_window, time_delta and cscas_grouping this mirrors steps 1 to 5 of
+    experiments/baseline.py, so it scores the same alert groups as every other
+    AIT-ADS experiment.
     """
     df, _alert_groups = _load_encoded_ait_ads(scenario, grouping_method, cache_dir)
     split_idx = int(len(df) * (1 - test_frac))
@@ -177,13 +167,10 @@ def load_ait_ads_baseline_split_with_groups(
     test_frac: float = 0.3,
     cache_dir: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[AlertGroup], list[AlertGroup]]:
-    """Same split as load_ait_ads_baseline_split (same helper, same
-    test_frac cut), but also returns the (train_groups, test_groups)
-    AlertGroup lists aligned 1:1 by position with (train, test) -- for
-    ait_ads_mining.py, which needs the actual AlertGroup objects (not just
-    the encoded base-schema columns) to run
-    thesis.mining.atemporal.contrast_tree.attribute_mining_job.run_alert_group_attribute_mining_job
-    on the train split, the same way cscas_mining.py does for CSCAS.
+    """Same split as load_ait_ads_baseline_split, plus the (train_groups,
+    test_groups) AlertGroup lists aligned by position with (train, test).
+    ait_ads_mining.py needs the AlertGroup objects to run attribute mining on the
+    train split, as cscas_mining.py does for CSCAS.
     """
     df, alert_groups = _load_encoded_ait_ads(scenario, grouping_method, cache_dir)
     split_idx = int(len(df) * (1 - test_frac))

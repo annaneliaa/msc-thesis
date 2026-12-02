@@ -1,10 +1,10 @@
 """Metric functions shared by every grouping baseline script.
 
-`is_outlier` (schemas.groups.GroupingRecord) lets `coverage` distinguish the
-sole member of a real group from an alert that was rejected and never
-grouped. Only DeepCASE has a rejection path (DBSCAN noise, or a Context
-Builder confidence below `threshold`); the other methods leave is_outlier at
-False, so the functions below read `getattr(r, "is_outlier", False)`.
+is_outlier (schemas.groups.GroupingRecord) lets coverage tell the sole member
+of a real group from an alert that was rejected and never grouped. Only
+DeepCASE can reject (DBSCAN noise or Context Builder confidence below
+threshold). The other methods leave is_outlier at False, so the functions
+below read getattr(r, "is_outlier", False).
 """
 
 from __future__ import annotations
@@ -25,34 +25,23 @@ def alert_volume_reduction(records: list, num_raw_alerts: int) -> float:
 
 
 def coverage(records: list, num_raw_alerts: int) -> float:
-    """
-    Fraction of alerts that ended up in a real group, as opposed to being
-    rejected outright (DeepCASE's DBSCAN noise / low-confidence sequences).
-    Reads as 1.0 for every method that has no rejection step, since
-    is_outlier defaults to False -- see the module docstring.
+    """Fraction of alerts that ended up in a real group instead of being rejected
+    (DeepCASE's DBSCAN noise or low-confidence sequences). It is 1.0 for every
+    method without a rejection step.
 
-    Counts non-outlier records directly (not distinct alert_ids): alert_id
-    is a content hash (thesis.preprocessing.parsing.make_alert_id), not a
-    uniqueness guarantee -- repeated identical alerts (e.g. a burst of
-    identical scan-traffic signatures within the same second) legitimately
-    share an alert_id. GroupingRecord is one-per-alert-instance (verified:
-    len(records) == len(alerts)), so num_raw_alerts is an instance count
-    too -- deduplicating the numerator by alert_id while leaving the
-    denominator as a raw instance count would silently understate coverage
-    whenever alert_id collisions exist, which they do in this dataset.
+    Non-outlier records are counted directly instead of distinct alert_ids.
+    alert_id is a content hash (thesis.preprocessing.parsing.make_alert_id)
+    and repeated identical alerts legitimately share one. GroupingRecord is one
+    per alert instance, so num_raw_alerts is an instance count too. Deduplicating
+    only the numerator would understate coverage.
     """
     covered = sum(1 for r in records if not getattr(r, "is_outlier", False))
     return covered / num_raw_alerts if num_raw_alerts else 0.0
 
 
 def ungroupable_fraction(records: list, num_raw_alerts: int) -> float:
-    """
-    1 - coverage: the fraction of alerts a method rejected outright rather
-    than grouping. Nearly free given coverage already exists -- reported
-    separately since "coverage" and "ungroupable_fraction" answer different
-    questions (how much got grouped vs. how much got explicitly deferred).
-    Expected to be exactly 0.0 for every method except DeepCASE, which is
-    the only one with a rejection/deferral path in this comparison.
+    """One minus coverage, the fraction of alerts a method rejected instead of grouping.
+    It is exactly 0.0 for every method except DeepCASE.
     """
     return 1.0 - coverage(records, num_raw_alerts)
 
@@ -65,7 +54,7 @@ def group_size_stats(records: list) -> dict:
         "median": float(np.median(values)),
         "max": int(values.max()),
         "n_groups": int(len(values)),
-        "sizes": values,  # kept for boxplot; saved separately, dropped from the row dict
+        "sizes": values,  # kept for the boxplot and saved separately, dropped from the row dict
     }
 
 
@@ -101,12 +90,9 @@ def group_purity(
 
 
 def host_purity(records: list, alert_index: dict) -> float:
-    """
-    Fraction of groups whose alerts all come from a single host. Trivially
-    1.0 for the per-host variants and CSCAS-style (host-split by
-    construction) -- meaningful mainly for the global variants of fixed
-    window and time-delta, as a second, orthogonal purity axis alongside
-    benign/attack purity.
+    """Fraction of groups whose alerts all come from one host. It is 1.0 for the
+    per-host variants and CSCAS-style grouping, so it matters mainly for the global
+    fixed window and time-delta variants.
     """
     groups: dict[str, set[str]] = defaultdict(set)
     for r in records:
@@ -124,11 +110,9 @@ def host_purity(records: list, alert_index: dict) -> float:
 
 
 def signature_diversity_stats(records: list, alert_index: dict) -> dict:
-    """
-    Number of distinct detector signatures per group (mean/median/max).
-    Complements CSCAS-style's structural single-signature-per-group
-    constraint with a number that's actually comparable across all
-    five methods, which don't all enforce that constraint.
+    """Number of distinct detector signatures per group (mean, median, max). It is
+    comparable across all five methods, unlike CSCAS-style grouping's built-in
+    single-signature constraint.
     """
     groups: dict[str, set[str]] = defaultdict(set)
     for r in records:
@@ -148,11 +132,9 @@ def signature_diversity_stats(records: list, alert_index: dict) -> dict:
 
 
 def temporal_span_stats(records: list, alert_index: dict) -> dict:
-    """
-    Wall-clock duration of each group (max ts - min ts among its alerts),
-    mean/median/max across groups. A different failure mode than group
-    size: a group can be small but span hours, or large but span
-    milliseconds -- neither reduction nor group_size surfaces this alone.
+    """Wall-clock duration of each group (max ts minus min ts), as mean, median and
+    max. A group can be small but span hours, or large but span milliseconds, and
+    group size alone does not show this.
     """
     groups: dict[str, list[float]] = defaultdict(list)
     for r in records:
@@ -173,12 +155,10 @@ def temporal_span_stats(records: list, alert_index: dict) -> dict:
 def minority_label_exposure(
     records: list, alert_index: dict, label_field: str = LABEL_FIELD
 ) -> float:
-    """
-    Of alerts sitting in a mixed (benign+attack) group, the fraction
-    belonging to the minority label within their own group. Approximates
-    what an analyst sampling only the majority label from a mixed group
-    would miss -- the closest analogue here to DeepCASE's own paper's
-    "underestimation" metric. 0.0 if there are no mixed groups.
+    """Of the alerts in a mixed (benign and attack) group, the fraction that belongs
+    to the minority label of their own group. It approximates what an analyst
+    sampling only the majority label would miss, and is the closest analogue to
+    DeepCASE's "underestimation" metric. It is 0.0 if there are no mixed groups.
     """
     groups: dict[str, list[str]] = defaultdict(list)
     for r in records:

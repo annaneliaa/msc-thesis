@@ -1,60 +1,29 @@
-"""
-Same experimental setup as baselines/cscas.py / cscas_base.py (temporal
-split, shared eval subsample) -- what changes here is the model (fine-tuned
-DistilBERT instead of RandomForestClassifier) and the input representation
-(every non-similarity field serialized to text, instead of numeric
-columns), per the supervisor-suggested "BERT is good at text" baseline.
+"""Fine-tuned DistilBERT baseline on CSCAS. It uses the same setup as cscas.py
+and cscas_base.py (temporal split, shared eval subsample), but the model is
+DistilBERT instead of a random forest and each row is serialized into one
+text string of "Field value" pairs separated by bars.
 
-Each row is serialized into one text string, e.g.:
-  "SignatureText: ET EXPLOIT D-Link ... | Proto: 6 | ExtPort: 443 |
-   IntPort: 8080 | AlertCount: 3 | SignatureMatchesPerDay: 1.2"
-Left out, same reduced-feature-set reasoning as cscas_base.py's module
-docstring (none of these are things a real deployment could compute for a
-fresh alert without already knowing the answer or running CSCAS's offline
-pipeline): the *Similarity columns (Similarity, SignatureIDSimilarity, and
-the 33 AttrValueSimilarity columns -- plain numeric scores with no textual
-content anyway, so serializing them gains BERT nothing over handing them
-to the RF baselines as numbers), SignatureID (nominal identifier), and
-SCAS (the paper's own outlier/inlier flag).
+The text omits the Similarity columns, SignatureID and SCAS for the same
+reasons as cscas_base.py. Similarity scores are plain numbers with no
+textual content anyway.
 
-Same three training-pool conditions as the RF/LogReg/XGBoost baselines --
-random undersampling, class-weighted (natural-ratio), guided by CSCAS --
-via the same POOL_BUILDERS pattern cscas_base.py uses. This is
-N_SEEDS x 3 fine-tuning runs (15 at the default N_SEEDS=5), noticeably more
-GPU time than the class-weighted-only version this script started as; see
-git history if you want the original single-condition scope and its
-rationale.
+The three training pool conditions match the other baselines (random
+undersampling, class-weighted, guided by CSCAS), so a run is N_SEEDS x 3
+fine-tuning runs. Fine-tuning needs an explicit weighted cross-entropy loss
+(WeightedLossTrainer) instead of sklearn's class_weight. It is only built
+for the class-weighted condition, since the other pools are already
+balanced.
 
-Unlike sklearn's `class_weight='balanced'`, fine-tuning needs an explicit
-weighted cross-entropy loss -- see WeightedLossTrainer below. Only the
-class-weighted condition actually needs this: random/guided pools are
-already ~balanced by construction (that's the point of undersampling), so
-run_seed only builds class_weights when the pool's own extra_kwargs say
-`class_weight == "balanced"` -- same conditional cscas_base.py uses for
-sklearn's `class_weight` param.
+CLASS_WEIGHTED_POOL_CAP, or the CSCAS_CLASS_WEIGHTED_POOL_CAP environment
+variable, bounds the class-weighted pool. Uncapped, the full 139,532-row pool
+takes over an hour per seed.
 
-CLASS_WEIGHTED_POOL_CAP (below) can be set (directly, or via the
-CSCAS_CLASS_WEIGHTED_POOL_CAP env var) to bound fine-tuning cost -- left
-uncapped (None) by default, the full 139,532-row natural-ratio pool is
-used, and a single seed at that size measured well over an hour of fit
-time alone.
+Evaluation uses the shared frozen eval subsample (_sampling.get_cscas_eval_subsample)
+and, in a second pass with the same fitted model, the full 1.255M-row test set.
 
-Evaluates on the shared, frozen eval subsample (see
-_sampling.get_cscas_eval_subsample) -- NOT the full 1.255M-row test set.
-This matches every other non-replication baseline (only cscas.py/
-cscas_base.py's paper-adjacent full-test-set eval is exempt).
-
-Run:
-    cd src/thesis/baselines
-    python cscas_bert.py
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
-
-Before committing to the full N_SEEDS-seed run, set QUICK_SANITY_CHECK =
-True below for a cheap 1-seed timing/smoke check (still against the real
-shared eval subsample and the real pool, just fewer seeds and not saved),
-then flip it back to False for real, reportable numbers.
+Run from src/thesis/baselines with python cscas_bert.py, because the
+data path is relative to the working directory. Set QUICK_SANITY_CHECK = True
+for a cheap 1-seed smoke run before the full sweep.
 """
 
 import os
@@ -89,30 +58,21 @@ MAX_LENGTH = 256  # bump if you see truncation warnings
 N_SEEDS = 5  # same seed count as the RF/LogReg/XGBoost baselines
 BATCH_SIZE = 8
 NUM_EPOCHS = 3
-VAL_FRAC_WITHIN_POOL = 0.15  # stratified carve-out from the training pool, for epoch-level eval/model selection only -- not the final eval set
-# Both overridable via env var so an unattended/overnight run can flip them
-# without hand-editing this file -- CSCAS_CLASS_WEIGHTED_POOL_CAP=15000,
-# CSCAS_QUICK_SANITY_CHECK=0. Unset envs keep the safe interactive defaults
-# below (uncapped, quick-check on).
+VAL_FRAC_WITHIN_POOL = 0.15  # stratified carve-out from the training pool for model selection, not the final eval set
+# Both can be set through environment variables, CSCAS_CLASS_WEIGHTED_POOL_CAP
+# and CSCAS_QUICK_SANITY_CHECK, so a batch run needs no edits.
 _cap_env = os.environ.get("CSCAS_CLASS_WEIGHTED_POOL_CAP")
 CLASS_WEIGHTED_POOL_CAP = (
     int(_cap_env) if _cap_env else None
-)  # see module docstring -- open "size TBD" decision
+)  # size still to be decided, see module docstring
 
-# Fine-tuning always sees a small pool (~3,530 rows for random/guided; see
-# CLASS_WEIGHTED_POOL_CAP above for class-weighted). Set this for a cheap
-# 1-seed timing/smoke check before committing to the full N_SEEDS sweep --
-# both modes now evaluate on the same shared eval subsample (see below),
-# so the only difference is seed count and whether results get saved.
+# Random and guided pools are small (about 3,530 rows). Turn this on for a
+# cheap 1-seed run that is not saved.
 QUICK_SANITY_CHECK = os.environ.get("CSCAS_QUICK_SANITY_CHECK", "1") == "1"
 QUICK_SEEDS = 1
 
-# 0) Require a real accelerator -- checked first, before touching the 1.4M-row
-# CSV, so a misconfigured GPU fails in seconds, not after hours. Fine-tuning
-# DistilBERT (let alone predicting on the full 1.26M-row test set) on CPU is
-# not a "slower but fine" fallback: a single CPU-only full-test predict
-# measured ~4h45m for ONE of the 15 seed/condition runs this script does.
-# Refuse to silently degrade into that -- fix GPU access and re-run instead.
+# Require an accelerator before loading the 1.4M-row CSV. A CPU-only full
+# test prediction takes about 4h45m per seed and condition, so fail early.
 device = (
     "mps"
     if torch.backends.mps.is_available()
@@ -138,9 +98,7 @@ assert len(df) == 1_395_324, f"got {len(df)}"
 assert df["Label"].sum() == 20_952, f"got {df['Label'].sum()}"
 assert df["SCAS"].sum() == 72_672, f"got {df['SCAS'].sum()}"
 
-# 3) Split into train and test sets based on timestamp -- identical boundary
-# to cscas.py/cscas_base.py, so the final test set (and its row count) is the
-# same across the paper baseline, the base-schema baseline, and this one.
+# 3) Split by timestamp, with the same boundary as cscas.py and cscas_base.py.
 split_time = pd.Timestamp("2022-01-26 06:23:21+02:00")
 
 train = df[df["Timestamp"] <= split_time].copy()
@@ -151,13 +109,8 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# 4) Fields serialized into text. Dropped: Timestamp (used only for the
-# split, not a per-row signal here), Label (the target), ExtIP/IntIP
-# (anonymized per-connection identifiers -- same reasoning cscas.py already
-# applies by excluding them from FEATURE_COLS), SignatureID (nominal
-# identifier), SCAS (the paper's own outlier/inlier flag), and every
-# *Similarity column (plain numeric scores, no textual content -- see
-# module docstring above).
+# 4) Fields serialized into text. Timestamp, Label, ExtIP, IntIP, SignatureID,
+# SCAS and the Similarity columns are left out.
 DROP_COLS = ["Timestamp", "Label", "ExtIP", "IntIP", "SignatureID", "SCAS"]
 TEXT_FIELD_COLS = [
     c for c in df.columns if c not in DROP_COLS and not c.endswith("Similarity")
@@ -182,11 +135,9 @@ if (
 
 
 def build_text_column(frame: pd.DataFrame) -> pd.Series:
-    """
-    Serialize every TEXT_FIELD_COLS field into one "Key: value | Key: value"
-    string per row. SignatureText goes first since it's the actual natural
-    language and most valuable if MAX_LENGTH ever causes truncation.
-    Vectorized (not .apply(axis=1)) since the test set has 1.25M rows.
+    """Serialize every TEXT_FIELD_COLS field into one string per row. SignatureText
+    goes first because it is the natural language and survives truncation by
+    MAX_LENGTH. Vectorized, since the test set has 1.25M rows.
     """
     parts = ["SignatureText: " + frame["SignatureText"].astype(str)]
     for col in TEXT_FIELD_COLS:
@@ -199,11 +150,9 @@ def build_text_column(frame: pd.DataFrame) -> pd.Series:
     return text
 
 
-# 5) Prepare both cells of the test-set axis once, outside the seed loop.
-#   subsample: shared, frozen 20k -- the grid every baseline lives in.
-#   fulltest:  all 1.26M test rows -- the CSCAS paper's own protocol
-#              (same fitted model, a second trainer.predict() -- adds a few
-#              minutes of inference per seed, no extra fine-tuning).
+# 5) Prepare both test sets once, outside the seed loop. The subsample is the
+# shared frozen 20k rows. The full test set is the paper protocol and costs one
+# extra predict() per seed.
 eval_df = get_cscas_eval_subsample(test)
 EVAL_FRAMES = {"subsample": eval_df, "fulltest": test}
 print(
@@ -251,10 +200,8 @@ def compute_metrics(eval_pred) -> dict[str, float]:
 
 
 class WeightedLossTrainer(Trainer):
-    """Trainer with a weighted cross-entropy loss, weighted by the pool's
-    own class balance (see class_weights_tensor below) -- this is what
-    "class-weighted" means for a fine-tuned model, the analog of
-    sklearn's `class_weight='balanced'` for RF/LogReg.
+    """Trainer with a cross-entropy loss weighted by the pool's class balance. It is
+    the fine-tuning analog of sklearn's class_weight="balanced".
     """
 
     def __init__(self, *args, class_weights: torch.Tensor | None = None, **kwargs):
@@ -280,11 +227,8 @@ def run_seed(
     class_weights: torch.Tensor | None,
     condition: str,
 ) -> dict[str, dict[str, float]]:
-    """
-    Fine-tune DistilBERT from scratch on `pool`, evaluate the one fitted
-    model on both eval sets (subsample + full test), and return
-    {eval_set: {precision, recall, f1}} -- one point in the N_SEEDS-seed
-    average for `condition`.
+    """Fine-tune DistilBERT from scratch on `pool` and evaluate the fitted model on
+    both eval sets. Returns precision, recall and f1 per eval set for one seed.
     """
     t_start = time.time()
     pool_df = pd.DataFrame(
@@ -364,9 +308,7 @@ def class_weights_tensor(pool: pd.DataFrame, label_col: str = "Label") -> torch.
 
 SEEDS_TO_RUN = range(QUICK_SEEDS) if QUICK_SANITY_CHECK else range(N_SEEDS)
 
-# 7) Three training-pool conditions -- same POOL_BUILDERS pattern as
-# cscas_base.py. `important` (all positive-label rows) feeds random/guided,
-# same as every other trainable baseline.
+# 7) Three pool conditions, built with POOL_BUILDERS as in cscas_base.py.
 important = train[train["Label"] == 1]
 
 POOL_BUILDERS = {

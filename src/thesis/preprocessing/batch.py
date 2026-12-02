@@ -4,7 +4,11 @@ from thesis.grouping import group_alerts
 from thesis.preprocessing.parsing import parse_incoming_alert
 from thesis.preprocessing.tokenization import tokenize_alert
 from thesis.schemas.groups import GroupingRecord
-from thesis.schemas.preprocessing import IncomingAlert, ParsedAlert, TokenizedAlert
+from thesis.schemas.preprocessing import (
+    IncomingAlert,
+    ParsedAlert,
+    TokenizedAlert,
+)
 
 
 def process_alert_rows(

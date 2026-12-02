@@ -1,53 +1,23 @@
-"""
-Same experimental setup as baselines/cscas_base.py (split, training-pool
-sampling, seeds, eval set) -- the feature matrix is cscas_base.py's 5-feature
-reduced base schema extended with symbolic features mined by the
-attribute-mining pipeline (contrast-set + decision-tree rules, see
-thesis.mining.atemporal.contrast_tree.attribute_mining_job) on the SAME train split.
+"""Mining baseline on CSCAS. It uses the setup of cscas_base.py (split, pool
+sampling, seeds, eval set) and extends the 5-feature base schema with
+symbolic features mined from the same train split by the attribute-mining
+pipeline (contrast sets and decision-tree rules).
 
-The mined matrix is then fit with all three tabular classifiers -- the
-mining counterparts of cscas_base.py / cscas_logreg.py / cscas_xgboost.py --
-saved as `cscas_mining` (RF, name unchanged), `cscas_mining_logreg` and
-`cscas_mining_xgboost`. LogReg gets the same median-impute-of-the--1-sentinel
-+ StandardScaler Pipeline cscas_logreg.py applies (the mined symbolic columns
-are binary indicators and pass through unchanged for every model). Each
-result is skipped if its JSON already exists (set CSCAS_FORCE=1 to
-recompute); the single attribute-mining pass still runs on every invocation,
-since only its RF output was ever persisted.
+The mined matrix is fit with three classifiers, RF (saved as cscas_mining),
+LogReg and XGBoost. LogReg uses the median imputation and StandardScaler of
+cscas_logreg.py. A model is skipped if its result JSON exists, and
+CSCAS_FORCE=1 recomputes it.
 
-Mining is deliberately restricted to exclude SCAS and every
-Similarity-derived candidate field (scas, similarity,
-signature_id_similarity, attr_value:*, attr_populated:*,
-applicable_layer:*) -- the same fields cscas_base.py already excludes from
-its own 5 features, for the same reason: none of these are things a real
-deployment could compute for a fresh alert without already knowing the
-answer or running CSCAS's offline similarity pipeline (see
-Docs/Baselines.md). Excluding them keeps this baseline a fair "does mining
-add value on top of the same realistic base schema" comparison rather than
-partly winning by reintroducing information cscas_base.py ruled out.
+Mining excludes SCAS and every Similarity-derived field, as cscas_base.py
+does, because a deployment cannot compute them for a fresh alert. The schema
+is built in memory and does not touch the on-disk schema registry.
 
-The mined symbolic schema is built and used purely in-memory here (via
-build_symbolic_feature_schema + SymbolicFeatureEncoder) rather than through
-mine_or_reuse_attribute_schema's on-disk registry -- that registry is shared
-with real experiments on scenario "cscas" and this is a standalone,
-self-contained baseline script, same as cscas_base.py.
+CSCAS_MINING_MODE selects the tree. "single_tree" is the default. "two_tree"
+adds a deeper attack-facing tree (see _mining_modes.py) and writes
+"_twotree"-suffixed files, so single-tree results are never overwritten.
 
-Two attribute-mining tree modes, via the CSCAS_MINING_MODE env var (default
-"single_tree", the original config every existing *_mining*.json result was
-produced with). "two_tree" is an add-on, not a replacement: it fits a
-second, deeper tree for attack-leaning leaves specifically (see
-_cscas_schema.mining_attribute_config), and writes to separate
-"_twotree"-suffixed result files (cscas_mining_twotree,
-cscas_mining_logreg_twotree, cscas_mining_xgboost_twotree, plus schema/eval
-suffixes) so single-tree results are never overwritten.
-
-Run:
-    cd src/thesis/baselines
-    python cscas_mining.py                              # single-tree (default)
-    CSCAS_MINING_MODE=two_tree python cscas_mining.py    # two-tree add-on
-
-The data path below is relative to the current working directory (not this
-file's location), so it must be run from src/thesis/baselines/.
+Run from src/thesis/baselines with python cscas_mining.py, because the
+data path is relative to the working directory.
 """
 
 import os
@@ -87,23 +57,25 @@ from thesis.mining.atemporal.contrast_tree.attribute_mining_job import (
     run_alert_group_attribute_mining_job,
 )
 from thesis.paths import CACHE_DIR
-from thesis.pipeline.pipeline import rows_to_cscas_alert_groups, save_alert_groups_json
+from thesis.pipeline.pipeline import (
+    rows_to_cscas_alert_groups,
+    save_alert_groups_json,
+)
 
 print("Using device: cpu")
 
-# 1) Load and sort dataset
+# 1) Load and sort the dataset.
 
 df = pd.read_csv("../../../data/cscas/dataset-labeled-anon-ip.csv")
 df["Timestamp"] = pd.to_datetime(df["Timestamp"])
 df = df.sort_values("Timestamp").reset_index(drop=True)
 
-# 2) Verify dataset against papers numbers
+# 2) Verify the dataset against the paper's numbers.
 assert len(df) == 1_395_324, f"got {len(df)}"
 assert df["Label"].sum() == 20_952, f"got {df['Label'].sum()}"
 assert df["SCAS"].sum() == 72_672, f"got {df['SCAS'].sum()}"
 
-# 3) Split into train and test sets based on timestamp -- identical to
-# cscas_base.py's split, so the two baselines are directly comparable.
+# 3) Split by timestamp, as in cscas_base.py, so the baselines are comparable.
 split_time = pd.Timestamp("2022-01-26 06:23:21+02:00")
 
 train = df[df["Timestamp"] <= split_time].copy()
@@ -114,15 +86,12 @@ assert len(test) == 1_255_792, f"got {len(test)}"
 assert train["Label"].sum() == 1_765, f"got {train['Label'].sum()}"
 assert test["Label"].sum() == 19_187, f"got {test['Label'].sum()}"
 
-# train is an unbroken 0-based prefix slice of df's own 0..N-1 RangeIndex
-# (post reset_index(drop=True) above), so its index labels equal positional
-# row order -- the pool -> symbolic-feature alignment below (via
-# symbolic_train_df.iloc[pool.index]) depends on this invariant holding.
+# The train index is an unbroken 0-based prefix of df, so its labels equal row
+# positions. The pool to symbolic feature alignment below relies on this.
 assert list(train.index) == list(range(len(train)))
 
-# 4) Base feature schema -- CSCAS_SCHEMA env var picks "base" (5 cols) or
-# "full" (the paper's 42). The mined symbolic features are added on top of
-# whichever is active. See _cscas_schema.py.
+# 4) Base feature schema. CSCAS_SCHEMA picks "base" (5 columns) or "full" (the
+# paper's 42). Mined features are added on top. See _cscas_schema.py.
 SCHEMA = active_schema(SCHEMAS_CLASSIFIER)
 FEATURE_COLS = cscas_feature_cols(df, schema=SCHEMA)
 print(
@@ -130,16 +99,14 @@ print(
 )
 print(FEATURE_COLS)
 
-# 4b) Mining tree mode -- CSCAS_MINING_MODE env var picks "single_tree"
-# (default, unchanged result files) or "two_tree" (add-on, "_twotree"-suffixed
-# result files). See _cscas_schema.py.
+# 4b) Mining tree mode. CSCAS_MINING_MODE picks "single_tree" (default) or
+# "two_tree", which writes "_twotree"-suffixed result files.
 MINING_MODE = active_mining_mode()
 MODE_SUFFIX = MINING_MODE_SUFFIX[MINING_MODE]
 print(f"Mining tree mode: {MINING_MODE}")
 
-# Skip a model whose results/*.json already exists -- CSCAS_FORCE=1 to
-# recompute. If ALL three models x both eval sets are already on disk for
-# this schema, exit before the (minutes-long) attribute-mining pass.
+# Skip a model whose result file exists (CSCAS_FORCE=1 recomputes). If every
+# model and eval set is done, exit before the slow mining pass.
 FORCE = os.environ.get("CSCAS_FORCE", "0") == "1"
 _MINING_STEMS = [
     f"cscas_mining{MODE_SUFFIX}",
@@ -153,8 +120,7 @@ if grid_outputs_done(_MINING_STEMS, SCHEMA):
     )
     raise SystemExit(0)
 
-# 5) Verify training pools against Table IV (pool construction itself lives
-# in _sampling.py -- these are just the sanity-check counts).
+# 5) Verify the training pools against Table IV.
 important = train[train["Label"] == 1]
 irr_inliers = train[(train["Label"] == 0) & (train["SCAS"] == 0)]
 irr_outliers = train[(train["Label"] == 0) & (train["SCAS"] == 1)]
@@ -163,9 +129,8 @@ assert len(important) == 1_765, f"got {len(important)}"
 assert len(irr_inliers) == 133_614, f"got {len(irr_inliers)}"
 assert len(irr_outliers) == 4_153, f"got {len(irr_outliers)}"
 
-# 6) Prepare eval sets -- both cells of the test-set axis.
-#   subsample: shared, frozen 20k -- the grid every baseline lives in.
-#   fulltest:  all 1.26M test rows -- the CSCAS paper's own protocol.
+# 6) Prepare both eval sets. The subsample is the shared frozen 20k rows and
+# the full test set is the paper protocol.
 eval_df = get_cscas_eval_subsample(test)
 EVAL_FRAMES = {"subsample": eval_df, "fulltest": test}
 print(
@@ -173,11 +138,9 @@ print(
     f"  +  full test ({len(test)} rows, {int(test['Label'].sum())} pos)"
 )
 
-# 7) Build AlertGroups for train and eval, using the same per-row parser
-# ingest_cscas_scenario() uses for the full dataset -- applied directly to
-# these row subsets rather than re-deriving a global sort order, so there's
-# no risk of pandas-vs-Python tie-breaking mismatches on duplicate
-# timestamps. The full-test parse+encode is the slow step (~1.26M rows).
+# 7) Build AlertGroups for train and eval with the same per-row parser that
+# ingest_cscas_scenario() uses. Parsing and encoding the full test set is the
+# slow step.
 print("Building AlertGroups for train/eval splits...")
 train_groups = rows_to_cscas_alert_groups(train.to_dict("records"))
 eval_groups = {
@@ -188,8 +151,7 @@ assert len(train_groups) == len(train), "row parsing dropped rows -- alignment b
 for ek, groups in eval_groups.items():
     assert len(groups) == len(EVAL_FRAMES[ek]), f"row parsing dropped {ek} rows"
 
-# 8) Persist train_groups to JSON -- run_alert_group_attribute_mining_job
-# takes a file path, not an in-memory list.
+# 8) Write train_groups to JSON, since the mining job takes a file path.
 train_alert_groups_path = (
     CACHE_DIR
     / "cscas"
@@ -201,12 +163,9 @@ train_alert_groups_path = (
 train_alert_groups_path.parent.mkdir(parents=True, exist_ok=True)
 save_alert_groups_json(train_groups, train_alert_groups_path)
 
-# 9) Mine symbolic features on the train split, excluding SCAS/Similarity-
-# derived candidate fields -- see module docstring for why. Delegates to the
-# same shared set attribute_schema_cache.mine_or_reuse_attribute_schema now
-# applies by default for scenario="cscas" (added 2026-09-13 after that
-# shared path was found NOT excluding these), so there's one definition of
-# "which fields are CSCAS's own non-deployable oracle" instead of four.
+# 9) Mine symbolic features on the train split, excluding the SCAS and
+# Similarity-derived fields. The exclusion set is shared with
+# mine_or_reuse_attribute_schema.
 LEAKY_ATTRIBUTE_FIELDS = default_leaky_attribute_fields("cscas")
 
 print(f"Mining attribute schema on train split ({MINING_MODE} mode)...")
@@ -219,9 +178,8 @@ mining_result = run_alert_group_attribute_mining_job(
 )
 print(f"  Mined {len(mining_result.predicates)} predicates from train split.")
 
-# 10) Build an in-memory symbolic schema (no on-disk registry writes -- that
-# registry is shared with real experiments on scenario "cscas") and encode
-# train/eval AlertGroups under it.
+# 10) Build an in-memory symbolic schema, with no registry writes, and encode
+# train and eval AlertGroups with it.
 symbolic_schema = build_symbolic_feature_schema(
     df=mining_result.mined_df,
     source_label="attack",
@@ -235,8 +193,7 @@ encoder = SymbolicFeatureEncoder(feature_schema=symbolic_schema)
 symbolic_train_df = encoder.transform(train_groups)
 symbolic_eval_df = {ek: encoder.transform(groups) for ek, groups in eval_groups.items()}
 
-# 11) Training pools (same 3 conditions as cscas_base.py) and per-model
-# feature-matrix / classifier builders.
+# 11) Training pools (same 3 conditions as cscas_base.py) and per-model builders.
 POOL_BUILDERS = {
     "random": lambda seed: random_undersample_pool(train, important, seed),
     "class_weighted": lambda seed: class_weighted_pool(train, seed=seed),
@@ -245,10 +202,10 @@ POOL_BUILDERS = {
 
 
 def build_matrix(base_df: pd.DataFrame, symbolic_df: pd.DataFrame) -> np.ndarray:
-    """base_df rows aligned 1:1 (by position) with symbolic_df rows. Raw base
-    columns for every model -- the -1 sentinel is handled inside LogReg's own
-    Pipeline (sentinel_imputer), and RF/XGBoost treat -1 as a low value. The
-    mined symbolic columns are binary indicators, passed through unchanged."""
+    """Return base_df rows aligned by position with symbolic_df rows. LogReg
+    handles the -1 sentinel in its own pipeline, and the binary mined columns
+    pass through unchanged.
+    """
     return pd.concat(
         [
             base_df[FEATURE_COLS].reset_index(drop=True),
@@ -289,11 +246,9 @@ def build_classifier(model: str, seed: int, extra_kwargs: dict):
     )
 
 
-# 12) Fit each of the three classifiers on the mined matrix. "cscas_mining"
-# stays the RF result (name unchanged); the two new ones get a model suffix;
-# MODE_SUFFIX additionally tags two_tree-mode results ("_twotree") so they
-# never collide with single_tree's. A model whose JSON already exists is
-# skipped (CSCAS_FORCE=1 to recompute).
+# 12) Fit each classifier on the mined matrix. The RF keeps the name
+# cscas_mining, the others get a model suffix, and two_tree results get a
+# "_twotree" suffix. Existing results are skipped unless CSCAS_FORCE=1.
 MODELS = {
     "rf": (f"cscas_mining{MODE_SUFFIX}", "RandomForestClassifier(n_estimators=100)"),
     "logreg": (
@@ -319,7 +274,7 @@ for model, (stem, model_desc) in MODELS.items():
         ek: build_matrix(EVAL_FRAMES[ek], symbolic_eval_df[ek]) for ek in EVAL_FRAMES
     }
     y_ev = {ek: EVAL_FRAMES[ek]["Label"].values for ek in EVAL_FRAMES}
-    # results[eval_set][condition] -> per-seed metric dicts
+    # results[eval_set][condition] is a list of per-seed metric dicts
     results: dict[str, dict[str, list[dict[str, float]]]] = {
         ek: {name: [] for name in POOL_BUILDERS} for ek in EVAL_FRAMES
     }
@@ -330,8 +285,7 @@ for model, (stem, model_desc) in MODELS.items():
         for seed in range(5):
             pool, extra_kwargs = build_pool(seed)
 
-            # pool.index gives positions into symbolic_train_df because train's
-            # index labels equal positional row order (asserted in step 3).
+            # pool.index gives positions into symbolic_train_df (see step 3).
             X_tr = build_matrix(pool, symbolic_train_df.iloc[pool.index])
             y_tr = pool["Label"].values
 

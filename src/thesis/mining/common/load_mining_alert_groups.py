@@ -15,7 +15,7 @@ def load_mining_alert_groups_from_cache(
     """
     Load MiningAlertGroup objects from cached JSON file.
 
-    Expected format:
+    Expected format
     - list of dicts
     - items: list[str] -> converted to set[str]
     - alert_labels: list[str] | None -> set[str] | None

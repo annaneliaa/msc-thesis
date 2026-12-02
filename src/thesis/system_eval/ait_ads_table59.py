@@ -1,31 +1,31 @@
-"""Fresh version of thesis Table 5.9 (AIT-ADS system robustness) on a fair protocol.
+"""Fresh version of the baseline table (AIT-ADS system robustness) on a fair protocol.
 
-The thesis grid (baselines/ait_ads_{rf,logreg,xgboost}.py and ait_ads_mining.py)
+The baseline grid (baselines/ait_ads_{rf,logreg,xgboost}.py and ait_ads_mining.py)
 drops mixed groups (attack + benign alerts) from training AND testing and
 scores per group. Under DeepCASE grouping ~80% of a scenario's alerts sit in a
 few huge mixed groups, so dropping them removes almost all benign traffic and
-inflates F1; under AlertBERT grouping `hour_of_day` is a testbed shortcut
-(FINDINGS.md, 2026-11-22). This module reruns the same grid with three changes:
+inflates F1. Under AlertBERT grouping `hour_of_day` is a testbed shortcut
+(2026-11-22). This module reruns the same grid with three changes:
 
 * **Mixed groups stay in the test set.** Training uses the labelled groups only
   (a mixed group has no clean label to learn from), as before. The split is
   the AIT-ADS DeepCASE comparison's (`ait_ads_alerts.split_groups`): the
   labelled groups in time order are cut 70/30 (`mining_comparison.scenario_split`),
   and every mixed/unlabelled group that *overlaps* the test period joins the
-  test set (`ait_ads_alerts.split_groups_overlapping`); only its alerts at or
+  test set (`ait_ads_alerts.split_groups_overlapping`). Only its alerts at or
   after the cut are scored. DeepCASE's huge mixed groups start early and span
   most of a scenario, so a "starts after the cut" rule would still leave them
-  out. Note the thesis cut the cache order, not the time order; sorting by
-  start time moves a few boundary groups (small effect, FINDINGS.md).
+  out. Note the paper cut the cache order, not the time order. Sorting by
+  start time moves a few boundary groups (small effect).
 * **Scored at alert level (primary) and group level.** Each test alert counts
-  once with its own time-window label; an alert is escalated iff its group is.
+  once with its own time-window label. An alert is escalated iff its group is.
   So escalating a huge mixed group costs every benign alert in it. Group level:
   a test group is an attack iff it holds any attack alert. Flag-everything F1
-  is reported next to every score. The thesis-style score (labelled test
+  is reported next to every score. The baseline-style score (labelled test
   groups only, mixed dropped) is kept as `labelled_f1` for comparison.
 * **No `hour_of_day`** by default (`keep_hour=True` restores it).
 
-Everything else is the thesis setup: the same 5 groupings, scenarios, leakage
+Everything else is the paper setup: the same 5 groupings, scenarios, leakage
 guard for alertbert/deepcase, base features (computed fresh from the groups,
 not from the cached parquet), 3 models, random + class-weighted training pools
 (`baselines/_sampling.py`), 5 seeds, `predict()` at 0.5, and single-tree
@@ -75,7 +75,7 @@ class Table59Config:
         return [c for c in BASE_FEATURES if self.keep_hour or c != "hour_of_day"]
 
 
-# ---------------------------------------------------------------- metrics
+# metrics
 
 
 def _prf(tp: float, fp: float, fn: float) -> tuple[float, float, float]:
@@ -115,7 +115,7 @@ def score_test(
 
     escalate/score: per test group. n_attack_alerts/n_benign_alerts: alert
     counts per test group. labelled_y: the group label (0/1) of labelled test
-    groups, -1 for mixed/unlabelled ones (thesis-style score uses only >= 0).
+    groups, -1 for mixed/unlabelled ones (baseline-style score uses only >= 0).
     """
     esc = escalate.astype(bool)
     a, b = n_attack_alerts.astype(float), n_benign_alerts.astype(float)
@@ -131,7 +131,7 @@ def score_test(
         float((esc & (yg == 0)).sum()),
         float((~esc & (yg == 1)).sum()),
     )
-    # thesis-style: labelled test groups only (mixed dropped)
+    # baseline-style: labelled test groups only (mixed dropped)
     lab = labelled_y >= 0
     ly, lesc = labelled_y[lab], esc[lab]
     _, _, lf = _prf(
@@ -154,7 +154,7 @@ def score_test(
     }
 
 
-# ---------------------------------------------------------------- data
+# data
 
 
 @dataclass
@@ -262,11 +262,11 @@ def split_row(d: CellData) -> dict:
     }
 
 
-# ---------------------------------------------------------------- models
+# models
 
 
 def build_classifier(model: str, seed: int, extra_kwargs: dict):
-    """The thesis AIT-ADS baselines' models (baselines/ait_ads_mining.py)."""
+    """The reference AIT-ADS baselines' models (baselines/ait_ads_mining.py)."""
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import Pipeline
@@ -461,14 +461,14 @@ def run_grouping(grouping: str, cfg: Table59Config, out_dir: Path) -> None:
     pd.DataFrame(splits).to_csv(out_dir / f"split_{grouping}.csv", index=False)
 
 
-# ---------------------------------------------------------------- summary
+# summary
 
 
 def pooled_table(mean: pd.DataFrame, level: str) -> pd.DataFrame:
-    """Thesis Table 5.9 layout per grouping, for `level` in {alert, group, labelled}:
-    cells = (model, scenario, condition) with both arms; % F1=0 (unmined);
-    mean non-zero F1 unmined/mined; mean ΔF1; helps/hurts/same; mean
-    flag-all F1; cells where the unmined model beats flag-all."""
+    """Baseline table layout per grouping, for `level` in {alert, group, labelled}:
+    cells = (model, scenario, condition) with both arms. % F1=0 (unmined).
+    Mean non-zero F1 unmined/mined. Mean ΔF1. Helps/hurts/same. Mean
+    flag-all F1. Cells where the unmined model beats flag-all."""
     f = f"{level}_f1"
     flag = f"flag_all_{level}_f1"
     piv = mean.pivot_table(
@@ -555,7 +555,7 @@ def summarize(out_dir: Path) -> str:
         t.to_csv(out_dir / f"table59_{lvl}.csv", index=False)
     pd.set_option("display.width", 220)
     text = [
-        f"Fresh Table 5.9 -- {out_dir.name}",
+        f"AIT-ADS grouping comparison, {out_dir.name}",
         "",
         "[split per grouping x scenario]",
         splits.round(3).to_string(index=False),
@@ -576,7 +576,7 @@ def summarize(out_dir: Path) -> str:
         ("labelled", "thesis-style: labelled test groups only (mixed dropped)"),
     ):
         text += [
-            f"[Table 5.9, {title}]",
+            f"[grouping comparison, {title}]",
             tables[lvl].round(3).to_string(index=False),
             "",
         ]

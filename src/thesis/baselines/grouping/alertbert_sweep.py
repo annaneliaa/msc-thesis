@@ -1,36 +1,27 @@
-"""
-AlertBERT grouping baseline: delta/theta swept separately, matching the
-AlertBERT paper's own asymmetric design (alertbert/eval_grouping.py) --
-delta only does cheap pre-clustering in AlertBERT's algorithm (not the
-actual grouping signal), so the paper swept it narrowly; theta is the real
-clustering-distance threshold, swept broadly. Pairs where theta < delta are
-skipped (group_alerts_alertbert raises on those -- theta is the max
-possible scaled cosine distance, so it must be >= delta).
+"""AlertBERT grouping baseline with delta and theta swept separately, as in the
+AlertBERT paper (alertbert/eval_grouping.py). delta only does cheap
+pre-clustering, so it is swept narrowly. theta is the clustering distance
+threshold and is swept broadly. Pairs with theta < delta are skipped because
+group_alerts_alertbert raises on them.
 
-Uses the pretrained mlm_1l_4h_16d_original_1_60k checkpoint
-(external/AlertBERT/saved_models) for inference only -- no training. That
-checkpoint was trained on shaw/wardbeck/wheeler/wilson, so running it on
-TEST_SCENARIOS = ["fox", "russellmitchell"] evaluates it
-out-of-distribution, same as every other method here is evaluated on
-held-out scenarios -- kept this way deliberately for a fair cross-method
-comparison.
+It uses the pretrained mlm_1l_4h_16d_original_1_60k checkpoint
+(external/AlertBERT/saved_models) for inference only. The checkpoint was
+trained on shaw, wardbeck, wheeler and wilson, so TEST_SCENARIOS (fox and
+russellmitchell) are out of distribution, like for every other method here.
 
-**Requires the `thesis-alertbert` conda env** (alertbert.models hard-imports
-graph_tool, conda/mamba-only, not in this repo's plain venv/) with
-KMP_DUPLICATE_LIB_OK=TRUE set (numpy/torch both bundle libomp on macOS,
-which otherwise SIGABRTs on import):
+This needs the alertbert conda env because alertbert.models imports
+graph_tool, and KMP_DUPLICATE_LIB_OK=TRUE because numpy and torch both bundle
+libomp on macOS.
 
-    conda activate thesis-alertbert
+    conda activate alertbert
     KMP_DUPLICATE_LIB_OK=TRUE python3 alertbert_sweep.py
 
-Env vars:
-    GROUPING_DEVICE: "auto" (default, mps->cuda->cpu)/"cpu"/"cuda"/"mps"/...
-        -- see thesis.grouping._device.resolve_device.
-    GROUPING_RUN_FULL_ALERTBERT_SWEEP: "1" for the full 39-pair grid
-        (~30s/pair, ~39 min total, measured); unset/"0" (default) runs a
-        small 3x3 smoke-test subset instead (~6 min).
+GROUPING_DEVICE picks the device ("auto" tries mps, cuda, then cpu). See
+thesis.grouping._device.resolve_device. Set
+GROUPING_RUN_FULL_ALERTBERT_SWEEP=1 for the full 39-pair grid (about 39
+minutes). By default a 3x3 smoke subset runs (about 6 minutes).
 
-Writes results/alertbert.json (+ _sizes.npz).
+Writes results/alertbert.json and a _sizes.npz file.
 """
 
 from __future__ import annotations
@@ -45,17 +36,12 @@ from thesis.baselines.grouping._results import save_grouping_results
 from thesis.baselines.grouping._setup import load_test_scenario_alerts
 from thesis.grouping.group_alerts import group_alerts_alertbert
 
-# delta: the AlertBERT paper's own alertbert_deltas list
-# (alertbert/eval_grouping.py) -- narrow on purpose, since delta only does
-# cheap pre-clustering in AlertBERT's algorithm, not the actual grouping
-# signal, so the paper didn't sweep it widely.
+# delta follows the AlertBERT paper's alertbert_deltas list. It is narrow on
+# purpose because delta only does cheap pre-clustering.
 ALERTBERT_DELTAS = [1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0]
 
-# theta: the real clustering-distance threshold -- the paper swept this
-# broadly (alertbert_theta_roc_traj_all spans ~0.0078 to ~4096). This is a
-# coarser log-spaced subset of that same wide range, not the narrow delta
-# list -- reusing the delta list for theta too would collapse that
-# asymmetry.
+# theta is the real clustering distance threshold. The paper swept it from
+# ~0.0078 to ~4096, and this is a coarser log-spaced subset of that range.
 ALERTBERT_THETAS = [0.25, 1.0, 4.0, 16.0, 64.0, 256.0, 1024.0]
 
 GROUPING_DEVICE = os.environ.get("GROUPING_DEVICE", "auto")

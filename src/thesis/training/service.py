@@ -30,8 +30,8 @@ def _apply_pool_condition(
     pool_seed: int,
 ) -> tuple[pd.DataFrame, np.ndarray, dict]:
     """Returns (X_pool, y_pool, extra_kwargs) for the active pool-sampling
-    condition -- see training/pool_sampling.py. "none"/"class_weighted" keep
-    every train-split row; "random"/"guided" resample the negative pool."""
+    condition, see training/pool_sampling.py. "none"/"class_weighted" keep
+    every train-split row. "random"/"guided" resample the negative pool."""
     if pool_condition == "none":
         return X_train, y_train, {}
     if pool_condition == "class_weighted":
@@ -71,7 +71,7 @@ def train_model_for_schema(
 
     `scas`/`pool_condition`/`pool_seed`: optional training-pool construction
     (random undersampling / class-weighted / guided-by-CSCAS) applied to the
-    train split before fitting -- see training/pool_sampling.py. Default
+    train split before fitting, see training/pool_sampling.py. Default
     pool_condition="none" preserves prior behavior exactly.
     """
     if not isinstance(X, pd.DataFrame):

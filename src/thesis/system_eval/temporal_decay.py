@@ -3,33 +3,33 @@ Experiment 2: Temporal Generalization (Rolling-Horizon Decay).
 
 Purpose: for a (feature_set, mining_setting, granularity, model) config from
 the parameter grid (configs/screening_mining_settings.yaml x granularities x
-models -- no separate screening/shortlist step), test whether a schema+model
+models, no separate screening/shortlist step), test whether a schema+model
 trained on the *first* chronological window still discriminates well on
 future windows, how AUC/F1/etc and FPR decay as temporal distance increases,
 and how per-feature importances drift alongside that decay.
 
 feature_set is one of:
-  * "baseline"  -- the deployment-realistic reduced base columns only
+  * "baseline", the deployment-realistic reduced base columns only
     (encoders.baseline), no symbolic features.
-  * "symbolic"  -- base + a schema mined on W_src's train split.
-  * "cscas_full" -- the CSCAS paper's own full feature set
+  * "symbolic", base + a schema mined on W_src's train split.
+  * "cscas_full", the CSCAS paper's own full feature set
     (encoders.cscas_full: base + SCAS + Similarity + SignatureIDSimilarity
     + 33 attr-similarity columns). SCAS and the offline *Similarity scores
     are not computable for a fresh alert, so this is a non-deployable
-    *reference ceiling* -- "does the frozen model decay even with the
-    paper's full oracle features?" -- not a candidate schema. SCAS is
+    *reference ceiling*, "does the frozen model decay even with the
+    paper's full oracle features?", not a candidate schema. SCAS is
     dropped for one-class models (it is itself an anomaly score). Added by
-    the runner's --cscas-full flag; carries no mining_setting.
-  * "cscas_full_symbolic" -- the union of "cscas_full" and "symbolic": the
+    the runner's --cscas-full flag. Carries no mining_setting.
+  * "cscas_full_symbolic", the union of "cscas_full" and "symbolic": the
     full CSCAS columns plus a schema mined on W_src. The shared base
     columns are encoded once, not doubled. Carries a mining_setting like
-    "symbolic"; added by the runner's --cscas-full-symbolic flag.
+    "symbolic". Added by the runner's --cscas-full-symbolic flag.
 
 Models: supervised classifiers (logreg, xgboost, ...) fit on the mixed W_src
 train split, every one made class-imbalance-aware (class_weight="balanced"
-/ scale_pos_weight); one-class anomaly detectors (iforest, ocsvm) fit
+/ scale_pos_weight). One-class anomaly detectors (iforest, ocsvm) fit
 unsupervised on its benign rows and are then Platt-scaled against the
-labels so they score like a classifier -- see
+labels so they score like a classifier, see
 experiments._shared.fit_scored_model. Both kinds go through the identical
 freeze/threshold/metric/SHAP/LIME path below.
 
@@ -44,10 +44,10 @@ WindowScheme):
 
   * "window0" (default): W_src is window 0. For a given granularity g the
     timeline is carved into n(g) windows exactly as in screening_sweep.py
-    (pipeline.compute_window_bounds); the walk covers windows
+    (pipeline.compute_window_bounds). The walk covers windows
     1..n_windows-1.
   * "baseline_split": W_src is every alert_group at or before
-    config.source_split_time -- the CSCAS baseline's own chronological
+    config.source_split_time, the CSCAS baseline's own chronological
     train/test boundary (baselines/cscas_base.py). The walk carves the
     post-split_time remainder (the baseline's test period) into windows at
     granularity g, so the h=1..n_windows-1 decay curve lines up one-to-one
@@ -66,7 +66,7 @@ sweep):
   2. Fit the config's model on window 0's train split (fit_scored_model --
      supervised on the whole split, one-class on its benign rows + a frozen
      Platt scaler).
-  3. Fix a decision threshold once -- the model's own operating point
+  3. Fix a decision threshold once, the model's own operating point
      ("fixed": 0.5 for a classifier, the contamination cut for a one-class
      detector) or a calibrated-recall threshold from the train split's
      scores.
@@ -79,20 +79,20 @@ sweep):
      replaced.
   5. At every horizon step, also compute SHAP and LIME signed importances
      (thesis.training.explain) for *every* schema feature on a sample of
-     that window's rows -- same frozen model, same frozen background sample
-     drawn once from window 0's train split -- so any change in the reported
+     that window's rows, same frozen model, same frozen background sample
+     drawn once from window 0's train split, so any change in the reported
      importances reflects the target window drifting, not the explainer's
      reference point moving. These are model-*output* attributions (which
      features move the score, and which way), not model-*performance*
      attributions. One-class models (iforest, ocsvm) get LIME only unless
-     config.oneclass_shap is set -- their SHAP has no analytic explainer and
+     config.oneclass_shap is set, their SHAP has no analytic explainer and
      the PermutationExplainer fallback dominates the run's cost.
 
 Every per_horizon_results.csv row also carries alert-group *novelty*
 columns (schema/model-independent, so one series covers every config at a
 given granularity + source split): each horizon window's groups are keyed
-at two grains -- the raw_items token-set (the unit symbolic mining
-operates on) and the coarser (category, ruleset, proto) tuple -- and
+at two grains, the raw_items token-set (the unit symbolic mining
+operates on) and the coarser (category, ruleset, proto) tuple, and
 scored against the set of keys seen anywhere in W_src's train span.
 n_novel_items / frac_novel_items / n_new_item_types (and the _crp and
 _*_attack variants) let the EDA notebook line the metric-decay rate up
@@ -110,11 +110,6 @@ feature), summary.txt, config.json. Written under
 artifacts/experiments/temporal_decay/<scenario>/<ts>/ and, for a default
 run (no explicit results_dir), also copied verbatim to
 results/sys-eval/temporal-decay/<scenario>/<ts>/.
-
-fit_source_window and encode_target_window (below) are also the entry
-points thesis.experiments.instance_explain uses for on-demand, single-
-instance SHAP/LIME case studies (e.g. "explain this specific false
-positive at horizon 5") without re-running the whole sweep.
 """
 
 from __future__ import annotations
@@ -153,7 +148,10 @@ from thesis.mining.atemporal.contrast_tree.window_schema_cache import (
     get_or_mine_window_attribute_schema,
 )
 from thesis.paths import RESULTS_DIR, ensure_artifact_dirs
-from thesis.pipeline.pipeline import compute_window_bounds, compute_window_train_end
+from thesis.pipeline.pipeline import (
+    compute_window_bounds,
+    compute_window_train_end,
+)
 from thesis.schemas.experiments import TemporalDecayConfig
 from thesis.schemas.features import BaseFeatureSchema, FeatureSchema
 from thesis.training.explain import (
@@ -172,15 +170,15 @@ _RESULTS_MIRROR_DIR = RESULTS_DIR / "sys-eval" / "temporal-decay"
 @dataclass(slots=True)
 class WindowScheme:
     """How the source window and the forward horizon windows are carved out
-    of the full chronologically-sorted alert_groups list -- see
+    of the full chronologically-sorted alert_groups list, see
     TemporalDecayConfig.source_split_mode.
 
     "window0": W_src is window 0 of compute_window_bounds at the config's
-    granularity; the walk covers windows 1..n_windows-1 of the whole
+    granularity. The walk covers windows 1..n_windows-1 of the whole
     timeline.
 
     "baseline_split": W_src is alert_groups[:split_idx] (every group at or
-    before the baseline's split_time -- see baselines/cscas_base.py); the
+    before the baseline's split_time, see baselines/cscas_base.py). The
     walk carves alert_groups[split_idx:] (the baseline's own test period)
     into windows at the config's granularity, indexed h=1..n_windows-1, so
     the decay curve lines up one-to-one with the single aggregate score the
@@ -252,7 +250,7 @@ def _build_window_scheme(
 
 
 # feature_set values whose schema is base + a mined symbolic layer (so they
-# resolve a mining_setting and go through the mining path); the base half is
+# resolve a mining_setting and go through the mining path). The base half is
 # the reduced columns for "symbolic" and the full CSCAS columns for
 # "cscas_full_symbolic".
 _SYMBOLIC_FEATURE_SETS = frozenset({"symbolic", "cscas_full_symbolic"})
@@ -260,9 +258,9 @@ _SYMBOLIC_FEATURE_SETS = frozenset({"symbolic", "cscas_full_symbolic"})
 
 def _cscas_full_base(model_name: str) -> BaseFeatureSchema:
     """The CSCAS paper's full column list (encoders.cscas_full) as a
-    BaseFeatureSchema. `scas` -- CSCAS's own precomputed outlier/inlier
-    score -- is dropped for one-class models, since feeding an anomaly score
-    into an anomaly detector is circular; it's kept for supervised
+    BaseFeatureSchema. `scas`, CSCAS's own precomputed outlier/inlier
+    score, is dropped for one-class models, since feeding an anomaly score
+    into an anomaly detector is circular. It's kept for supervised
     classifiers, matching the paper's own protocol."""
     feats = [
         f
@@ -282,11 +280,11 @@ def _cscas_full_schema(model_name: str) -> FeatureSchema:
     )
 
 
-# --- Per-horizon alert-group novelty ------------------------------------
+# Per-horizon alert-group novelty
 # "Type" of an alert group at two grains, both schema/model-independent so
 # one novelty series covers every config at a given (granularity, source
 # split): the raw_items token-set (the unit symbolic mining actually
-# operates on -- a token-set unseen in training is a pattern the frozen
+# operates on, a token-set unseen in training is a pattern the frozen
 # schema never had a chance to encode) and the coarser (category, ruleset,
 # proto) tuple. A group counts as "novel" at a horizon if its key was not
 # present anywhere in W_src's train span.
@@ -324,7 +322,7 @@ def _group_type_keys(rows: list) -> tuple[set, set]:
 
 def _novelty_metrics(rows: list, train_items: set, train_crp: set) -> dict:
     """Novelty of `rows` (one horizon window, unmasked) against W_src's
-    train-span type keys -- group-level counts/fractions and the number of
+    train-span type keys, group-level counts/fractions and the number of
     distinct new types. Attack fractions are over that window's own attack
     count (nan when it has none)."""
     n = len(rows)
@@ -368,9 +366,7 @@ class SourceWindowFit:
     schema, the fitted model, the decision threshold, and window 0's own
     train/test split (X_train for SHAP/LIME background sampling, X_test/
     y_test as the h=0 held-out anchor). Returned by fit_source_window so
-    both the main sweep (_run_one_config) and the on-demand case-study
-    tooling (experiments/instance_explain.py) mine/fit exactly once, the
-    same way, instead of duplicating that logic."""
+    the main sweep (_run_one_config) mines and fits exactly once."""
 
     schema: FeatureSchema
     model: object
@@ -391,7 +387,7 @@ class SourceWindowFit:
     h0_rows: list = field(default_factory=list)
     # One-time setup cost (system-operationality instrumentation): the
     # "never-retrain" anchor pays this exactly once, at h=0, then nothing
-    # ever again -- the opposite extreme from rolling_walk_forward.py's
+    # ever again, the opposite extreme from rolling_walk_forward.py's
     # every-step mining_wall_s/fit_wall_s. mining_wall_s/mining_cpu_s are
     # None for feature_set in {"baseline", "cscas_full"} (no mining call).
     mining_wall_s: float | None = None
@@ -419,10 +415,10 @@ def fit_source_window(
     the source window's train split, fit `cfg.model` on that same train
     split, and decide a frozen
     threshold from its own scores. `scheme` picks what the source window is
-    (default: window 0 at the config's granularity -- see WindowScheme).
+    (default: window 0 at the config's granularity, see WindowScheme).
     Returns None (with a warning printed, never raises) if the mining
     setting can't be resolved or the train split turns out to be
-    single-class -- both non-fatal, "this config can't run" conditions the
+    single-class, both non-fatal, "this config can't run" conditions the
     caller is expected to skip past."""
     gran = cfg.granularity
     scheme = scheme or WindowScheme("window0", n_total)
@@ -529,8 +525,8 @@ def fit_source_window(
     # fit_scored_model returns something exposing predict_proba(X)[:, 1] as
     # attack likelihood, frozen along with everything else in this
     # experiment's "freeze schema, model, threshold" design:
-    #  - supervised models ("logreg" etc. -- themselves scaled Pipelines, so
-    #    the fitted scaler is frozen too) fit on the whole train split;
+    #  - supervised models ("logreg" etc., themselves scaled Pipelines, so
+    #    the fitted scaler is frozen too) fit on the whole train split.
     #  - one-class anomaly models ("iforest", "ocsvm") fit unsupervised on
     #    the benign rows, then get a frozen 1-D Platt scaler over the labeled
     #    split so their anomaly score reads as a probability downstream.
@@ -590,7 +586,7 @@ def encode_target_window(
 
     `scheme` may be a WindowScheme or, for backward compatibility with
     callers that predate it (rolling_walk_forward.py), a bare `n_total`
-    int -- treated as a "window0" scheme over that many rows."""
+    int, treated as a "window0" scheme over that many rows."""
     if not isinstance(scheme, WindowScheme):
         scheme = WindowScheme("window0", int(scheme))
     t_start, t_end = scheme.target_bounds(gran, win_idx)
@@ -615,14 +611,14 @@ def _explanation_rows(
 ) -> tuple[list[dict], list[dict]]:
     """SHAP + LIME signed importances for one horizon step, long format (one
     row per method x feature), plus a separate (0 or 1 row) list carrying
-    LIME's mean local fidelity for this horizon -- fidelity is one number
+    LIME's mean local fidelity for this horizon, fidelity is one number
     per horizon, not per feature, so it doesn't fit explanations.csv's long
-    format. Each method's failure is independent -- a LIME crash shouldn't
+    format. Each method's failure is independent, a LIME crash shouldn't
     drop the SHAP rows already computed, and vice versa.
 
     Every schema feature is recorded (top_n = full width), not just a top
-    slice -- the per-horizon importance heatmap in the EDA notebook needs a
-    value for every (feature, horizon) cell to avoid holes; it picks its own
+    slice, the per-horizon importance heatmap in the EDA notebook needs a
+    value for every (feature, horizon) cell to avoid holes. It picks its own
     top-K for display."""
     rows: list[dict] = []
     fidelity_rows: list[dict] = []
@@ -692,7 +688,7 @@ def _explanation_rows(
 def _build_decay_summary(per_horizon_df: pd.DataFrame) -> pd.DataFrame:
     """One row per config: score/FPR at h=0 (W_src's own held-out test
     split) vs the last horizon actually reached, and their difference
-    (decay_rate = score(h=0) - score(h=last); fpr_drift = fpr(h=last) -
+    (decay_rate = score(h=0) - score(h=last), fpr_drift = fpr(h=last) -
     fpr(h=0))."""
     if per_horizon_df.empty:
         return pd.DataFrame()
@@ -750,7 +746,7 @@ def run_temporal_decay_experiment(config: TemporalDecayConfig) -> Path:
     lime_fidelity_rows: list[dict] = []
 
     # Shortlisted configs are independent (each mines/fits/evaluates entirely
-    # on its own windows) -- run them concurrently instead of one at a time.
+    # on its own windows), run them concurrently instead of one at a time.
     # See TemporalDecayConfig.n_jobs for why this is a thread pool, not
     # processes.
     print(
@@ -851,7 +847,7 @@ def run_temporal_decay_experiment(config: TemporalDecayConfig) -> Path:
     write_hardware_info(out_dir)
 
     # Mirror the finished run into the curated results/ tree (unless the
-    # caller chose their own output location). Best-effort -- a copy failure
+    # caller chose their own output location). Best-effort, a copy failure
     # must not lose the primary run under out_dir.
     if config.results_dir is None:
         mirror_dir = _RESULTS_MIRROR_DIR / scenario / ts
@@ -1003,7 +999,7 @@ def _run_one_config(
             explain_rows.extend(cfg_explain_rows)
             fidelity_rows.extend(cfg_fidelity_rows)
 
-    # h=0: W_src's own held-out test split -- never seen by mining or fitting.
+    # h=0: W_src's own held-out test split, never seen by mining or fitting.
     _record_horizon(0, fit.X_test, fit.y_test, len(fit.X_test), fit.h0_rows)
 
     for k in range(1, fit.n_windows):

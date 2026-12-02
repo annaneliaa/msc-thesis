@@ -1,6 +1,6 @@
 """
 Our monitor's signals on frozen DeepCASE, observe-only (DeepCASE
-implementation plan B5). Reads a deepcase_comparison run (step 5.2); writes
+implementation plan B5). Reads a deepcase_comparison run (step 5.2). Writes
 per_window_signals.csv and summary.txt.
 
   python src/thesis/scripts/system_eval/run_deepcase_monitor.py

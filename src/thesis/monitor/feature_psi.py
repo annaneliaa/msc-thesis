@@ -1,5 +1,5 @@
 """
-Per-feature PSI over every model input (observe-only; logged by SignalLog).
+Per-feature PSI over every model input (observe-only, logged by SignalLog).
 
 Signal 1 and novelty only see the deployed Vk's predicates (~30 on CSCAS),
 while the model reads every encoded feature (~290: all mined symbolic
@@ -10,7 +10,7 @@ vs reference.
 
 Binning (fixed from the reference rows only):
 * <= MAX_CATEGORIES distinct reference values -> one bin per value, plus one
-  bin for values never seen in the reference;
+  bin for values never seen in the reference.
 * otherwise -> N_BINS quantile bins from the reference (values beyond the
   reference range land in the outer bins, so a scale shift is visible).
 NaN is binned as its own value (sentinel).
@@ -22,7 +22,7 @@ Decisions (two variants, both logged):
   (so a feature that is constant in the reference doesn't fire on a handful
   of new values). Per feature, because on CSCAS a few features swing
   hugely from day to day (a single max-over-features threshold came out at
-  5.7 and could never fire);
+  5.7 and could never fire).
 * fpsi_fixed_elevated: any feature PSI > FIXED_PSI (0.2, the common "major
   shift" rule of thumb), no baseline.
 fpsi_max_ratio = max over features of PSI / own threshold (> 1 = elevated).

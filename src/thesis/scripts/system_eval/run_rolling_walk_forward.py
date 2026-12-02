@@ -5,22 +5,22 @@ Runs experiments.rolling_walk_forward.run_rolling_walk_forward_experiment
 for one scenario: for each shortlisted (feature_set, mining_setting,
 granularity, model) config, walks the timeline one window at a time,
 mining a schema and fitting a model from scratch on the full window Wi and
-evaluating on the following window W(i+1) at every step -- the "always
+evaluating on the following window W(i+1) at every step, the "always
 retrain" anchor, contrasted against run_temporal_decay.py's frozen-model
 decay curve. See experiments/rolling_walk_forward.py's module docstring for
 the full experiment design, and thesis.metrics.shortlist for the shortlist
-file format (feature_set,mining_setting,granularity,model columns -- the
+file format (feature_set,mining_setting,granularity,model columns, the
 same shortlist run_temporal_decay.py consumes).
 
 By default the shortlist is built on the fly as every entry in the
-mining-settings YAML (configs/screening_mining_settings.yaml -- the curated
+mining-settings YAML (configs/screening_mining_settings.yaml, the curated
 downstream parameter grid) crossed with --granularities x --models, plus a
 baseline row per (granularity, model). That YAML is the single input: no
 feasible-config CSV, no notebook export step, no real-evaluation ranking.
 To change what runs, edit the YAML. --shortlist overrides this with a
 pre-built CSV.
 
-Usage:
+Usage
   # The parameter grid (configs/screening_mining_settings.yaml) x granularities
   python src/thesis/scripts/system_eval/run_rolling_walk_forward.py cscas \\
       --granularities 0.1 0.25 0.5
@@ -43,7 +43,9 @@ from pathlib import Path
 
 from thesis.config import GroupingConfig
 from thesis.configs import dataset_for_scenario
-from thesis.system_eval.rolling_walk_forward import run_rolling_walk_forward_experiment
+from thesis.system_eval.rolling_walk_forward import (
+    run_rolling_walk_forward_experiment,
+)
 from thesis.grouping.group_alerts import CSCAS_PREGROUPED_METHOD
 from thesis.schemas.experiments import RollingWalkForwardConfig
 from thesis.scripts.system_eval._common import (
@@ -60,7 +62,7 @@ _DEFAULT_MINING_SETTINGS = (
 )
 
 # CSCAS baseline's own train/test boundary (baselines/cscas_base.py's
-# split_time) -- mirrors run_temporal_decay.py's/run_monitor_drift.py's own
+# split_time), mirrors run_temporal_decay.py's/run_monitor_drift.py's own
 # constant of the same name/value, so a --source-split-mode baseline_split
 # run here lines up with one there by default.
 _CSCAS_BASELINE_SPLIT_TIME = "2022-01-26 06:23:21+02:00"

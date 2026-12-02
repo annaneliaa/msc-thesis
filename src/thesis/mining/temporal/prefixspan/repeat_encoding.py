@@ -13,7 +13,7 @@ def encode_runs(seq: list[str]) -> list[str]:
     Instead of tracking exact repetition counts (e.g., host:webserver x5),
     bucket into categories (e.g., host:webserver__repeat_5_plus).
 
-    Buckets:
+    Buckets
     - 1: no repeat marker (keep as-is)
     - 2: __repeat_2
     - 3-4: __repeat_3_4
@@ -129,12 +129,12 @@ def filter_redundant_sequences(df, keep="highest_support"):
     When sequences are identical after removing repeat markers, keep only the
     one with the highest support (or other criteria).
 
-    Args:
+    Args
         df: DataFrame with 'sequence_str' column
         keep: 'highest_support' to keep sequence with max support_count,
               or 'first' to keep the first occurrence
 
-    Returns:
+    Returns
         Filtered DataFrame with one row per unique decoded sequence
     """
     if df.empty or "sequence_str" not in df.columns:

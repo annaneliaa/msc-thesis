@@ -2,24 +2,24 @@
 Anomaly detection experiment: one-class model trained on benign traffic only.
 
 Split (temporal):
-  Mine window  [0,   mine_frac)   — if schema_name includes "symbolic"
-  Train        [0,   1-test_frac) — benign alert_groups only
-  Test         [1-test_frac, 1)   — all alert_groups (mixed benign + attack)
+  Mine window  [0,   mine_frac), if schema_name includes "symbolic"
+  Train        [0,   1-test_frac), benign alert_groups only
+  Test         [1-test_frac, 1), all alert_groups (mixed benign + attack)
 
 The difference from classifier experiments:
   - Only benign-labelled training alert_groups are passed to the model fit.
-  - Models score each test alert_group; lower decision_function output = more anomalous.
+  - Models score each test alert_group. Lower decision_function output = more anomalous.
   - Anomaly score = -decision_function(X_test) so higher = more likely attack.
   - AUC, F1, precision, recall are computed against the true attack labels.
 
-Supported models:
-  bernoulli_oc   — Bernoulli log-likelihood; analytic SHAP values; fast and interpretable.
-  autoencoder_oc — MLP reconstruction error; per-feature error attribution as SHAP proxy.
-  ocsvm          — One-class SVM with RBF kernel; no SHAP output.
+Supported models
+  bernoulli_oc   — Bernoulli log-likelihood. Analytic SHAP values. Fast and interpretable.
+  autoencoder_oc, MLP reconstruction error. Per-feature error attribution as SHAP proxy.
+  ocsvm          — One-class SVM with RBF kernel. No SHAP output.
 
 For schema_name="base+symbolic", frequent itemsets are mined from the benign
 portion of the training window and registered as a symbolic schema before
-encoding — same mining code as the classifier symbolic experiment.
+encoding, same mining code as the classifier symbolic experiment.
 """
 
 from __future__ import annotations
@@ -52,7 +52,9 @@ from thesis.pipeline.pipeline import (
     ingest_ait_alert_batch,
     load_or_build_alert_groups,
 )
-from thesis.mining.cooccurrence_schema import mine_and_register_cooccurrence_schema
+from thesis.mining.cooccurrence_schema import (
+    mine_and_register_cooccurrence_schema,
+)
 from thesis.features.schema_registry import FeatureSchemaRegistry
 from thesis.paths import ensure_artifact_dirs
 from thesis.schemas.experiments import AnomalyExperimentConfig, ExperimentResult
@@ -147,7 +149,7 @@ def _compute_anomaly_metrics(
     cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
     tn, fp, fn, tp = cm.ravel() if cm.shape == (2, 2) else (0, 0, 0, 0)
 
-    # --- Native model importances ("by_coefficient") ---
+    # Native model importances ("by_coefficient")
     # BernoulliOneClass: log odds ratio per feature (log(p/(1-p)))
     # BinaryAutoencoder: mean per-feature reconstruction error on benign training data
     native_importances: dict = {}
@@ -168,7 +170,7 @@ def _compute_anomaly_metrics(
             name: {"importance": float(v)} for name, v in pairs if v > 0
         }
 
-    # --- SHAP importances ("by_shap") ---
+    # SHAP importances ("by_shap")
     # Models that implement shap_values() provide analytic or pseudo-SHAP attributions.
     # OneClassSVM has no such method and SHAP is skipped (KernelExplainer is impractical
     # for 1000+ binary features with an SVM scoring function).

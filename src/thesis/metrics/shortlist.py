@@ -2,7 +2,7 @@
 to Experiment 2 (temporal decay) and onward.
 
 The file is a plain CSV with (at least) the columns `feature_set`,
-`mining_setting`, `granularity`, `model` -- a literal subset of the columns
+`mining_setting`, `granularity`, `model`, a literal subset of the columns
 already produced by `thesis.metrics.config_selection.select_top_k`, so a
 notebook can write
 `shortlist[["feature_set", "mining_setting", "granularity", "model"]].to_csv(path, index=False)`

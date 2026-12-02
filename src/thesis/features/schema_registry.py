@@ -118,7 +118,7 @@ class FeatureSchemaRegistry:
         """
         Resolve a symbolic schema spec.
 
-        Supports both:
+        Supports both
         - old flat format:
           {"type": "symbolic", "path": "...", "schema_version": "0.1.0"}
 

@@ -17,9 +17,7 @@ class TokenCache:
 
         self.group_store_dir.mkdir(parents=True, exist_ok=True)
 
-    # -------------------------
     # serialization helpers
-    # -------------------------
 
     @staticmethod
     def _group_to_payload(entry: GroupCacheEntry) -> dict:
@@ -34,7 +32,7 @@ class TokenCache:
             if key in payload and payload[key] is not None:
                 payload[key] = sorted(payload[key])
 
-        # sorted_items is list[set[str]] — serialize each inner set as a sorted list
+        # sorted_items is list[set[str]], serialize each inner set as a sorted list
         if "sorted_items" in payload and payload["sorted_items"]:
             payload["sorted_items"] = [
                 sorted(itemset) for itemset in payload["sorted_items"]
@@ -49,7 +47,7 @@ class TokenCache:
                 for k, v in payload["group_features_summary"].items()
             }
 
-        # embedding_centroid may be numpy array / tuple etc.; store as JSON list
+        # embedding_centroid may be numpy array / tuple etc.. Store as JSON list
         if (
             "embedding_centroid" in payload
             and payload["embedding_centroid"] is not None
@@ -126,9 +124,7 @@ class TokenCache:
 
         return GroupCacheEntry(**payload)
 
-    # -------------------------
     # single-entry writes
-    # -------------------------
 
     def write_group_entry(self, entry: GroupCacheEntry) -> None:
         path = self.group_store_dir / f"{entry.group_id}.json"
@@ -137,9 +133,7 @@ class TokenCache:
         with path.open("w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, sort_keys=True)
 
-    # -------------------------
     # batch writes
-    # -------------------------
 
     def write_group_batch(
         self,
@@ -154,9 +148,7 @@ class TokenCache:
 
         return path
 
-    # -------------------------
     # single-entry reads
-    # -------------------------
 
     def read_group_entry(self, group_id: str) -> GroupCacheEntry | None:
         path = self.group_store_dir / f"{group_id}.json"
@@ -168,9 +160,7 @@ class TokenCache:
 
         return self._group_from_payload(payload)
 
-    # -------------------------
     # batch reads
-    # -------------------------
 
     def read_group_batch(self, batch_name: str) -> list[GroupCacheEntry]:
         path = self.group_store_dir / f"{batch_name}.json"
@@ -182,9 +172,7 @@ class TokenCache:
 
         return [self._group_from_payload(payload) for payload in payloads]
 
-    # -------------------------
     # listing helpers
-    # -------------------------
 
     def list_group_ids(self) -> list[str]:
         return sorted(path.stem for path in self.group_store_dir.glob("*.json"))
@@ -192,9 +180,7 @@ class TokenCache:
     def list_group_batch_names(self) -> list[str]:
         return sorted(path.stem for path in self.group_store_dir.glob("*.json"))
 
-    # -------------------------
     # query
-    # -------------------------
     def query(self, query: CacheQuery) -> CacheResponse:
         groups: list[GroupCacheEntry] = []
 

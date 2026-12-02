@@ -8,7 +8,7 @@ pooled. K = 60 per class is the main comparison's setting and the reference.
 
 Cheap by construction: the budget is applied after mining
 (mining_comparison's two-stage split), so the sweep mines once into the
-mining cache (stage "mine"; a no-op for everything already cached, e.g. the
+mining cache (stage "mine", a no-op for everything already cached, e.g. the
 AIT-ADS full run's candidates) and then only re-runs training per variant
 (stage "train"). Every variant sees exactly the same mined candidates, so any
 difference between variants comes from the budget alone.
@@ -24,7 +24,7 @@ usual per_step_results.csv, summary.csv, stats.json, ...), and
   budget_bootstrap.csv  (runs with saved test scores, e.g. AIT-ADS) per variant
                         x metric x method: the paired bootstrap's mean Δ vs.
                         "none" over the scenarios ("all" row of each variant's
-                        bootstrap.csv) with its 95% CI; the test across steps
+                        bootstrap.csv) with its 95% CI. The test across steps
                         has little power with 5 AIT-ADS scenarios
   budget_summary.txt    all of the above as text
 """
@@ -125,7 +125,7 @@ def run_budget_sweep(
     return dirs
 
 
-# --- Summary ----------------------------------------------------------------
+# Summary
 
 
 def summarize_budget_sweep(

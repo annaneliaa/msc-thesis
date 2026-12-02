@@ -65,7 +65,7 @@ def run_alert_group_eclat_job(
     """
     Mine frequent itemsets from in-memory MiningAlertGroup records.
 
-    Expected input:
+    Expected input
     - alert_groups: sequence of MiningAlertGroup
     - scenario_name: logical scenario identifier for logging/artifacts
     """

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-#
-# Synthetic drift test (positive control for the monitor signals) on CSCAS.
-# Injects controlled drift into the second half of the test period and logs
+# Synthetic drift test (positive control for the monitor signals) on CSCAS:
+# injects controlled drift into the second half of the test period and logs
 # which monitor signals fire. See thesis.system_eval.synthetic_drift.
 #
 # Env overrides: MODELS ("xgboost rf"), GRANULARITY (0.05), KINDS (all),

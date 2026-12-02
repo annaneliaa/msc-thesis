@@ -1,28 +1,16 @@
-"""
-Same experimental setup as ait_ads_bert.py (data loading, temporal split,
-per-(grouping_method, scenario) loop, two training-pool conditions,
-WeightedLossTrainer) -- what changes here is the checkpoint:
-`cisco-ai/SecureBERT2.0-base` instead of distilbert-base-uncased, matching
-cscas_securebert.py's relationship to cscas_bert.py. See ait_ads_bert.py's
-module docstring for the full rationale (grouping-method axis, leakage
-skip for shaw/wardbeck/wheeler/wilson under alertbert/deepcase, no shared
-eval subsample, no "guided" condition, text column already built by
-_ait_ads_data.py) and cscas_securebert.py's docstring for why SecureBERT
-2.0 loads cleanly through the same Auto* classes as DistilBERT (ModernBERT
-architecture, requires transformers>=4.48). Also resumable the same way --
-skips a (grouping_method, scenario) combo whose results/*.json already
-exists (AIT_ADS_FORCE=1 to force a re-run). Same class_weighted pool cap
-(AIT_ADS_CLASS_WEIGHTED_POOL_CAP, default 15000) and device diagnostics /
-AIT_ADS_REQUIRE_GPU fail-fast as ait_ads_bert.py -- see that module's
-docstring for the full rationale on both.
+"""Same setup as ait_ads_bert.py (data loading, temporal split, per-(grouping
+method, scenario) loop, two pool conditions, WeightedLossTrainer) with the
+checkpoint swapped to cisco-ai/SecureBERT2.0-base, as cscas_securebert.py does
+for cscas_bert.py. See ait_ads_bert.py for the grouping axis, leakage skip,
+pool cap (AIT_ADS_CLASS_WEIGHTED_POOL_CAP, default 15000) and device
+diagnostics (AIT_ADS_REQUIRE_GPU). SecureBERT 2.0 is a ModernBERT model and
+needs transformers>=4.48.
 
-Run:
-    cd src/thesis/baselines
-    python ait_ads_securebert.py
+Existing results are skipped. Set AIT_ADS_FORCE=1 to rerun everything.
 
-Before committing to the full N_SEEDS-seed run, set QUICK_SANITY_CHECK =
-True below (or AIT_ADS_QUICK_SANITY_CHECK=1) for a cheap 1-seed timing/smoke
-check per scenario, then flip it back to False for real, reportable numbers.
+Run from src/thesis/baselines with python ait_ads_securebert.py. Set
+QUICK_SANITY_CHECK = True (or AIT_ADS_QUICK_SANITY_CHECK=1) for a 1-seed smoke
+check per scenario, then set it back to False for real numbers.
 """
 
 import os
@@ -50,7 +38,10 @@ from thesis.baselines._ait_ads_data import (
 )
 from thesis.baselines._ait_ads_grouping import LEAKAGE_SCENARIOS, LEARNED_METHODS
 from thesis.baselines._results import results_exist, save_baseline_results
-from thesis.baselines._sampling import class_weighted_pool, random_undersample_pool
+from thesis.baselines._sampling import (
+    class_weighted_pool,
+    random_undersample_pool,
+)
 from thesis.configs import load_scenarios
 
 MODEL_NAME = "cisco-ai/SecureBERT2.0-base"
@@ -62,7 +53,7 @@ VAL_FRAC_WITHIN_POOL = 0.15
 
 _cap_env = os.environ.get("AIT_ADS_CLASS_WEIGHTED_POOL_CAP")
 if _cap_env is None:
-    CLASS_WEIGHTED_POOL_CAP = 15000  # default cap -- see module docstring
+    CLASS_WEIGHTED_POOL_CAP = 15000  # default cap, see module docstring
 elif _cap_env.strip().lower() in ("", "none", "uncapped", "0"):
     CLASS_WEIGHTED_POOL_CAP = None
 else:
@@ -133,9 +124,7 @@ def compute_metrics(eval_pred) -> dict[str, float]:
 
 
 class WeightedLossTrainer(Trainer):
-    """Trainer with a weighted cross-entropy loss, weighted by the pool's
-    own class balance -- identical to ait_ads_bert.py's/cscas_bert.py's own
-    class."""
+    """Trainer with a cross-entropy loss weighted by the pool's class balance."""
 
     def __init__(self, *args, class_weights: torch.Tensor | None = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -162,9 +151,9 @@ def run_seed(
     condition: str,
     run_tag: str,
 ) -> dict[str, float]:
-    """Fine-tune SecureBERT 2.0 from its pretrained checkpoint on `pool`,
-    evaluate once on `scenario`'s test split, return precision/recall/f1 --
-    one point in the N_SEEDS-seed average for `condition`."""
+    """Fine-tune SecureBERT 2.0 on pool and evaluate once on the scenario's test
+    split. Returns precision, recall and f1 for one seed.
+    """
     t_start = time.time()
     pool_df = pool[["text", "Label"]].rename(columns={"Label": "label"})
     train_part, val_part = train_test_split(

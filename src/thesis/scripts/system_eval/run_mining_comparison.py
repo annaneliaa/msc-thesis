@@ -13,7 +13,7 @@ Writes per_step_results.csv, features.csv, windows.csv, config.json,
 summary.csv, helps_hurts.csv, stability.csv and stats.json (Friedman +
 Nemenyi) under artifacts/experiments/mining_comparison/<timestamp>/.
 
-Usage:
+Usage
     python src/thesis/scripts/system_eval/run_mining_comparison.py
     python src/thesis/scripts/system_eval/run_mining_comparison.py --max-steps 2 --seeds 0
     python src/thesis/scripts/system_eval/run_mining_comparison.py --dataset ait_ads
@@ -59,7 +59,7 @@ from thesis.system_eval.mining_mini_experiment import (  # noqa: E402
 
 def _report_peak_memory() -> None:
     """Print this process's peak RSS in GNU time's format, so the launcher's
-    peak_memory.txt works where /usr/bin/time -v isn't installed (the DGX
+    peak_memory.txt works where /usr/bin/time -v isn't installed (the GPU server
     container). ru_maxrss is kB on Linux, bytes on macOS."""
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     kb = rss // 1024 if sys.platform == "darwin" else rss

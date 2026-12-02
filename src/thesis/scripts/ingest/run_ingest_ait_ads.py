@@ -4,21 +4,16 @@ Ingest AIT-ADS scenarios (alert-by-alert stream) into alert_groups_raw.json.
 Mirrors run_ingest_cscas.py for the AIT-ADS dataset. For each scenario this
 converts data/alerts_csv/<scenario>_alerts.txt to alerts.json, tokenises and
 groups alerts into the TokenCache, ensures the feature manifest exists, and
-builds alert_groups_raw.json — the prerequisite artifact for scripts that
+builds alert_groups_raw.json, the prerequisite artifact for scripts that
 only need alert_groups (not a trained model), e.g.:
 
-    python src/thesis/scripts/run_mining_window_sweep.py fox harrison ...
+    python src/thesis/scripts/system_eval/run_temporal_decay.py ...
 
-Previously the documented prerequisite was `python -m thesis.experiments.runner
-baseline <scenario>`, which also trains and persists a model. This script
-does only the ingestion prefix, so it's faster when all you need is the
-alert_groups cache.
-
-Usage:
-    python src/thesis/scripts/run_ingest_ait_ads.py fox harrison
-    python src/thesis/scripts/run_ingest_ait_ads.py --all
-    python src/thesis/scripts/run_ingest_ait_ads.py --all --window-size 5
-    python src/thesis/scripts/run_ingest_ait_ads.py --all --grouping-mode temporal_grouping
+Usage
+    python src/thesis/scripts/ingest/run_ingest_ait_ads.py fox harrison
+    python src/thesis/scripts/ingest/run_ingest_ait_ads.py --all
+    python src/thesis/scripts/ingest/run_ingest_ait_ads.py --all --window-size 5
+    python src/thesis/scripts/ingest/run_ingest_ait_ads.py --all --grouping-mode temporal_grouping
 
 Output (per scenario):
     artifacts/cache/<scenario>/groups/<grouping-mode>/alert_groups/alert_groups_raw.json

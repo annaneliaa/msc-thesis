@@ -10,29 +10,28 @@ W0 is touched unless tuning-val has fewer than `min_val_attacks` attack
 groups, in which case the tuning span grows to W0 + W1 (and the walk-forward
 evaluation should then start from W2).
 
-  Stage 1 -- growth rate. Contrast-set survivor counts on tuning-train for a
+  Stage 1, growth rate. Contrast-set survivor counts on tuning-train for a
   range of min_growth_rate thresholds (Figure E.1's curve), computed straight
-  from compute_predicate_contrast_stats -- one pass, no mining runs.
+  from compute_predicate_contrast_stats, one pass, no mining runs.
   Optionally the same curve on the full timeline, for the side-by-side.
 
-  Stage 2 -- tree settings. Mine on tuning-train for every point of
+  Stage 2, tree settings. Mine on tuning-train for every point of
   max_depth x max_depth_attack x min_samples_leaf x max_diverse_rounds
   (everything else at Table E.13), then on tuning-val measure
-    * the thesis's own measures, out of sample: mean leaf precision_attack
+    * our own measures, out of sample: mean leaf precision_attack
       over the attack tree's leaves (attacks / groups the leaf fires on) and
       mean leaf recall_benign over the benign tree's leaves (benign groups the
-      leaf fires on / all benign groups) -- the same definitions as
-      01_mining_param_eda.ipynb's grid_point_stats, which computed them
-      in-sample; with a bootstrap std over tuning-val groups;
+      leaf fires on / all benign groups), computed on tuning-val
+      groups. With a bootstrap std over tuning-val groups.
     * the shared measure: F1 (fixed 0.5 threshold) of an RF (class-weighted)
       on Base(5) + the mined features, fit on tuning-train, mean/std over
-      seeds; FP/day and PR-AUC reported alongside.
+      seeds. FP/day and PR-AUC reported alongside.
 
-  Selection, two ways (see select_thesis_rule / select_by_metric):
-    * the thesis's rule, applied coordinate-wise from the Table E.13 anchor
-      exactly as the thesis swept one axis at a time;
+  Selection, two ways (see select_ref_rule / select_by_metric):
+    * our rule, applied coordinate-wise from the Table E.13 anchor
+      exactly as the paper swept one axis at a time.
     * best tuning-val F1, then the simplest config within one seed std
-      (FP/day and PR-AUC reported alongside; PR-AUC was the first shared
+      (FP/day and PR-AUC reported alongside, PR-AUC was the first shared
       measure but saturates on tuning-val, see downstream_scores).
 
 The tuning loop itself (run_w0_tuning) takes the miner as a callable, so the
@@ -146,7 +145,7 @@ def two_tree_config(
     )
 
 
-# --- Tuning split -----------------------------------------------------------
+# Tuning split
 
 
 @dataclass(frozen=True)
@@ -166,7 +165,7 @@ def resolve_tuning_split(
     min_val_attacks: int = 50,
     split_time: str = CSCAS_BASELINE_SPLIT_TIME,
 ) -> TuningSplit:
-    """First 80% / last 20% (time order) of W0; widened to W0 + W1 if
+    """First 80% / last 20% (time order) of W0. Widened to W0 + W1 if
     tuning-val would hold fewer than `min_val_attacks` attack groups."""
     bounds = training_window_bounds(
         build_baseline_split_scheme(alert_groups, split_time), gran
@@ -181,7 +180,7 @@ def resolve_tuning_split(
     raise AssertionError("unreachable")
 
 
-# --- Stage 1 ----------------------------------------------------------------
+# Stage 1
 
 
 def stage1_survivor_curve(
@@ -191,7 +190,7 @@ def stage1_survivor_curve(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Contrast-set candidate stats on `alert_groups` (one pass) and the
     number of survivors at each min_growth_rate (coverage fixed at 0.05,
-    leaky oracle fields excluded -- as in mining). Returns (curve, stats)."""
+    leaky oracle fields excluded, as in mining). Returns (curve, stats)."""
     X_cat, _, y, cpm = build_categorical_predicate_matrix(
         alert_groups, exclude_fields=default_leaky_attribute_fields(scenario)
     )
@@ -212,7 +211,7 @@ def stage1_survivor_curve(
     return pd.DataFrame(rows), stats
 
 
-# --- Stage 2: one grid point ------------------------------------------------
+# Stage 2: one grid point
 
 
 def leaf_quality_on_val(
@@ -222,7 +221,7 @@ def leaf_quality_on_val(
     n_boot: int = 200,
     seed: int = 0,
 ) -> dict:
-    """Thesis measures on held-out groups: mean precision_attack over attack
+    """Reference measures on held-out groups: mean precision_attack over attack
     tree leaves, mean recall_benign over benign tree leaves (+ bootstrap std
     over tuning-val rows). Leaves that never fire on val have undefined
     precision and are left out of that mean (counted in n_*_silent)."""
@@ -282,9 +281,9 @@ def downstream_scores(
 ) -> dict:
     """RF (class-weighted) on Base(5) + mined features, fit on tuning-train,
     scored on tuning-val per seed: F1 at the walk-forward's own operating point
-    (decide_threshold "fixed" = 0.5) -- the shared selection measure -- plus
+    (decide_threshold "fixed" = 0.5), the shared selection measure, plus
     FP/day and PR-AUC, reported alongside. PR-AUC was the original shared
-    measure; the first Check 1 run found it saturated on tuning-val (0.992-
+    measure. The first Check 1 run found it saturated on tuning-val (0.992-
     0.997 across all 54 settings), so it can't separate settings."""
     f1s, fpds, praucs = [], [], []
     for s in seeds:
@@ -326,8 +325,8 @@ def run_w0_tuning(
 ) -> pd.DataFrame:
     """Method-agnostic W0 tuning loop: for each param dict in `grid`, mine a
     schema on tuning-train (`miner(params)`), optionally post-filter it
-    (feature cap / precision gate -- Check 2), encode both halves, score
-    tuning-val F1 (shared measure), FP/day and PR-AUC over `seeds` (+ thesis
+    (feature cap / precision gate, Check 2), encode both halves, score
+    tuning-val F1 (shared measure), FP/day and PR-AUC over `seeds` (+ reference
     leaf measures if `leaf_quality` and the schema has decision_tree_rule
     features)."""
     val_ts = [g.start_ts for g in val_rows if g.start_ts is not None]
@@ -380,7 +379,7 @@ def run_w0_tuning(
     return pd.DataFrame(rows)
 
 
-# --- Selection rules ----------------------------------------------------------
+# Selection rules
 
 
 def _key(params: dict, axes) -> tuple:
@@ -408,19 +407,19 @@ def _tolerance(grid: pd.DataFrame, best: pd.Series, std: str) -> float:
 def select_thesis_rule(
     grid: pd.DataFrame, anchor: dict = THESIS_SETTING, max_passes: int = 3
 ) -> dict:
-    """The thesis's selection rule, applied one axis at a time with the other
+    """Our selection rule, applied one axis at a time with the other
     axes held at the current anchor (starting from Table E.13), repeated until
     nothing changes:
       max_depth          shallowest whose recall_benign is within one bootstrap
-                         std of the best depth's (the thesis: "recall_benign
-                         drops with depth, so the shallowest tested");
-      max_depth_attack   shallowest whose precision_attack is within one
-                         bootstrap std of the best (the plateau);
-      min_samples_leaf   best precision_attack, ties (within one std) to the
-                         larger leaf;
-      max_diverse_rounds best downstream F1, ties (within one seed std) to
-                         fewer rounds -- the thesis picked this on downstream
-                         F1 on the test subsample; here on tuning-val F1.
+                         std of the best depth's (the paper: "recall_benign
+                         drops with depth, so the shallowest tested").
+      Max_depth_attack   shallowest whose precision_attack is within one
+                         bootstrap std of the best (the plateau).
+      Min_samples_leaf   best precision_attack, ties (within one std) to the
+                         larger leaf.
+      Max_diverse_rounds best downstream F1, ties (within one seed std) to
+                         fewer rounds, the paper picked this on downstream
+                         F1 on the test subsample. Here on tuning-val F1.
     Returns the picked values plus a `trace` of each axis decision."""
     axes = list(STAGE2_GRID)
     cur = {a: anchor[a] for a in axes}
@@ -466,7 +465,7 @@ def select_thesis_rule(
 
 def select_by_metric(grid: pd.DataFrame, metric: str = "val_f1") -> dict:
     """Shared measure: best mean tuning-val `metric` (default F1 at the fixed
-    threshold); among configs within one seed std of it, the simplest
+    threshold). Among configs within one seed std of it, the simplest
     (shallower trees, fewer rounds, larger leaves, then fewer features)."""
     axes = list(STAGE2_GRID)
     mean, std = f"{metric}_mean", f"{metric}_std"
@@ -523,7 +522,7 @@ def selection_table(
 
 
 def write_settings_yaml(table: pd.DataFrame, path: Path) -> None:
-    """The thesis setting and both W0 picks as a mining-settings YAML (the
+    """The reference setting and both W0 picks as a mining-settings YAML (the
     screening_mining_settings.yaml format), so step 5's walk-forward can run
     each through run_signature_leakage.py --arms b --mining-setting <name>."""
     import yaml
@@ -555,7 +554,7 @@ def write_settings_yaml(table: pd.DataFrame, path: Path) -> None:
     path.write_text(yaml.safe_dump({"settings": settings}, sort_keys=False))
 
 
-# --- End to end ---------------------------------------------------------------
+# End to end
 
 
 @dataclass
@@ -565,7 +564,7 @@ class MiningSettingSelectionConfig:
     min_val_attacks: int = 50
     seeds: tuple[int, ...] = (0, 1, 2, 3, 4)
     stage1_full_timeline: bool = False
-    # None = full STAGE2_GRID; a list of param dicts overrides (smoke tests).
+    # None = full STAGE2_GRID. A list of param dicts overrides (smoke tests).
     grid: list[dict] | None = None
     force_remine: bool = False
     out_dir: Path | None = None

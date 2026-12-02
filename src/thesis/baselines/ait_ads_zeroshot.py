@@ -1,38 +1,21 @@
-"""
-AIT-ADS counterpart to baselines/cscas_zeroshot.py: zero-shot LLM baseline
-via Ollama, prompted with one alert_group's serialized text (see
-_ait_ads_data.py -- raw_items tokens + n_alerts/hour, the AIT-ADS analog of
-CSCAS's SignatureText field), evaluated per (grouping_method, scenario) --
-see ait_ads_bert.py's module docstring for why grouping method is a real
-axis here (unlike CSCAS, which is pregrouped) and for the leakage skip
-(shaw/wardbeck/wheeler/wilson under alertbert/deepcase).
+"""AIT-ADS counterpart to cscas_zeroshot.py. A zero-shot LLM baseline through
+Ollama, prompted with one alert group's serialized text (see _ait_ads_data.py)
+and evaluated per (grouping_method, scenario). ait_ads_bert.py explains why
+grouping method is an axis here and why some scenarios are skipped for
+leakage.
 
-No training pool, no seeds, no conditions -- same single deterministic pass
-as cscas_zeroshot.py (temperature=0, fixed seed). Evaluates on each
-scenario's full test split directly: unlike CSCAS's 1.255M-row test set,
-AIT-ADS scenarios are small enough that no frozen eval subsample is needed
-(see _ait_ads_data.py's module docstring).
+There is no training pool, seeds or conditions, only a single deterministic
+pass (temperature 0, fixed seed). It scores each scenario's full test split.
+The Ollama requirements are the same as in cscas_zeroshot.py.
 
-Requires the same Ollama setup as cscas_zeroshot.py -- see that module's
-docstring for the full requirements list (Ollama running and reachable,
-target model pulled, --network host if containerized).
+Run from src/thesis/baselines with OLLAMA_MODEL=llama3.1:8b python
+ait_ads_zeroshot.py. AIT_ADS_SCENARIOS and AIT_ADS_GROUPING_METHODS restrict
+the run.
 
-Run:
-    cd src/thesis/baselines
-    OLLAMA_MODEL=llama3.1:8b python ait_ads_zeroshot.py
+Set QUICK_SANITY_CHECK = True for a smoke check on a few rows per scenario.
+Those results are never saved. Set it back to False for real numbers.
 
-Set AIT_ADS_SCENARIOS / AIT_ADS_GROUPING_METHODS (comma-separated) to run a
-subset of either axis.
-
-Before committing to a full scenario run, set QUICK_SANITY_CHECK = True
-below for a cheap smoke check on a handful of rows per scenario (not
-saved), then flip it back to False for real, reportable numbers.
-
-Resumable: skips a (grouping_method, scenario) combo whose results/*.json
-already exists, so a partial run followed by a restart doesn't redo
-everything from scratch. Set AIT_ADS_FORCE=1 to force a full re-run. (Only
-applies to real runs -- QUICK_SANITY_CHECK passes never save, so they never
-trigger this skip either.)
+Existing results are skipped. Set AIT_ADS_FORCE=1 to rerun everything.
 """
 
 import os
@@ -91,8 +74,7 @@ SYSTEM_PROMPT = (
 
 
 def check_ollama_ready() -> None:
-    """Fail fast with a clear message rather than erroring partway through
-    a scenario if Ollama isn't reachable or the model hasn't been pulled."""
+    """Fail fast if Ollama is unreachable or the model has not been pulled."""
     import requests
 
     try:
@@ -208,7 +190,7 @@ def run_scenario(scenario: str, grouping_method: str) -> None:
             label = parse_label(gen)
             if label is None:
                 n_unparsed += 1
-                label = 0  # fallback: unparseable output treated as the majority class (benign)
+                label = 0  # fallback, unparseable output counts as the majority class (benign)
             preds.append(label)
 
         done = start + len(batch_prompts)
