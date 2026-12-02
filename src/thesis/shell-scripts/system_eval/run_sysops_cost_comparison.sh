@@ -61,6 +61,13 @@ SOURCE_SPLIT_MODE="baseline_split"
 THRESHOLD_MODE="fixed"
 MONITOR_CONSECUTIVE_WINDOWS="3"
 MONITOR_MIN_SAMPLES_SIGNAL_2="30"
+# Re-mine instead of loading cached schemas (on by default): on a cache hit
+# temporal_decay / rolling_walk_forward log the cache-load time as
+# mining_wall_s (~0 s), so the mining cost would not be measured.
+# monitor_drift always mines fresh. FORCE_REMINE=0 to reuse the cache.
+FORCE_REMINE="${FORCE_REMINE:-1}"
+force_args=()
+[[ "$FORCE_REMINE" -eq 1 ]] && force_args=(--force)
 
 LOG_DIR="$REPO_ROOT/artifacts/logs/sysops_cost_comparison"
 SYSOPS_RESULTS_DIR="$REPO_ROOT/results/sys-ops"
@@ -111,7 +118,8 @@ run_step temporal_decay \
   --no-baseline \
   --source-split-mode "$SOURCE_SPLIT_MODE" \
   --threshold-mode "$THRESHOLD_MODE" \
-  --no-explanations
+  --no-explanations \
+  "${force_args[@]}"
 
 run_step rolling_walk_forward \
   "$REPO_ROOT/src/thesis/scripts/system_eval/run_rolling_walk_forward.py" \
@@ -122,7 +130,8 @@ run_step rolling_walk_forward \
   --no-baseline \
   --source-split-mode "$SOURCE_SPLIT_MODE" \
   --threshold-mode "$THRESHOLD_MODE" \
-  --no-explanations
+  --no-explanations \
+  "${force_args[@]}"
 
 run_step monitor_drift \
   "$REPO_ROOT/src/thesis/scripts/system_eval/run_monitor_drift.py" \
